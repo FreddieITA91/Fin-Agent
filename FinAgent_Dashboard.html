@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinAgent 2.0 — Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:     #070c18;
+  --bg2:    #0d1526;
+  --bg3:    #141e35;
+  --bg4:    #1c2a47;
+  --border: #243050;
+  --text:   #c8d5e8;
+  --text2:  #6c7fa0;
+  --text3:  #3d5070;
+  --accent: #3b82f6;
+  --green:  #10b981;
+  --red:    #ef4444;
+  --yellow: #f59e0b;
+  --cyan:   #06b6d4;
+  --c-A: #06b6d4;
+  --c-B: #10b981;
+  --c-C: #f59e0b;
+  --mono: 'IBM Plex Mono', 'Courier New', monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--sans); background: var(--bg); color: var(--text); display: flex; min-height: 100vh; font-size: 14px; }
+
+/* ── NAV ── */
+nav { width: 210px; min-height: 100vh; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; flex-shrink: 0; }
+.nav-logo { padding: 18px 16px 14px; border-bottom: 1px solid var(--border); }
+.nav-logo h1 { font-size: 15px; font-weight: 600; color: #e2e8f0; letter-spacing: -0.01em; }
+.nav-logo p { font-size: 10px; color: var(--text2); margin-top: 3px; letter-spacing: 0.05em; text-transform: uppercase; }
+.nav-links { padding: 10px 8px; flex: 1; }
+.nav-link { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--text2); margin-bottom: 2px; transition: all .15s; user-select: none; }
+.nav-link:hover { background: var(--bg3); color: var(--text); }
+.nav-link.active { background: var(--accent); color: #fff; }
+.nav-link .ni { font-size: 15px; width: 18px; text-align: center; }
+.nav-sep { height: 1px; background: var(--border); margin: 8px 0; }
+.nav-footer { padding: 10px 12px; border-top: 1px solid var(--border); font-size: 10px; color: var(--text3); line-height: 1.5; }
+
+/* ── MAIN ── */
+main { flex: 1; overflow-y: auto; padding: 24px; }
+section { display: none; }
+section.active { display: block; }
+
+/* ── PAGE HEADER ── */
+.ph { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
+.ph-left h2 { font-size: 18px; font-weight: 600; color: #e2e8f0; }
+.ph-left p { font-size: 12px; color: var(--text2); margin-top: 3px; }
+.btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ── STATS ── */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.sc { background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; padding: 14px 16px; }
+.sc-lbl { font-size: 10px; color: var(--text2); text-transform: uppercase; letter-spacing: .07em; }
+.sc-val { font-family: var(--mono); font-size: 20px; font-weight: 500; color: #e2e8f0; margin-top: 5px; }
+.sc-sub { font-size: 11px; color: var(--text2); margin-top: 4px; }
+.up { color: var(--green); } .dn { color: var(--red); } .dim { color: var(--text2); }
+
+/* ── GRID ── */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.card-full { grid-column: 1 / -1; }
+.ch { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.ch h3 { font-size: 13px; font-weight: 600; color: #e2e8f0; }
+.ch p { font-size: 11px; color: var(--text2); }
+
+/* ── BUCKET VISUAL ── */
+.bk-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin-bottom: 14px; }
+.bk-seg { height: 100%; transition: width .5s ease; }
+.bk-rows { display: flex; flex-direction: column; gap: 10px; }
+.bk-row { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center; }
+.bk-dot { width: 10px; height: 10px; border-radius: 50%; }
+.bk-nm { font-size: 12px; color: var(--text); }
+.bk-pct { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+.bk-v { font-family: var(--mono); font-size: 12px; color: #e2e8f0; text-align: right; min-width: 75px; }
+.bk-prog { height: 3px; background: var(--bg4); border-radius: 2px; overflow: hidden; margin-top: 3px; grid-column: 2; }
+.bk-pf { height: 100%; border-radius: 2px; transition: width .5s; }
+
+/* target progress (bucket A) */
+.tgt-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--text2); margin-bottom: 5px; }
+.tgt-bar { height: 7px; background: var(--bg4); border-radius: 4px; overflow: hidden; }
+.tgt-fill { height: 100%; background: var(--c-A); border-radius: 4px; transition: width .5s; }
+
+/* chart canvas wrapper */
+.chart-wrap { position: relative; height: 180px; }
+
+/* ── TABLES ── */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; padding: 7px 10px; font-size: 10px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .07em; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--bg3); }
+.tr { text-align: right; } .mono { font-family: var(--mono); }
+
+/* badges */
+.badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 9px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.ba { background: rgba(6,182,212,.12); color: var(--c-A); border: 1px solid rgba(6,182,212,.3); }
+.bb { background: rgba(16,185,129,.12); color: var(--c-B); border: 1px solid rgba(16,185,129,.3); }
+.bc { background: rgba(245,158,11,.12); color: var(--c-C); border: 1px solid rgba(245,158,11,.3); }
+.bp-a { background: rgba(239,68,68,.12); color: var(--red); border: 1px solid rgba(239,68,68,.3); }
+.bp-m { background: rgba(245,158,11,.12); color: var(--yellow); border: 1px solid rgba(245,158,11,.3); }
+.bp-b { background: rgba(108,127,160,.12); color: var(--text2); border: 1px solid rgba(108,127,160,.3); }
+
+/* ── BUTTONS ── */
+.btn { display: inline-flex; align-items: center; gap: 5px; padding: 7px 13px; border-radius: 7px; font-size: 12px; font-weight: 500; cursor: pointer; border: none; transition: opacity .15s; font-family: var(--sans); white-space: nowrap; }
+.btn:hover:not(:disabled) { opacity: .82; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn-p { background: var(--accent); color: #fff; }
+.btn-g { background: var(--green); color: #fff; }
+.btn-r { background: var(--red); color: #fff; }
+.btn-gh { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+.btn-sm { padding: 4px 9px; font-size: 11px; }
+.btn-xs { padding: 3px 7px; font-size: 10px; }
+
+/* ── FORMS ── */
+.fg { display: flex; flex-direction: column; gap: 4px; }
+.fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fgrid .full { grid-column: 1 / -1; }
+label { font-size: 11px; color: var(--text2); font-weight: 500; }
+input, select, textarea { padding: 7px 10px; background: var(--bg3); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 12px; font-family: var(--sans); width: 100%; transition: border-color .15s; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+select option { background: var(--bg3); }
+textarea { resize: vertical; font-family: var(--mono); font-size: 11px; }
+
+/* ── FILTER TABS ── */
+.filters { display: flex; gap: 6px; margin-bottom: 14px; }
+.ftab { padding: 4px 12px; border-radius: 14px; font-size: 11px; cursor: pointer; border: 1px solid var(--border); background: var(--bg3); color: var(--text2); transition: all .15s; }
+.ftab:hover { color: var(--text); }
+.fa-all { border-color: var(--accent); background: var(--accent); color: #fff; }
+.fa-A { border-color: var(--c-A); background: rgba(6,182,212,.15); color: var(--c-A); }
+.fa-B { border-color: var(--c-B); background: rgba(16,185,129,.15); color: var(--c-B); }
+.fa-C { border-color: var(--c-C); background: rgba(245,158,11,.15); color: var(--c-C); }
+
+/* ── PIPELINE ── */
+.pipeline { display: flex; flex-direction: column; gap: 10px; }
+.ag-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; overflow: hidden; transition: border-color .3s; }
+.ag-card.running { border-color: var(--accent); }
+.ag-card.done { border-color: rgba(16,185,129,.5); }
+.ag-card.error { border-color: rgba(239,68,68,.5); }
+.ag-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--bg3); }
+.ag-ico { font-size: 18px; }
+.ag-nm { font-size: 13px; font-weight: 600; color: #e2e8f0; }
+.ag-rl { font-size: 10px; color: var(--text2); }
+.ag-st { margin-left: auto; font-size: 10px; padding: 2px 8px; border-radius: 8px; font-weight: 600; }
+.st-w { background: var(--bg4); color: var(--text2); }
+.st-r { background: rgba(59,130,246,.2); color: var(--accent); }
+.st-d { background: rgba(16,185,129,.2); color: var(--green); }
+.st-e { background: rgba(239,68,68,.2); color: var(--red); }
+.ag-body { padding: 14px; }
+.ag-out { font-size: 11px; line-height: 1.75; color: var(--text); white-space: pre-wrap; font-family: var(--mono); max-height: 420px; overflow-y: auto; }
+
+/* ── WATCHLIST ── */
+.wl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.wl-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 11px; padding: 13px; }
+.wl-ticker { font-family: var(--mono); font-size: 15px; font-weight: 500; color: #e2e8f0; }
+.wl-name { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.wl-notes { font-size: 11px; color: var(--text2); margin-top: 8px; line-height: 1.5; }
+.wl-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+
+/* ── MODAL ── */
+.ov { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 200; align-items: center; justify-content: center; }
+.ov.open { display: flex; }
+.modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 22px; width: 500px; max-width: 92vw; max-height: 88vh; overflow-y: auto; }
+.mh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.mh h3 { font-size: 15px; font-weight: 600; color: #e2e8f0; }
+.mclose { background: none; border: none; font-size: 20px; color: var(--text2); cursor: pointer; padding: 0; line-height: 1; }
+.mfoot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+
+/* ── ALERTS ── */
+.alert { padding: 11px 13px; border-radius: 8px; font-size: 12px; margin-bottom: 12px; line-height: 1.5; }
+.al-info { background: rgba(59,130,246,.12); border: 1px solid rgba(59,130,246,.3); color: #93c5fd; }
+.al-warn { background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.3); color: #fcd34d; }
+.al-err  { background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.3); color: #fca5a5; }
+.al-ok   { background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.3); color: #6ee7b7; }
+
+/* ── SETTINGS ── */
+.set-sec { margin-bottom: 26px; }
+.set-title { font-size: 13px; font-weight: 600; color: #e2e8f0; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.api-wrap { position: relative; }
+.api-wrap input { font-family: var(--mono); padding-right: 70px; }
+.api-tog { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--accent); cursor: pointer; background: none; border: none; }
+.bucket-config { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.bc-row { display: grid; grid-template-columns: 30px 1fr 110px 100px; gap: 8px; align-items: center; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.bc-color { width: 14px; height: 14px; border-radius: 50%; }
+
+/* ── SPINNER ── */
+.spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(59,130,246,.3); border-top-color: var(--accent); border-radius: 50%; animation: sp .7s linear infinite; vertical-align: middle; }
+@keyframes sp { to { transform: rotate(360deg); } }
+
+/* ── MISC ── */
+.empty { text-align: center; padding: 48px 24px; color: var(--text2); }
+.empty .ei { font-size: 36px; margin-bottom: 10px; }
+.stop-warn { color: var(--yellow); } .stop-ok { color: var(--text2); } .stop-crit { color: var(--red); font-weight: 600; }
+.tag { display: inline-flex; padding: 1px 7px; border-radius: 8px; font-size: 10px; background: var(--bg4); color: var(--text2); border: 1px solid var(--border); margin-right: 4px; }
+hr.sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<nav>
+  <div class="nav-logo">
+    <h1>📊 FinAgent 2.0</h1>
+    <p>Portfolio Dashboard</p>
+  </div>
+  <div class="nav-links">
+    <div class="nav-link active" onclick="nav('dashboard')"><span class="ni">🏠</span> Dashboard</div>
+    <div class="nav-link" onclick="nav('portfolio')"><span class="ni">💼</span> Portafoglio</div>
+    <div class="nav-link" onclick="nav('analysis')"><span class="ni">🤖</span> Analisi AI</div>
+    <div class="nav-link" onclick="nav('watchlist')"><span class="ni">👁</span> Watchlist</div>
+    <div class="nav-sep"></div>
+    <div class="nav-link" onclick="nav('settings')"><span class="ni">⚙️</span> Impostazioni</div>
+  </div>
+  <div class="nav-footer">
+    FinAgent v2.0 · Maggio 2026<br>
+    Broker: Trade Republic<br>
+    <span id="nav-total" style="color:var(--text);font-family:var(--mono)"></span>
+  </div>
+</nav>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main>
+
+<!-- ─── DASHBOARD ─── -->
+<section id="s-dashboard" class="active">
+  <div class="ph">
+    <div class="ph-left">
+      <h2>Dashboard</h2>
+      <p id="dash-updated">Aggiorna i dati nelle impostazioni o aggiungi posizioni.</p>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-gh btn-sm" onclick="nav('portfolio')">+ Posizione</button>
+      <button class="btn btn-p btn-sm" onclick="nav('analysis')">🤖 Analisi AI</button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="sc">
+      <div class="sc-lbl">Portafoglio Totale</div>
+      <div class="sc-val" id="d-total">€0</div>
+      <div class="sc-sub" id="d-pos">0 posizioni</div>
+    </div>
+    <div class="sc">
+      <div class="sc-lbl">🔒 Bucket A — Mutuo</div>
+      <div class="sc-val" id="d-bkA">€0</div>
+      <div class="sc-sub" id="d-bkA-sub">Target: €2.500</div>
+    </div>
+    <div class="sc">
+      <div class="sc-lbl">📈 Bucket B — Lungo Termine</div>
+      <div class="sc-val" id="d-bkB">€0</div>
+      <div class="sc-sub" id="d-bkB-sub">—</div>
+    </div>
+    <div class="sc">
+      <div class="sc-lbl">🎯 Bucket C — Speculativo</div>
+      <div class="sc-val" id="d-bkC">€0</div>
+      <div class="sc-sub" id="d-bkC-sub">Max 15-20%</div>
+    </div>
+  </div>
+
+  <!-- Row 1: bucket distribution + target A -->
+  <div class="grid2">
+    <div class="card">
+      <div class="ch"><h3>Distribuzione Bucket</h3><p id="d-bk-date"></p></div>
+      <div class="bk-bar" id="bk-bar"></div>
+      <div class="bk-rows" id="bk-rows"></div>
+    </div>
+    <div class="card">
+      <div class="ch"><h3>Obiettivo Bucket A — Mutuo</h3><p>Target: €2.500 entro giu 2027</p></div>
+      <div id="tgt-A-wrap">
+        <div class="tgt-row"><span>Raggiunto</span><span id="tgt-A-pct">0%</span></div>
+        <div class="tgt-bar"><div class="tgt-fill" id="tgt-A-fill" style="width:0%"></div></div>
+        <div style="margin-top:10px; font-size:12px; color:var(--text2)">
+          <span id="tgt-A-val"></span>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:140px; margin-top:10px;">
+        <canvas id="chart-alloc"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 2: top positions + alerts -->
+  <div class="grid2">
+    <div class="card">
+      <div class="ch"><h3>Top Posizioni per Valore</h3></div>
+      <div class="tbl-wrap">
+        <table id="top-pos-table">
+          <thead><tr><th>Asset</th><th>Bucket</th><th class="tr">Valore</th><th class="tr">Peso</th></tr></thead>
+          <tbody id="top-pos-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><h3>⚠️ Alert & Monitoraggio</h3></div>
+      <div id="alerts-panel">
+        <div class="empty" style="padding:24px"><div class="ei">✅</div><p>Nessun alert attivo.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Last analysis summary -->
+  <div class="card" id="last-analysis-card" style="display:none">
+    <div class="ch"><h3>🤖 Ultima Analisi FinAgent</h3><p id="last-analysis-date"></p></div>
+    <div id="last-analysis-summary" style="font-size:12px; color:var(--text2); line-height:1.6"></div>
+    <div style="margin-top:10px"><button class="btn btn-gh btn-sm" onclick="nav('analysis')">Vedi analisi completa →</button></div>
+  </div>
+</section>
+
+<!-- ─── PORTFOLIO ─── -->
+<section id="s-portfolio">
+  <div class="ph">
+    <div class="ph-left"><h2>Portafoglio</h2><p>Gestisci le posizioni nei tre bucket.</p></div>
+    <div class="btn-row">
+      <button class="btn btn-gh btn-sm" onclick="showImport()">📥 Importa CSV</button>
+      <button class="btn btn-gh btn-sm" onclick="exportCSV()">📤 Esporta</button>
+      <button class="btn btn-p btn-sm" onclick="openPositionModal()">+ Aggiungi</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <div class="ftab fa-all" onclick="filterPositions('all')">Tutti</div>
+    <div class="ftab" onclick="filterPositions('A')">🔒 Safe</div>
+    <div class="ftab" onclick="filterPositions('B')">📈 Lungo</div>
+    <div class="ftab" onclick="filterPositions('C')">🎯 Speculativo</div>
+  </div>
+
+  <div class="card">
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ticker</th><th>Nome</th><th>Bucket</th>
+            <th class="tr">Valore €</th><th class="tr">Quantità</th>
+            <th class="tr">Prezzo Med.</th><th>Stop Loss</th><th>Note</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="pos-body"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="pos-empty" style="display:none"><div class="ei">💼</div><p>Nessuna posizione. Aggiungine una!</p></div>
+  </div>
+</section>
+
+<!-- ─── ANALYSIS ─── -->
+<section id="s-analysis">
+  <div class="ph">
+    <div class="ph-left"><h2>Analisi AI Multi-Agente</h2><p>5 agenti specializzati analizzano il tuo portafoglio in sequenza.</p></div>
+    <div class="btn-row">
+      <button class="btn btn-p" id="run-btn" onclick="runAnalysis()">▶ Avvia Analisi Completa</button>
+      <button class="btn btn-gh btn-sm" id="stop-btn" onclick="stopAnalysis()" style="display:none">⏹ Stop</button>
+    </div>
+  </div>
+
+  <div id="analysis-alert" class="alert al-warn" style="display:none">
+    ⚠️ API Key non configurata. Vai in <a href="#" onclick="nav('settings')" style="color:inherit;font-weight:600">Impostazioni</a> per inserirla.
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <div class="ch"><h3>Contesto aggiuntivo (opzionale)</h3></div>
+    <textarea id="analysis-context" rows="2" placeholder="Es: voglio valutare se aumentare l'esposizione alla difesa europea..."></textarea>
+  </div>
+
+  <div class="pipeline" id="pipeline">
+    <!-- Agent cards rendered by JS -->
+  </div>
+</section>
+
+<!-- ─── WATCHLIST ─── -->
+<section id="s-watchlist">
+  <div class="ph">
+    <div class="ph-left"><h2>Watchlist</h2><p>Asset da monitorare: potenziali ingressi, onda 2/3, tematici.</p></div>
+    <div class="btn-row">
+      <button class="btn btn-p btn-sm" onclick="openWatchModal()">+ Aggiungi</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <div class="ftab fa-all" onclick="filterWatch('all')">Tutti</div>
+    <div class="ftab" onclick="filterWatch('Onda 2')">🌊 Onda 2</div>
+    <div class="ftab" onclick="filterWatch('Onda 3')">🕐 Onda 3</div>
+    <div class="ftab" onclick="filterWatch('Strutturale')">🏛 Strutturale</div>
+    <div class="ftab" onclick="filterWatch('Alta priorità')">🔴 Alta Priorità</div>
+  </div>
+
+  <div class="wl-grid" id="wl-grid"></div>
+  <div class="empty" id="wl-empty" style="display:none"><div class="ei">👁</div><p>Nessun asset in watchlist.</p></div>
+</section>
+
+<!-- ─── SETTINGS ─── -->
+<section id="s-settings">
+  <div class="ph">
+    <div class="ph-left"><h2>Impostazioni</h2><p>API key, configurazione bucket, import/export dati.</p></div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <div class="set-sec">
+        <div class="set-title">🔑 Anthropic API Key</div>
+        <div class="fg">
+          <label>API Key (rimane sul tuo browser)</label>
+          <div class="api-wrap">
+            <input type="password" id="api-key-input" placeholder="sk-ant-...">
+            <button class="api-tog" onclick="toggleApiVis()">mostra</button>
+          </div>
+          <div style="margin-top:8px; display:flex; gap:8px;">
+            <button class="btn btn-g btn-sm" onclick="saveApiKey()">Salva API Key</button>
+            <button class="btn btn-gh btn-sm" onclick="testApi()">Test connessione</button>
+          </div>
+          <div id="api-status" style="font-size:11px; margin-top:6px; color:var(--text2)"></div>
+        </div>
+      </div>
+
+      <div class="set-sec">
+        <div class="set-title">🪣 Configurazione Bucket</div>
+        <div class="bucket-config" id="bucket-config"></div>
+        <div style="margin-top:10px"><button class="btn btn-g btn-sm" onclick="saveBuckets()">Salva Bucket</button></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="set-sec">
+        <div class="set-title">📥 Importa Portafoglio (CSV)</div>
+        <div class="fg">
+          <label>Formato: ticker,nome,bucket(A/B/C),valore,quantità,prezzoMedio,stopLoss,note</label>
+          <textarea id="csv-import" rows="6" placeholder="VWCE,Vanguard FTSE Dev World,B,3200,10,320,,Core passivo&#10;SGLD,Gold ETC,B,700,,,, Oro fisico"></textarea>
+          <button class="btn btn-p btn-sm" style="margin-top:6px" onclick="importCSV()">Importa</button>
+          <div id="import-status" style="font-size:11px;margin-top:6px;color:var(--text2)"></div>
+        </div>
+      </div>
+
+      <div class="set-sec">
+        <div class="set-title">💾 Gestione Dati</div>
+        <div class="btn-row">
+          <button class="btn btn-gh btn-sm" onclick="exportJSON()">📤 Esporta JSON</button>
+          <button class="btn btn-gh btn-sm" onclick="triggerImportJSON()">📥 Importa JSON</button>
+          <input type="file" id="json-file" accept=".json" style="display:none" onchange="importJSON(event)">
+          <button class="btn btn-r btn-sm" onclick="resetAll()">🗑 Reset Dati</button>
+        </div>
+        <div style="margin-top:10px; font-size:11px; color:var(--text2); line-height:1.6">
+          I dati sono salvati nel localStorage del browser.<br>
+          Esporta JSON come backup prima di resettare.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ═══════════════ MODALS ═══════════════ -->
+
+<!-- Add/Edit Position -->
+<div class="ov" id="pos-modal">
+  <div class="modal">
+    <div class="mh">
+      <h3 id="pos-modal-title">Aggiungi Posizione</h3>
+      <button class="mclose" onclick="closePosModal()">×</button>
+    </div>
+    <div class="fgrid">
+      <div class="fg"><label>Ticker *</label><input id="p-ticker" placeholder="VWCE"></div>
+      <div class="fg"><label>Nome *</label><input id="p-name" placeholder="Vanguard FTSE Dev World"></div>
+      <div class="fg"><label>Bucket *</label>
+        <select id="p-bucket">
+          <option value="A">🔒 A — Safe (Mutuo)</option>
+          <option value="B" selected>📈 B — Lungo Termine</option>
+          <option value="C">🎯 C — Speculativo</option>
+        </select>
+      </div>
+      <div class="fg"><label>Valore attuale (€) *</label><input id="p-value" type="number" step="0.01" placeholder="3200"></div>
+      <div class="fg"><label>Quantità (unità)</label><input id="p-units" type="number" step="any" placeholder="10"></div>
+      <div class="fg"><label>Prezzo medio acquisto (€)</label><input id="p-avg" type="number" step="any" placeholder="320"></div>
+      <div class="fg"><label>Stop Loss (€) — solo Bucket C</label><input id="p-stop" type="number" step="any" placeholder="8.50"></div>
+      <div class="fg full"><label>Note</label><input id="p-note" placeholder="Es: core passivo globale, onda 2..."></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-gh btn-sm" onclick="closePosModal()">Annulla</button>
+      <button class="btn btn-g btn-sm" onclick="savePosition()">Salva</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Watchlist Item -->
+<div class="ov" id="watch-modal">
+  <div class="modal">
+    <div class="mh">
+      <h3>Aggiungi a Watchlist</h3>
+      <button class="mclose" onclick="closeWatchModal()">×</button>
+    </div>
+    <div class="fgrid">
+      <div class="fg"><label>Ticker *</label><input id="w-ticker" placeholder="MAIR"></div>
+      <div class="fg"><label>Nome *</label><input id="w-name" placeholder="Maire Tecnimont"></div>
+      <div class="fg"><label>Categoria</label>
+        <select id="w-cat">
+          <option>Onda 2</option>
+          <option>Onda 3</option>
+          <option>Strutturale</option>
+          <option>Alta priorità</option>
+          <option>Monitoraggio</option>
+          <option>Altro</option>
+        </select>
+      </div>
+      <div class="fg"><label>Priorità</label>
+        <select id="w-pri">
+          <option value="bassa">Bassa</option>
+          <option value="media">Media</option>
+          <option value="alta">Alta</option>
+        </select>
+      </div>
+      <div class="fg full"><label>Note / Trigger di ingresso</label>
+        <textarea id="w-notes" rows="3" placeholder="Es: entry solo su tregua Iran confermata da Reuters/Bloomberg"></textarea>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-gh btn-sm" onclick="closeWatchModal()">Annulla</button>
+      <button class="btn btn-g btn-sm" onclick="saveWatchItem()">Aggiungi</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import CSV confirm -->
+<div class="ov" id="import-modal">
+  <div class="modal">
+    <div class="mh"><h3>Conferma Importazione</h3><button class="mclose" onclick="document.getElementById('import-modal').classList.remove('open')">×</button></div>
+    <div id="import-preview"></div>
+    <div class="mfoot">
+      <button class="btn btn-gh btn-sm" onclick="document.getElementById('import-modal').classList.remove('open')">Annulla</button>
+      <button class="btn btn-g btn-sm" onclick="confirmImport()">Importa</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ JAVASCRIPT ═══════════════ -->
+<script>
+// ── STATE ──
+const DEFAULT = {
+  apiKey: '',
+  buckets: [
+    { id:'A', name:'Safe — Mutuo',    emoji:'🔒', color:'#06b6d4', targetValue:2500, targetPct:25 },
+    { id:'B', name:'Lungo Termine',   emoji:'📈', color:'#10b981', targetValue:null, targetPct:60 },
+    { id:'C', name:'Speculativo',     emoji:'🎯', color:'#f59e0b', targetValue:null, targetPct:15 }
+  ],
+  positions: [
+    {id:1,  ticker:'EGB13', name:'iShares EGB 1-3yr',           bucket:'A', value:1469,  units:null, avg:null, stop:null, note:'Bucket Safe – Mutuo'},
+    {id:2,  ticker:'VWCE',  name:'Vanguard FTSE Dev World',     bucket:'B', value:3200,  units:10,   avg:320,  stop:null, note:'Core passivo globale – DCA €300/m'},
+    {id:3,  ticker:'SGLD',  name:'iShares Physical Gold',       bucket:'B', value:700,   units:null, avg:null, stop:null, note:'Oro fisico – assicurazione sistemica'},
+    {id:4,  ticker:'ATCOB', name:'WisdomTree AT1 CoCo Bond',    bucket:'B', value:650,   units:null, avg:null, stop:null, note:'HY obbligazionario – trend annuale rialzista'},
+    {id:5,  ticker:'GOOGL', name:'Alphabet Inc',                bucket:'B', value:600,   units:null, avg:null, stop:null, note:'Tech quality – lungo termine'},
+    {id:6,  ticker:'LDO',   name:'Leonardo SpA',                bucket:'B', value:550,   units:null, avg:null, stop:null, note:'Difesa europea – strutturale'},
+    {id:7,  ticker:'UCG',   name:'UniCredit SpA',               bucket:'B', value:480,   units:null, avg:null, stop:null, note:'Bancario italiano – dividendo'},
+    {id:8,  ticker:'CCJ',   name:'Cameco Corp',                 bucket:'B', value:450,   units:null, avg:null, stop:null, note:'Uranio/nucleare – strutturale'},
+    {id:9,  ticker:'UNIPOL',name:'Unipol SpA',                  bucket:'B', value:320,   units:null, avg:null, stop:null, note:'Assicurativo italiano'},
+    {id:10, ticker:'XEON',  name:'Xtrackers EUR O/N Swap',      bucket:'B', value:300,   units:null, avg:null, stop:null, note:'Money Market – buffer liquidità'},
+    {id:11, ticker:'DFNS',  name:'WisdomTree Defence ETF',      bucket:'C', value:580,   units:null, avg:null, stop:null, note:'Difesa EU ETF – Onda 2'},
+    {id:12, ticker:'FRO',   name:'Frontline PLC',               bucket:'C', value:420,   units:null, avg:null, stop:null, note:'Tanker – dipendente Hormuz'},
+    {id:13, ticker:'SPM',   name:'Saipem SpA',                  bucket:'C', value:380,   units:null, avg:null, stop:null, note:'Oil services – Onda 2'},
+    {id:14, ticker:'ENI',   name:'ENI SpA',                     bucket:'C', value:380,   units:null, avg:null, stop:null, note:'Energia integrata'},
+    {id:15, ticker:'EQNR',  name:'Equinor ASA',                 bucket:'C', value:280,   units:null, avg:null, stop:null, note:'Oil norvegese'},
+    {id:16, ticker:'NOC',   name:'Northrop Grumman',            bucket:'C', value:250,   units:null, avg:null, stop:null, note:'Difesa USA – Onda 2'},
+    {id:17, ticker:'ONDS',  name:'Ondas Inc',                   bucket:'C', value:180,   units:null, avg:8.93, stop:8.50, note:'Droni autonomi – small cap speculativo'}
+  ],
+  watchlist: [
+    {id:1, ticker:'MAIR',  name:'Maire Tecnimont',    cat:'Onda 3',      pri:'bassa', note:'Entry SOLO su tregua Iran confermata (Reuters/Bloomberg). Ricostruzione.'},
+    {id:2, ticker:'CRWD',  name:'CrowdStrike',        cat:'Onda 2',      pri:'media', note:'Cybersecurity – rafforzamento in caso di escalation cyber.'},
+    {id:3, ticker:'WDS',   name:'Woodside Energy',    cat:'Onda 2',      pri:'media', note:'GNL/LNG play se Hormuz chiuso prolungato.'},
+    {id:4, ticker:'HNLDT', name:'Hensoldt AG',        cat:'Strutturale', pri:'media', note:'Difesa europea – radar e sensori. Consolidamento possibile.'},
+    {id:5, ticker:'MUV2',  name:'Munich Re',          cat:'Monitoraggio', pri:'bassa', note:'Riassicurazione marittima – beneficia da escalation Hormuz.'},
+  ],
+  analysis: null,
+  nextId: 20
+};
+
+let S = {};
+let chartAlloc = null;
+let abortAnalysis = false;
+let pendingImport = [];
+let editingPosId = null;
+let currentPosFilter = 'all';
+let currentWatchFilter = 'all';
+
+// ── PERSIST ──
+function save() { localStorage.setItem('finagent2', JSON.stringify(S)); }
+function load() {
+  try {
+    const d = localStorage.getItem('finagent2');
+    S = d ? JSON.parse(d) : JSON.parse(JSON.stringify(DEFAULT));
+  } catch { S = JSON.parse(JSON.stringify(DEFAULT)); }
+}
+
+// ── NAVIGATION ──
+function nav(view) {
+  document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById('s-' + view).classList.add('active');
+  document.querySelectorAll('.nav-link').forEach(l => {
+    if (l.textContent.toLowerCase().includes(view === 'dashboard' ? 'dashboard' :
+        view === 'portfolio' ? 'portafoglio' : view === 'analysis' ? 'analisi' :
+        view === 'watchlist' ? 'watchlist' : 'impostazioni')) l.classList.add('active');
+  });
+  if (view === 'dashboard') renderDashboard();
+  if (view === 'portfolio') renderPortfolio();
+  if (view === 'analysis')  renderAnalysisPipeline();
+  if (view === 'watchlist') renderWatchlist();
+  if (view === 'settings')  renderSettings();
+}
+
+// ── UTILS ──
+const fmt = n => '€' + Number(n || 0).toLocaleString('it-IT', {minimumFractionDigits:0, maximumFractionDigits:0});
+const fmtDec = n => '€' + Number(n || 0).toLocaleString('it-IT', {minimumFractionDigits:2, maximumFractionDigits:2});
+const pct = (a, b) => b ? ((a/b)*100).toFixed(1)+'%' : '—';
+const bucketOf = id => S.buckets.find(b => b.id === id) || {color:'#888', name:'?'};
+const bucketTotal = id => S.positions.filter(p => p.bucket === id).reduce((s,p) => s + (p.value||0), 0);
+const totalPortfolio = () => S.positions.reduce((s,p) => s + (p.value||0), 0);
+const badgeClass = id => id==='A' ? 'ba' : id==='B' ? 'bb' : 'bc';
+
+// ── DASHBOARD ──
+function renderDashboard() {
+  const tot = totalPortfolio();
+  const bkA = bucketTotal('A'), bkB = bucketTotal('B'), bkC = bucketTotal('C');
+  const bA = bucketOf('A'), bB = bucketOf('B'), bC = bucketOf('C');
+
+  // Nav total
+  document.getElementById('nav-total').textContent = fmt(tot);
+
+  // Stats
+  document.getElementById('d-total').textContent = fmt(tot);
+  document.getElementById('d-pos').textContent = S.positions.length + ' posizioni attive';
+  document.getElementById('d-bkA').textContent = fmt(bkA);
+  document.getElementById('d-bkB').textContent = fmt(bkB);
+  document.getElementById('d-bkC').textContent = fmt(bkC);
+
+  const tgtA = bA.targetValue || 2500;
+  const pctA = Math.min(100, (bkA / tgtA * 100)).toFixed(0);
+  document.getElementById('d-bkA-sub').textContent = `${pctA}% del target €${tgtA.toLocaleString('it-IT')}`;
+  document.getElementById('d-bkC-sub').textContent = `${pct(bkC,tot)} del portafoglio`;
+
+  // Bucket distribution bar
+  const bar = document.getElementById('bk-bar');
+  bar.innerHTML = ['A','B','C'].map(id => {
+    const v = bucketTotal(id), b = bucketOf(id);
+    const w = tot ? (v/tot*100).toFixed(1) : 0;
+    return `<div class="bk-seg" style="width:${w}%;background:${b.color}"></div>`;
+  }).join('');
+
+  // Bucket rows
+  document.getElementById('bk-rows').innerHTML = ['A','B','C'].map(id => {
+    const v = bucketTotal(id), b = bucketOf(id);
+    const wp = tot ? (v/tot*100).toFixed(1) : 0;
+    const tgt = b.targetPct || 0;
+    const drift = (wp - tgt).toFixed(1);
+    const driftCol = Math.abs(drift) > 10 ? 'var(--red)' : Math.abs(drift) > 5 ? 'var(--yellow)' : 'var(--text2)';
+    return `<div>
+      <div class="bk-row">
+        <div class="bk-dot" style="background:${b.color}"></div>
+        <div>
+          <div class="bk-nm">${b.emoji} ${b.name}</div>
+          <div class="bk-prog"><div class="bk-pf" style="width:${wp}%;background:${b.color}"></div></div>
+        </div>
+        <div class="bk-pct" style="color:${driftCol}">${wp}% <small style="font-size:9px">(target ${tgt}%)</small></div>
+        <div class="bk-v">${fmt(v)}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Target A progress
+  document.getElementById('tgt-A-pct').textContent = pctA + '%';
+  document.getElementById('tgt-A-fill').style.width = pctA + '%';
+  const gap = Math.max(0, tgtA - bkA);
+  document.getElementById('tgt-A-val').textContent = `Attuale: ${fmt(bkA)} / Target: ${fmt(tgtA)}${gap > 0 ? ` — Gap: ${fmt(gap)}` : ' ✅ Raggiunto!'}`;
+
+  // Allocation donut chart
+  if (chartAlloc) chartAlloc.destroy();
+  const ctx = document.getElementById('chart-alloc').getContext('2d');
+  chartAlloc = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Safe (A)', 'Lungo Termine (B)', 'Speculativo (C)'],
+      datasets: [{ data: [bkA, bkB, bkC], backgroundColor: ['#06b6d4','#10b981','#f59e0b'], borderWidth: 0, hoverOffset: 4 }]
+    },
+    options: {
+      cutout: '68%', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${fmt(ctx.raw)} (${pct(ctx.raw, tot)})` } } }
+    }
+  });
+
+  // Top positions
+  const sorted = [...S.positions].sort((a,b) => (b.value||0)-(a.value||0)).slice(0,7);
+  document.getElementById('top-pos-body').innerHTML = sorted.map(p =>
+    `<tr>
+      <td class="mono">${p.ticker}</td>
+      <td><span class="badge ${badgeClass(p.bucket)}">${p.bucket}</span></td>
+      <td class="tr mono">${fmt(p.value)}</td>
+      <td class="tr mono">${pct(p.value, tot)}</td>
+    </tr>`
+  ).join('');
+
+  // Alerts
+  const alerts = [];
+  const bkCpct = tot ? bkC/tot*100 : 0;
+  if (bkCpct > 20) alerts.push({type:'al-warn', msg:`⚠️ Bucket C supera il 20% (attuale: ${bkCpct.toFixed(1)}%). Valutare riduzione.`});
+  if (bkA < tgtA * 0.8) alerts.push({type:'al-warn', msg:`🔒 Bucket A al ${pctA}% del target. Necessario incremento per obiettivo mutuo giu 2027.`});
+  S.positions.filter(p => p.stop && p.avg && p.avg * 0.95 < p.stop).forEach(p =>
+    alerts.push({type:'al-err', msg:`🔴 ${p.ticker}: prezzo medio €${p.avg} vicino allo stop loss €${p.stop}.`})
+  );
+  const panel = document.getElementById('alerts-panel');
+  panel.innerHTML = alerts.length
+    ? alerts.map(a => `<div class="alert ${a.type}" style="margin-bottom:6px">${a.msg}</div>`).join('')
+    : `<div class="empty" style="padding:20px"><div class="ei">✅</div><p style="font-size:12px">Nessun alert attivo.</p></div>`;
+
+  // Last analysis
+  if (S.analysis && S.analysis.summary) {
+    document.getElementById('last-analysis-card').style.display = 'block';
+    document.getElementById('last-analysis-date').textContent = S.analysis.date || '';
+    document.getElementById('last-analysis-summary').textContent = S.analysis.summary;
+  }
+}
+
+// ── PORTFOLIO ──
+function renderPortfolio() {
+  const filtered = currentPosFilter === 'all' ? S.positions : S.positions.filter(p => p.bucket === currentPosFilter);
+  const tot = totalPortfolio();
+  const tbody = document.getElementById('pos-body');
+  const empty = document.getElementById('pos-empty');
+
+  if (!filtered.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = filtered.map(p => {
+    let stopHtml = '—';
+    if (p.stop) {
+      const pctToStop = p.avg ? ((p.avg - p.stop) / p.avg * 100).toFixed(1) : null;
+      const cls = pctToStop && pctToStop < 3 ? 'stop-crit' : 'stop-warn';
+      stopHtml = `<span class="${cls}">€${p.stop}${pctToStop ? ` (-${pctToStop}%)` : ''}</span>`;
+    }
+    return `<tr>
+      <td class="mono" style="font-weight:500;color:#e2e8f0">${p.ticker}</td>
+      <td style="color:var(--text2);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</td>
+      <td><span class="badge ${badgeClass(p.bucket)}">${bucketOf(p.bucket).emoji} ${p.bucket}</span></td>
+      <td class="tr mono">${fmt(p.value)}</td>
+      <td class="tr mono dim">${p.units ?? '—'}</td>
+      <td class="tr mono dim">${p.avg ? fmtDec(p.avg) : '—'}</td>
+      <td>${stopHtml}</td>
+      <td style="font-size:11px;color:var(--text2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${p.note||''}">${p.note||'—'}</td>
+      <td>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-gh btn-xs" onclick="openPositionModal(${p.id})">✏️</button>
+          <button class="btn btn-r btn-xs" onclick="deletePosition(${p.id})">🗑</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function filterPositions(f) {
+  currentPosFilter = f;
+  document.querySelectorAll('#s-portfolio .ftab').forEach(t => t.className = 'ftab');
+  event.target.className = 'ftab fa-' + (f === 'all' ? 'all' : f);
+  renderPortfolio();
+}
+
+function filterWatch(f) {
+  currentWatchFilter = f;
+  document.querySelectorAll('#s-watchlist .ftab').forEach(t => t.className = 'ftab');
+  event.target.className = 'ftab fa-all';
+  renderWatchlist();
+}
+
+// ── POSITION CRUD ──
+function openPositionModal(id) {
+  editingPosId = id || null;
+  const modal = document.getElementById('pos-modal');
+  document.getElementById('pos-modal-title').textContent = id ? 'Modifica Posizione' : 'Aggiungi Posizione';
+  if (id) {
+    const p = S.positions.find(x => x.id === id);
+    if (p) {
+      document.getElementById('p-ticker').value = p.ticker || '';
+      document.getElementById('p-name').value   = p.name || '';
+      document.getElementById('p-bucket').value = p.bucket || 'B';
+      document.getElementById('p-value').value  = p.value || '';
+      document.getElementById('p-units').value  = p.units || '';
+      document.getElementById('p-avg').value    = p.avg || '';
+      document.getElementById('p-stop').value   = p.stop || '';
+      document.getElementById('p-note').value   = p.note || '';
+    }
+  } else {
+    ['p-ticker','p-name','p-value','p-units','p-avg','p-stop','p-note'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('p-bucket').value = 'B';
+  }
+  modal.classList.add('open');
+}
+
+function closePosModal() { document.getElementById('pos-modal').classList.remove('open'); editingPosId = null; }
+
+function savePosition() {
+  const ticker = document.getElementById('p-ticker').value.trim().toUpperCase();
+  const name   = document.getElementById('p-name').value.trim();
+  const bucket = document.getElementById('p-bucket').value;
+  const value  = parseFloat(document.getElementById('p-value').value) || 0;
+  if (!ticker || !name || !value) return alert('Ticker, nome e valore sono obbligatori.');
+  const pos = {
+    id: editingPosId || S.nextId++,
+    ticker, name, bucket, value,
+    units: parseFloat(document.getElementById('p-units').value) || null,
+    avg:   parseFloat(document.getElementById('p-avg').value)   || null,
+    stop:  parseFloat(document.getElementById('p-stop').value)  || null,
+    note:  document.getElementById('p-note').value.trim()
+  };
+  if (editingPosId) {
+    const idx = S.positions.findIndex(p => p.id === editingPosId);
+    if (idx >= 0) S.positions[idx] = pos;
+  } else {
+    S.positions.push(pos);
+  }
+  save(); closePosModal(); renderPortfolio(); renderDashboard();
+}
+
+function deletePosition(id) {
+  if (!confirm('Eliminare questa posizione?')) return;
+  S.positions = S.positions.filter(p => p.id !== id);
+  save(); renderPortfolio(); renderDashboard();
+}
+
+// ── WATCHLIST ──
+function renderWatchlist() {
+  const items = currentWatchFilter === 'all' ? S.watchlist
+    : S.watchlist.filter(w => w.cat === currentWatchFilter || (currentWatchFilter === 'Alta priorità' && w.pri === 'alta'));
+  const grid = document.getElementById('wl-grid');
+  const empty = document.getElementById('wl-empty');
+  if (!items.length) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = items.map(w => `
+    <div class="wl-card">
+      <div class="wl-ticker">${w.ticker}</div>
+      <div class="wl-name">${w.name}</div>
+      <div class="wl-category" style="margin-top:8px">
+        <span class="tag">${w.cat}</span>
+        <span class="badge bp-${w.pri === 'alta' ? 'a' : w.pri === 'media' ? 'm' : 'b'}">${w.pri}</span>
+      </div>
+      ${w.note ? `<div class="wl-notes">${w.note}</div>` : ''}
+      <div class="wl-footer">
+        <button class="btn btn-g btn-xs" onclick="moveToPortfolio(${w.id})">→ Portafoglio</button>
+        <button class="btn btn-r btn-xs" onclick="deleteWatch(${w.id})">🗑</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openWatchModal() {
+  ['w-ticker','w-name','w-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('watch-modal').classList.add('open');
+}
+function closeWatchModal() { document.getElementById('watch-modal').classList.remove('open'); }
+function saveWatchItem() {
+  const ticker = document.getElementById('w-ticker').value.trim().toUpperCase();
+  const name = document.getElementById('w-name').value.trim();
+  if (!ticker || !name) return alert('Ticker e nome obbligatori.');
+  S.watchlist.push({ id: S.nextId++, ticker, name, cat: document.getElementById('w-cat').value, pri: document.getElementById('w-pri').value, note: document.getElementById('w-notes').value.trim() });
+  save(); closeWatchModal(); renderWatchlist();
+}
+function deleteWatch(id) { if (!confirm('Rimuovere dalla watchlist?')) return; S.watchlist = S.watchlist.filter(w => w.id !== id); save(); renderWatchlist(); }
+function moveToPortfolio(id) {
+  const w = S.watchlist.find(x => x.id === id);
+  if (!w) return;
+  openPositionModal();
+  document.getElementById('p-ticker').value = w.ticker;
+  document.getElementById('p-name').value = w.name;
+  nav('portfolio');
+}
+
+// ── ANALYSIS PIPELINE ──
+const AGENTS = [
+  {
+    id:'macro', name:'Macro Analyst', emoji:'🌐', role:'Ciclo economico & regime tassi',
+    system:`Sei il Macro Analyst di FinAgent. Analizza la situazione macroeconomica attuale (maggio 2026): fase del ciclo economico globale, regime tassi BCE e Fed, implicazioni per le macro asset class.
+
+Struttura la risposta ESATTAMENTE così (usa emoji e separatori come mostrato):
+
+🌐 MACRO ANALYST
+━━━━━━━━━━━━━━━━━━
+Fase ciclo: [es. Espansione tardiva]
+Regime tassi/inflazione: [es. Disinflazione con tagli graduali]
+
+Outlook asset class:
+  📈 Azionario globale: BULLISH — [1 riga motivazione]
+  📉 Obbligazionario: NEUTRAL — [1 riga motivazione]
+  🥇 Oro: BULLISH — [1 riga motivazione]
+  ⚡ Energy/Commodities: NEUTRAL — [1 riga motivazione]
+
+Rischi macro prioritari:
+  1. [rischio] — severity [1-10]
+  2. [rischio] — severity [1-10]
+  3. [rischio] — severity [1-10]
+
+Sintesi: [2-3 righe conclusive]`
+  },
+  {
+    id:'sector', name:'Sector Analyst', emoji:'📊', role:'Rotazione settoriale & temi strutturali',
+    system:`Sei il Sector Analyst di FinAgent. Sulla base dell'analisi macro, identifica i settori e temi strutturali più attrattivi per il ciclo corrente.
+Considera: rotazione ciclica classica, temi strutturali (AI, difesa europea, nucleare, energia), ETF disponibili su Trade Republic.
+
+Struttura la risposta ESATTAMENTE così:
+
+📊 SECTOR ANALYST
+━━━━━━━━━━━━━━━━━━
+Fase rotazione: [identificata]
+
+Top settori:
+  1. [settore] — [rationale breve] — ETF TR: [ticker]
+  2. [settore] — [rationale breve] — ETF TR: [ticker]
+  3. [settore] — [rationale breve] — ETF TR: [ticker]
+
+Settori da sottopesare:
+  1. [settore] — [motivazione]
+  2. [settore] — [motivazione]
+
+Temi strutturali 3-10 anni:
+  🔵 [tema] → orizzonte [anni] → ETF: [ticker se disponibile]
+  🔵 [tema] → orizzonte [anni] → ETF: [ticker se disponibile]
+
+Coerenza framework tre onde:
+  Onda 2 (in corso): [valutazione – difesa, energy, cyber]
+  Onda 3 (prematura): [trigger ancora assente/presente per Iran]
+
+Sintesi: [2-3 righe]`
+  },
+  {
+    id:'bull', name:'Bull Researcher', emoji:'🐂', role:'Caso rialzista & opportunità concrete',
+    system:`Sei il Bull Researcher di FinAgent. Costruisci il caso ottimistico per il portafoglio.
+REGOLE: filosofia lungo termine (8-10 anni), ETF passivi preferiti, DCA mensile €300 su VWCE, rispetta struttura 3 bucket (A=mutuo sacro, B=lungo, C=speculativo max 20%).
+
+Struttura ESATTAMENTE così:
+
+🐂 BULL RESEARCHER
+━━━━━━━━━━━━━━━━━━
+Tesi rialzista: [2-3 righe]
+
+Opportunità concrete:
+  1. [asset/ETF] | Bucket: [B/C] | Orizzonte: [anni] | ETF TR: [ticker]
+     → [rationale 1-2 righe]
+  2. [asset/ETF] | Bucket: [B/C] | Orizzonte: [anni] | ETF TR: [ticker]
+     → [rationale 1-2 righe]
+  3. [asset/ETF] | Bucket: [B/C] | Orizzonte: [anni] | ETF TR: [ticker]
+     → [rationale 1-2 righe]
+
+Posizioni da mantenere con convinzione:
+  ✅ [asset] — [motivazione rinnovata breve]
+  ✅ [asset] — [motivazione rinnovata breve]
+
+DCA consigliato (€300 mensili):
+  [asset 1]: €[importo] — [motivazione]
+  [asset 2]: €[importo] — [motivazione]
+
+Catalizzatori attesi:
+  [evento] — [data stimata] — [impatto]
+  [evento] — [data stimata] — [impatto]
+
+Confidenza: [1-10]/10
+
+Sintesi: [2 righe]`
+  },
+  {
+    id:'bear', name:'Bear Researcher', emoji:'🐻', role:'Rischi specifici & stop loss update',
+    system:`Sei il Bear Researcher di FinAgent. Identifica rischi concreti e vulnerabilità specifiche per le posizioni del portafoglio.
+Considera: rischi per posizioni specifiche (ONDS stop loss, Frontline/Hormuz, AT1 CoCo, ENI), vulnerabilità strutturali, tail risk, fiscalità italiana.
+
+Struttura ESATTAMENTE così:
+
+🐻 BEAR RESEARCHER
+━━━━━━━━━━━━━━━━━━
+Tesi ribassista: [2-3 righe]
+
+Rischi per posizione:
+  [ticker] — [rischio specifico] — severity [1-10]
+  [ticker] — [rischio specifico] — severity [1-10]
+  [ticker] — [rischio specifico] — severity [1-10]
+
+Vulnerabilità strutturali:
+  ⚠️ [vulnerabilità] — [impatto stimato]
+  ⚠️ [vulnerabilità] — [impatto stimato]
+
+Stop loss da aggiornare (Bucket C):
+  ONDS: stop attuale €8,50 — stop suggerito: €[X] — [motivazione]
+  [altri se necessario]
+
+Tail risk:
+  Scenario: [descritto] — prob [%] — impatto: [-X%]
+  Scenario: [descritto] — prob [%] — impatto: [-X%]
+
+Nota fiscale:
+  Minusvalenze compensabili: [lista se presenti]
+  Nota: [considerazione fiscale CGT 26%]
+
+Sintesi: [2 righe]`
+  },
+  {
+    id:'strategist', name:'Portfolio Strategist', emoji:'🎯', role:'Sintesi definitiva & azioni concrete',
+    system:`Sei il Portfolio Strategist di FinAgent. Sintetizza tutte le analisi e produci raccomandazioni azionabili.
+
+REGOLE VINCOLANTI:
+1. REGOLA MULTI-TIMEFRAME OBBLIGATORIA: qualsiasi vendita richiede analisi annuale→mensile→settimanale. Trend annuale rialzista = NON VENDERE.
+2. Massimo 4 azioni concrete, prioritizzate.
+3. Bucket A (EGB13) è INTOCCABILE — nessuna raccomandazione su questo.
+4. Ogni nuova posizione Bucket C include stop loss esplicito.
+5. Considera sempre impatto fiscale italiano (CGT 26%, compensazione minusvalenze).
+
+Struttura ESATTAMENTE così:
+
+🎯 PORTFOLIO STRATEGIST
+━━━━━━━━━━━━━━━━━━
+Stance: [BULLISH / NEUTRAL / BEARISH]
+
+Allocazione attuale vs target:
+  Azionario: [X]% vs target [Y]% → [OK/drift/azione]
+  Oro: [X]% vs target [Y]% → [OK/drift/azione]
+  Obbligazionario: [X]% vs target [Y]% → [OK/drift/azione]
+  Speculativo: [X]% vs target 15% → [OK/drift/azione]
+
+━━ AZIONI CONCRETE ━━
+
+🔴 [AGGIUNGI/MANTIENI/RIDUCI] — [asset]
+   Motivazione: [2 righe]
+   Orizzonte: [mesi/anni] | Confidenza: [Alto/Medio/Basso]
+   [Se vendita: analisi multi-timeframe qui obbligatoria]
+
+🟡 [azione] — [asset]
+   Motivazione: [2 righe]
+   Orizzonte: [X] | Confidenza: [Y]
+
+🟡 [azione] — [asset]
+   Motivazione: [2 righe]
+   Orizzonte: [X] | Confidenza: [Y]
+
+🟢 [azione] — [asset]
+   Motivazione: [2 righe]
+   Orizzonte: [X] | Confidenza: [Y]
+
+━━ DCA MENSILE (€300) ━━
+  [asset]: €[X] + [asset]: €[Y]
+  Motivazione: [1 riga]
+
+━━ NOTA FISCALE ━━
+  [CGT 26%, minusvalenze, IVAFE — nota specifica per il portafoglio]
+
+━━ PROSSIMI CATALIZZATORI ━━
+  [data/evento] — [impatto sul portafoglio]
+  [data/evento] — [impatto sul portafoglio]
+
+Sintesi esecutiva: [3-4 righe conclusive]`
+  }
+];
+
+function renderAnalysisPipeline() {
+  if (!S.apiKey) document.getElementById('analysis-alert').style.display = 'block';
+  else document.getElementById('analysis-alert').style.display = 'none';
+
+  const pl = document.getElementById('pipeline');
+  pl.innerHTML = AGENTS.map(a => `
+    <div class="ag-card" id="ag-${a.id}">
+      <div class="ag-head">
+        <span class="ag-ico">${a.emoji}</span>
+        <div><div class="ag-nm">${a.name}</div><div class="ag-rl">${a.role}</div></div>
+        <span class="ag-st st-w" id="ag-st-${a.id}">In attesa</span>
+      </div>
+      <div class="ag-body" id="ag-body-${a.id}" style="display:none">
+        <div class="ag-out" id="ag-out-${a.id}"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function buildPortfolioContext() {
+  const positions = S.positions.map(p =>
+    `  ${p.ticker} (${p.bucket}): ${fmt(p.value)}${p.stop ? ' | Stop: €'+p.stop : ''}${p.note ? ' | '+p.note : ''}`
+  ).join('\n');
+  const tot = totalPortfolio();
+  const bkA = bucketTotal('A'), bkB = bucketTotal('B'), bkC = bucketTotal('C');
+  return `PORTAFOGLIO FEDERICO LIGRESTI — ${new Date().toLocaleDateString('it-IT')}
+Broker: Trade Republic | Totale: ${fmt(tot)}
+
+BUCKET A — Safe/Mutuo (${pct(bkA,tot)}, target €2.500):
+${S.positions.filter(p=>p.bucket==='A').map(p=>`  ${p.ticker}: ${fmt(p.value)}`).join('\n') || '  (vuoto)'}
+
+BUCKET B — Lungo Termine (${pct(bkB,tot)}, target 60%):
+${S.positions.filter(p=>p.bucket==='B').map(p=>`  ${p.ticker}: ${fmt(p.value)} | ${p.note||''}`).join('\n') || '  (vuoto)'}
+
+BUCKET C — Speculativo (${pct(bkC,tot)}, max 20%):
+${S.positions.filter(p=>p.bucket==='C').map(p=>`  ${p.ticker}: ${fmt(p.value)} | Stop: ${p.stop ? '€'+p.stop : 'N/A'} | ${p.note||''}`).join('\n') || '  (vuoto)'}
+
+DCA mensile: €300 su VWCE
+Orizzonte: 8-10 anni | Rischio: medio
+Obiettivo mutuo: giugno 2027 (Bucket A target €2.500)
+
+CONTESTO AGGIUNTIVO:
+${document.getElementById('analysis-context').value || 'Nessuna nota aggiuntiva.'}`;
+}
+
+async function runAnalysis() {
+  if (!S.apiKey) { nav('settings'); return; }
+  abortAnalysis = false;
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('stop-btn').style.display = 'inline-flex';
+  renderAnalysisPipeline();
+
+  const portfolioContext = buildPortfolioContext();
+  let history = [{ role:'user', content: portfolioContext + '\n\nAvvia la pipeline di analisi FinAgent.' }];
+  let strategistSummary = '';
+
+  for (const agent of AGENTS) {
+    if (abortAnalysis) break;
+    const card = document.getElementById('ag-'+agent.id);
+    const st   = document.getElementById('ag-st-'+agent.id);
+    const body = document.getElementById('ag-body-'+agent.id);
+    const out  = document.getElementById('ag-out-'+agent.id);
+
+    card.classList.add('running');
+    st.className = 'ag-st st-r';
+    st.innerHTML = '<span class="spin"></span> Analisi...';
+    body.style.display = 'block';
+    out.textContent = 'Elaborazione in corso...';
+    body.scrollIntoView({ behavior:'smooth', block:'nearest' });
+
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type':'application/json', 'x-api-key': S.apiKey, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:1200, system: agent.system, messages: history })
+      });
+      const data = await resp.json();
+      if (data.error) throw new Error(data.error.message);
+      const text = (data.content||[]).map(b=>b.text||'').join('');
+      out.textContent = text;
+      card.classList.remove('running'); card.classList.add('done');
+      st.className = 'ag-st st-d'; st.textContent = '✓ Completato';
+
+      if (agent.id === 'strategist') strategistSummary = text.split('\n').slice(0,6).join('\n');
+
+      history = [...history,
+        { role:'assistant', content: text },
+        { role:'user', content: `Analisi di ${agent.name} ricevuta. Procedi con il tuo ruolo, considerando tutto il contesto precedente.` }
+      ];
+    } catch (e) {
+      out.textContent = '❌ Errore: ' + e.message;
+      card.classList.remove('running'); card.classList.add('error');
+      st.className = 'ag-st st-e'; st.textContent = 'Errore';
+      break;
+    }
+  }
+
+  if (strategistSummary) {
+    S.analysis = { date: new Date().toLocaleString('it-IT'), summary: strategistSummary };
+    save();
+  }
+
+  document.getElementById('run-btn').disabled = false;
+  document.getElementById('stop-btn').style.display = 'none';
+}
+
+function stopAnalysis() { abortAnalysis = true; document.getElementById('stop-btn').style.display = 'none'; document.getElementById('run-btn').disabled = false; }
+
+// ── SETTINGS ──
+function renderSettings() {
+  const inp = document.getElementById('api-key-input');
+  inp.value = S.apiKey ? S.apiKey.substring(0,12) + '••••••••••••' : '';
+
+  const bc = document.getElementById('bucket-config');
+  bc.innerHTML = S.buckets.map(b => `
+    <div class="bc-row">
+      <div class="bc-color" style="background:${b.color}"></div>
+      <span style="font-size:12px;color:var(--text)">${b.emoji} ${b.name}</span>
+      <div class="fg"><label style="font-size:10px">Target %</label>
+        <input type="number" value="${b.targetPct}" id="bk-pct-${b.id}" min="0" max="100" style="padding:4px 7px;font-size:11px"></div>
+      <div class="fg"><label style="font-size:10px">Target € (A)</label>
+        <input type="number" value="${b.targetValue||''}" id="bk-val-${b.id}" placeholder="—" style="padding:4px 7px;font-size:11px"></div>
+    </div>
+  `).join('');
+}
+
+function saveApiKey() {
+  const v = document.getElementById('api-key-input').value.trim();
+  if (v && !v.includes('•')) { S.apiKey = v; save(); }
+  document.getElementById('api-status').textContent = '✅ API Key salvata.';
+  setTimeout(() => document.getElementById('api-status').textContent = '', 2000);
+}
+
+async function testApi() {
+  if (!S.apiKey) { document.getElementById('api-status').textContent = '⚠️ Nessuna API Key configurata.'; return; }
+  document.getElementById('api-status').textContent = '⏳ Test in corso...';
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':S.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body: JSON.stringify({model:'claude-sonnet-4-20250514', max_tokens:20, messages:[{role:'user',content:'Rispondi solo: OK'}]})
+    });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error.message);
+    document.getElementById('api-status').textContent = '✅ Connessione OK! FinAgent pronto.';
+  } catch(e) { document.getElementById('api-status').textContent = '❌ Errore: ' + e.message; }
+}
+
+function saveBuckets() {
+  S.buckets.forEach(b => {
+    const p = parseFloat(document.getElementById('bk-pct-'+b.id)?.value);
+    const v = parseFloat(document.getElementById('bk-val-'+b.id)?.value);
+    if (!isNaN(p)) b.targetPct = p;
+    if (!isNaN(v)) b.targetValue = v;
+  });
+  save();
+  document.getElementById('api-status').textContent = '✅ Bucket salvati.';
+  setTimeout(() => document.getElementById('api-status').textContent = '', 2000);
+}
+
+function toggleApiVis() {
+  const inp = document.getElementById('api-key-input');
+  if (inp.type === 'password') { inp.type = 'text'; if (inp.value.includes('•')) inp.value = S.apiKey || ''; }
+  else { inp.type = 'password'; }
+}
+
+// ── IMPORT/EXPORT ──
+function showImport() { document.getElementById('import-modal').classList.add('open'); }
+
+function importCSV() {
+  const csv = document.getElementById('csv-import').value.trim();
+  if (!csv) { document.getElementById('import-status').textContent = '⚠️ Nessun dato da importare.'; return; }
+  const lines = csv.split('\n').filter(l => l.trim() && !l.startsWith('#'));
+  const parsed = [];
+  const errors = [];
+  lines.forEach((line, i) => {
+    const parts = line.split(',');
+    if (parts.length < 4) { errors.push(`Riga ${i+1}: formato errato`); return; }
+    const [ticker, name, bucket, value, units, avg, stop, ...noteParts] = parts;
+    if (!['A','B','C'].includes(bucket.trim().toUpperCase())) { errors.push(`Riga ${i+1}: bucket non valido (usa A, B o C)`); return; }
+    parsed.push({
+      id: S.nextId++,
+      ticker: ticker.trim().toUpperCase(),
+      name: name.trim(),
+      bucket: bucket.trim().toUpperCase(),
+      value: parseFloat(value) || 0,
+      units: parseFloat(units) || null,
+      avg: parseFloat(avg) || null,
+      stop: parseFloat(stop) || null,
+      note: noteParts.join(',').trim()
+    });
+  });
+  if (errors.length) { document.getElementById('import-status').textContent = '❌ ' + errors.join('; '); return; }
+  pendingImport = parsed;
+  document.getElementById('import-preview').innerHTML = `
+    <div class="alert al-info">Trovate ${parsed.length} posizioni da importare.</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Ticker</th><th>Bucket</th><th>Valore</th></tr></thead>
+      <tbody>${parsed.map(p=>`<tr><td>${p.ticker}</td><td>${p.bucket}</td><td>${fmt(p.value)}</td></tr>`).join('')}</tbody>
+    </table></div>
+    <div class="alert al-warn" style="margin-top:10px">⚠️ Questo aggiungerà le posizioni a quelle esistenti (non sostituisce).</div>`;
+  document.getElementById('import-modal').classList.add('open');
+}
+
+function confirmImport() {
+  S.positions.push(...pendingImport);
+  pendingImport = [];
+  save();
+  document.getElementById('import-modal').classList.remove('open');
+  document.getElementById('import-status').textContent = `✅ Importate ${S.positions.length} posizioni totali.`;
+  renderPortfolio(); renderDashboard();
+}
+
+function exportCSV() {
+  const header = 'ticker,nome,bucket,valore,quantità,prezzoMedio,stopLoss,note';
+  const rows = S.positions.map(p => [p.ticker,p.name,p.bucket,p.value||'',p.units||'',p.avg||'',p.stop||'',p.note||''].join(','));
+  const blob = new Blob([header+'\n'+rows.join('\n')], {type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'finagent_portafoglio.csv'; a.click();
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(S, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'finagent_backup.json'; a.click();
+}
+
+function triggerImportJSON() { document.getElementById('json-file').click(); }
+
+function importJSON(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try {
+      const data = JSON.parse(evt.target.result);
+      if (!data.positions) throw new Error('File non valido');
+      S = data; save(); load();
+      renderDashboard(); renderSettings();
+      alert('✅ Dati importati correttamente!');
+    } catch { alert('❌ File JSON non valido.'); }
+  };
+  reader.readAsText(file);
+}
+
+function resetAll() {
+  if (!confirm('⚠️ Questo cancellerà TUTTI i dati (posizioni, watchlist, analisi). Sei sicuro?\n\nEsporta prima il JSON come backup!')) return;
+  localStorage.removeItem('finagent2');
+  S = JSON.parse(JSON.stringify(DEFAULT));
+  save(); renderDashboard(); renderSettings();
+  alert('✅ Dati resettati ai valori predefiniti.');
+}
+
+// ── INIT ──
+load();
+nav('dashboard');
+</script>
+</body>
+</html>

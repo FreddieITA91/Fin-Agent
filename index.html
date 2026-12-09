@@ -200,6 +200,19 @@ textarea { resize: vertical; font-family: var(--mono); font-size: 11px; }
 .stop-warn { color: var(--yellow); } .stop-ok { color: var(--text2); } .stop-crit { color: var(--red); font-weight: 600; }
 .tag { display: inline-flex; padding: 1px 7px; border-radius: 8px; font-size: 10px; background: var(--bg4); color: var(--text2); border: 1px solid var(--border); margin-right: 4px; }
 hr.sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 900px) {
+  body { flex-direction: column; }
+  nav { width: 100%; min-height: 0; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; }
+  .nav-link { margin-bottom: 0; }
+  .nav-sep, .nav-footer { display: none; }
+  main { padding: 14px; }
+  .grid2, .grid3, .fgrid { grid-template-columns: 1fr; }
+  .ph { flex-direction: column; gap: 10px; }
+  .bc-row { grid-template-columns: 20px 1fr; }
+}
 </style>
 </head>
 <body>
@@ -219,7 +232,7 @@ hr.sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
     <div class="nav-link" onclick="nav('settings')"><span class="ni">⚙️</span> Impostazioni</div>
   </div>
   <div class="nav-footer">
-    FinAgent v2.0 · Maggio 2026<br>
+    FinAgent v2.1<br>
     Broker: Trade Republic<br>
     <span id="nav-total" style="color:var(--text);font-family:var(--mono)"></span>
   </div>
@@ -326,10 +339,10 @@ hr.sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
   </div>
 
   <div class="filters">
-    <div class="ftab fa-all" onclick="filterPositions('all')">Tutti</div>
-    <div class="ftab" onclick="filterPositions('A')">🔒 Safe</div>
-    <div class="ftab" onclick="filterPositions('B')">📈 Lungo</div>
-    <div class="ftab" onclick="filterPositions('C')">🎯 Speculativo</div>
+    <div class="ftab fa-all" onclick="filterPositions('all', this)">Tutti</div>
+    <div class="ftab" onclick="filterPositions('A', this)">🔒 Safe</div>
+    <div class="ftab" onclick="filterPositions('B', this)">📈 Lungo</div>
+    <div class="ftab" onclick="filterPositions('C', this)">🎯 Speculativo</div>
   </div>
 
   <div class="card">
@@ -383,11 +396,11 @@ hr.sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
   </div>
 
   <div class="filters">
-    <div class="ftab fa-all" onclick="filterWatch('all')">Tutti</div>
-    <div class="ftab" onclick="filterWatch('Onda 2')">🌊 Onda 2</div>
-    <div class="ftab" onclick="filterWatch('Onda 3')">🕐 Onda 3</div>
-    <div class="ftab" onclick="filterWatch('Strutturale')">🏛 Strutturale</div>
-    <div class="ftab" onclick="filterWatch('Alta priorità')">🔴 Alta Priorità</div>
+    <div class="ftab fa-all" onclick="filterWatch('all', this)">Tutti</div>
+    <div class="ftab" onclick="filterWatch('Onda 2', this)">🌊 Onda 2</div>
+    <div class="ftab" onclick="filterWatch('Onda 3', this)">🕐 Onda 3</div>
+    <div class="ftab" onclick="filterWatch('Strutturale', this)">🏛 Strutturale</div>
+    <div class="ftab" onclick="filterWatch('Alta priorità', this)">🔴 Alta Priorità</div>
   </div>
 
   <div class="wl-grid" id="wl-grid"></div>
@@ -415,6 +428,16 @@ hr.sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
             <button class="btn btn-gh btn-sm" onclick="testApi()">Test connessione</button>
           </div>
           <div id="api-status" style="font-size:11px; margin-top:6px; color:var(--text2)"></div>
+          <label style="margin-top:12px">Modello</label>
+          <select id="model-select" onchange="saveModelSettings()">
+            <option value="claude-opus-5-5">Claude Opus 5.5 (consigliato)</option>
+            <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (più economico)</option>
+            <option value="claude-haiku-5-5">Claude Haiku 5.5 (il più economico)</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:6px;margin-top:8px;cursor:pointer">
+            <input type="checkbox" id="websearch-toggle" style="width:auto" onchange="saveModelSettings()">
+            Ricerca web per dati di mercato aggiornati (consigliata)
+          </label>
         </div>
       </div>
 
@@ -542,6 +565,8 @@ hr.sep { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 // ── STATE ──
 const DEFAULT = {
   apiKey: '',
+  model: 'claude-opus-5-5',
+  webSearch: true,
   buckets: [
     { id:'A', name:'Safe — Mutuo',    emoji:'🔒', color:'#06b6d4', targetValue:2500, targetPct:25 },
     { id:'B', name:'Lungo Termine',   emoji:'📈', color:'#10b981', targetValue:null, targetPct:60 },
@@ -580,6 +605,7 @@ const DEFAULT = {
 let S = {};
 let chartAlloc = null;
 let abortAnalysis = false;
+let analysisController = null;
 let pendingImport = [];
 let editingPosId = null;
 let currentPosFilter = 'all';
@@ -587,11 +613,25 @@ let currentWatchFilter = 'all';
 
 // ── PERSIST ──
 function save() { localStorage.setItem('finagent2', JSON.stringify(S)); }
+const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
+// Merge saved/imported data over defaults so older or partial files never break the app
+function normalizeState(d) {
+  const base = JSON.parse(JSON.stringify(DEFAULT));
+  if (!d || typeof d !== 'object') return base;
+  const st = Object.assign(base, d);
+  if (!Array.isArray(st.positions)) st.positions = [];
+  if (!Array.isArray(st.watchlist)) st.watchlist = [];
+  if (!Array.isArray(st.buckets) || st.buckets.length !== 3) st.buckets = JSON.parse(JSON.stringify(DEFAULT.buckets));
+  if (!MODELS.includes(st.model)) st.model = DEFAULT.model;   // old/retired model ids
+  const maxId = Math.max(0, ...st.positions.map(p => +p.id || 0), ...st.watchlist.map(w => +w.id || 0));
+  st.nextId = Math.max(+st.nextId || 0, maxId + 1);
+  return st;
+}
 function load() {
   try {
     const d = localStorage.getItem('finagent2');
-    S = d ? JSON.parse(d) : JSON.parse(JSON.stringify(DEFAULT));
-  } catch { S = JSON.parse(JSON.stringify(DEFAULT)); }
+    S = normalizeState(d ? JSON.parse(d) : null);
+  } catch { S = normalizeState(null); }
 }
 
 // ── NAVIGATION ──
@@ -612,8 +652,9 @@ function nav(view) {
 }
 
 // ── UTILS ──
-const fmt = n => '€' + Number(n || 0).toLocaleString('it-IT', {minimumFractionDigits:0, maximumFractionDigits:0});
-const fmtDec = n => '€' + Number(n || 0).toLocaleString('it-IT', {minimumFractionDigits:2, maximumFractionDigits:2});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => '€' + Number(n || 0).toLocaleString('it-IT', {minimumFractionDigits:0, maximumFractionDigits:0, useGrouping:true});
+const fmtDec = n => '€' + Number(n || 0).toLocaleString('it-IT', {minimumFractionDigits:2, maximumFractionDigits:2, useGrouping:true});
 const pct = (a, b) => b ? ((a/b)*100).toFixed(1)+'%' : '—';
 const bucketOf = id => S.buckets.find(b => b.id === id) || {color:'#888', name:'?'};
 const bucketTotal = id => S.positions.filter(p => p.bucket === id).reduce((s,p) => s + (p.value||0), 0);
@@ -638,7 +679,7 @@ function renderDashboard() {
 
   const tgtA = bA.targetValue || 2500;
   const pctA = Math.min(100, (bkA / tgtA * 100)).toFixed(0);
-  document.getElementById('d-bkA-sub').textContent = `${pctA}% del target €${tgtA.toLocaleString('it-IT')}`;
+  document.getElementById('d-bkA-sub').textContent = `${pctA}% del target ${fmt(tgtA)}`;
   document.getElementById('d-bkC-sub').textContent = `${pct(bkC,tot)} del portafoglio`;
 
   // Bucket distribution bar
@@ -675,8 +716,9 @@ function renderDashboard() {
   const gap = Math.max(0, tgtA - bkA);
   document.getElementById('tgt-A-val').textContent = `Attuale: ${fmt(bkA)} / Target: ${fmt(tgtA)}${gap > 0 ? ` — Gap: ${fmt(gap)}` : ' ✅ Raggiunto!'}`;
 
-  // Allocation donut chart
-  if (chartAlloc) chartAlloc.destroy();
+  // Allocation donut chart (skipped if Chart.js CDN is unreachable)
+  if (chartAlloc) { chartAlloc.destroy(); chartAlloc = null; }
+  if (typeof Chart !== 'undefined') {
   const ctx = document.getElementById('chart-alloc').getContext('2d');
   chartAlloc = new Chart(ctx, {
     type: 'doughnut',
@@ -689,13 +731,14 @@ function renderDashboard() {
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${fmt(ctx.raw)} (${pct(ctx.raw, tot)})` } } }
     }
   });
+  }
 
   // Top positions
   const sorted = [...S.positions].sort((a,b) => (b.value||0)-(a.value||0)).slice(0,7);
   document.getElementById('top-pos-body').innerHTML = sorted.map(p =>
     `<tr>
-      <td class="mono">${p.ticker}</td>
-      <td><span class="badge ${badgeClass(p.bucket)}">${p.bucket}</span></td>
+      <td class="mono">${esc(p.ticker)}</td>
+      <td><span class="badge ${badgeClass(p.bucket)}">${esc(p.bucket)}</span></td>
       <td class="tr mono">${fmt(p.value)}</td>
       <td class="tr mono">${pct(p.value, tot)}</td>
     </tr>`
@@ -707,7 +750,7 @@ function renderDashboard() {
   if (bkCpct > 20) alerts.push({type:'al-warn', msg:`⚠️ Bucket C supera il 20% (attuale: ${bkCpct.toFixed(1)}%). Valutare riduzione.`});
   if (bkA < tgtA * 0.8) alerts.push({type:'al-warn', msg:`🔒 Bucket A al ${pctA}% del target. Necessario incremento per obiettivo mutuo giu 2027.`});
   S.positions.filter(p => p.stop && p.avg && p.avg * 0.95 < p.stop).forEach(p =>
-    alerts.push({type:'al-err', msg:`🔴 ${p.ticker}: prezzo medio €${p.avg} vicino allo stop loss €${p.stop}.`})
+    alerts.push({type:'al-err', msg:`🔴 ${esc(p.ticker)}: prezzo medio €${p.avg} vicino allo stop loss €${p.stop}.`})
   );
   const panel = document.getElementById('alerts-panel');
   panel.innerHTML = alerts.length
@@ -719,6 +762,8 @@ function renderDashboard() {
     document.getElementById('last-analysis-card').style.display = 'block';
     document.getElementById('last-analysis-date').textContent = S.analysis.date || '';
     document.getElementById('last-analysis-summary').textContent = S.analysis.summary;
+  } else {
+    document.getElementById('last-analysis-card').style.display = 'none';
   }
 }
 
@@ -740,14 +785,14 @@ function renderPortfolio() {
       stopHtml = `<span class="${cls}">€${p.stop}${pctToStop ? ` (-${pctToStop}%)` : ''}</span>`;
     }
     return `<tr>
-      <td class="mono" style="font-weight:500;color:#e2e8f0">${p.ticker}</td>
-      <td style="color:var(--text2);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</td>
-      <td><span class="badge ${badgeClass(p.bucket)}">${bucketOf(p.bucket).emoji} ${p.bucket}</span></td>
+      <td class="mono" style="font-weight:500;color:#e2e8f0">${esc(p.ticker)}</td>
+      <td style="color:var(--text2);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(p.name)}">${esc(p.name)}</td>
+      <td><span class="badge ${badgeClass(p.bucket)}">${bucketOf(p.bucket).emoji} ${esc(p.bucket)}</span></td>
       <td class="tr mono">${fmt(p.value)}</td>
       <td class="tr mono dim">${p.units ?? '—'}</td>
       <td class="tr mono dim">${p.avg ? fmtDec(p.avg) : '—'}</td>
       <td>${stopHtml}</td>
-      <td style="font-size:11px;color:var(--text2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${p.note||''}">${p.note||'—'}</td>
+      <td style="font-size:11px;color:var(--text2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(p.note)}">${esc(p.note)||'—'}</td>
       <td>
         <div style="display:flex;gap:4px">
           <button class="btn btn-gh btn-xs" onclick="openPositionModal(${p.id})">✏️</button>
@@ -758,17 +803,17 @@ function renderPortfolio() {
   }).join('');
 }
 
-function filterPositions(f) {
+function filterPositions(f, el) {
   currentPosFilter = f;
   document.querySelectorAll('#s-portfolio .ftab').forEach(t => t.className = 'ftab');
-  event.target.className = 'ftab fa-' + (f === 'all' ? 'all' : f);
+  if (el) el.className = 'ftab fa-' + (f === 'all' ? 'all' : f);
   renderPortfolio();
 }
 
-function filterWatch(f) {
+function filterWatch(f, el) {
   currentWatchFilter = f;
   document.querySelectorAll('#s-watchlist .ftab').forEach(t => t.className = 'ftab');
-  event.target.className = 'ftab fa-all';
+  if (el) el.className = 'ftab fa-all';
   renderWatchlist();
 }
 
@@ -837,13 +882,13 @@ function renderWatchlist() {
   empty.style.display = 'none';
   grid.innerHTML = items.map(w => `
     <div class="wl-card">
-      <div class="wl-ticker">${w.ticker}</div>
-      <div class="wl-name">${w.name}</div>
+      <div class="wl-ticker">${esc(w.ticker)}</div>
+      <div class="wl-name">${esc(w.name)}</div>
       <div class="wl-category" style="margin-top:8px">
-        <span class="tag">${w.cat}</span>
-        <span class="badge bp-${w.pri === 'alta' ? 'a' : w.pri === 'media' ? 'm' : 'b'}">${w.pri}</span>
+        <span class="tag">${esc(w.cat)}</span>
+        <span class="badge bp-${w.pri === 'alta' ? 'a' : w.pri === 'media' ? 'm' : 'b'}">${esc(w.pri)}</span>
       </div>
-      ${w.note ? `<div class="wl-notes">${w.note}</div>` : ''}
+      ${w.note ? `<div class="wl-notes">${esc(w.note)}</div>` : ''}
       <div class="wl-footer">
         <button class="btn btn-g btn-xs" onclick="moveToPortfolio(${w.id})">→ Portafoglio</button>
         <button class="btn btn-r btn-xs" onclick="deleteWatch(${w.id})">🗑</button>
@@ -868,17 +913,18 @@ function deleteWatch(id) { if (!confirm('Rimuovere dalla watchlist?')) return; S
 function moveToPortfolio(id) {
   const w = S.watchlist.find(x => x.id === id);
   if (!w) return;
+  nav('portfolio');
   openPositionModal();
   document.getElementById('p-ticker').value = w.ticker;
   document.getElementById('p-name').value = w.name;
-  nav('portfolio');
+  document.getElementById('p-note').value = w.note || '';
 }
 
 // ── ANALYSIS PIPELINE ──
 const AGENTS = [
   {
     id:'macro', name:'Macro Analyst', emoji:'🌐', role:'Ciclo economico & regime tassi',
-    system:`Sei il Macro Analyst di FinAgent. Analizza la situazione macroeconomica attuale (maggio 2026): fase del ciclo economico globale, regime tassi BCE e Fed, implicazioni per le macro asset class.
+    system:`Sei il Macro Analyst di FinAgent. Analizza la situazione macroeconomica attuale (alla data indicata nel contesto; se hai la ricerca web, verifica i dati più recenti): fase del ciclo economico globale, regime tassi BCE e Fed, implicazioni per le macro asset class.
 
 Struttura la risposta ESATTAMENTE così (usa emoji e separatori come mostrato):
 
@@ -1101,15 +1147,78 @@ CONTESTO AGGIUNTIVO:
 ${document.getElementById('analysis-context').value || 'Nessuna nota aggiuntiva.'}`;
 }
 
+// ── CLAUDE API (direct browser call; the key stays in this browser's localStorage) ──
+async function callClaude({ system, userText, maxTokens = 16000, useWebSearch = false, signal }) {
+  const model = S.model || DEFAULT.model;
+  const isHaiku = model.startsWith('claude-haiku');
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-api-key': S.apiKey,
+    'anthropic-version': '2023-06-01',
+    'anthropic-dangerous-direct-browser-access': 'true'
+  };
+  const body = { model, max_tokens: maxTokens, messages: [{ role: 'user', content: userText }] };
+  if (system) body.system = system;
+  if (!isHaiku) {
+    // Server-side fallback if the model declines a request (not available on Haiku)
+    headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+    body.fallbacks = 'default';
+  }
+  if (useWebSearch) {
+    body.tools = [{ type: isHaiku ? 'web_search_20250305' : 'web_search_20260209', name: 'web_search', max_uses: 5 }];
+  }
+
+  let texts = [];
+  for (let round = 0; round < 6; round++) {
+    let resp;
+    try {
+      resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body), signal });
+    } catch (e) {
+      // Network/CORS failure: retry once without the optional fallback beta, otherwise report it
+      if (e.name !== 'AbortError' && body.fallbacks) { delete body.fallbacks; delete headers['anthropic-beta']; round--; continue; }
+      if (e.name === 'AbortError') throw e;
+      throw new Error('Impossibile contattare api.anthropic.com (rete o firewall).');
+    }
+    let data;
+    try { data = await resp.json(); } catch { throw new Error(`Risposta non valida dal server (HTTP ${resp.status})`); }
+    if (resp.status === 400 && body.fallbacks && /fallback|beta/i.test(data?.error?.message || '')) {
+      delete body.fallbacks; delete headers['anthropic-beta']; round--; continue;
+    }
+    if (!resp.ok || data.type === 'error') {
+      const msg = data?.error?.message || `HTTP ${resp.status}`;
+      if (resp.status === 401) throw new Error('API key non valida (401). Controllala in Impostazioni.');
+      if (resp.status === 429) throw new Error('Limite di richieste raggiunto (429). Riprova tra qualche minuto.');
+      if (resp.status === 529) throw new Error('Servizio sovraccarico (529). Riprova tra poco.');
+      throw new Error(msg);
+    }
+    texts.push(...(data.content || []).filter(b => b.type === 'text').map(b => b.text));
+    if (data.stop_reason === 'refusal') {
+      const why = data.stop_details?.explanation ? ` (${data.stop_details.explanation})` : '';
+      throw new Error('Il modello ha rifiutato la richiesta' + why);
+    }
+    if (data.stop_reason === 'pause_turn') {
+      // Long web-search turn: send the partial assistant turn back unchanged so the model continues it
+      body.messages = [body.messages[0], { role: 'assistant', content: data.content }];
+      texts = [];
+      continue;
+    }
+    const out = texts.join('').trim();
+    if (data.stop_reason === 'max_tokens') return out + '\n\n[⚠️ risposta troncata: limite di lunghezza raggiunto]';
+    return out;
+  }
+  throw new Error('La ricerca web non si è conclusa dopo diversi tentativi.');
+}
+
 async function runAnalysis() {
   if (!S.apiKey) { nav('settings'); return; }
   abortAnalysis = false;
+  analysisController = new AbortController();
   document.getElementById('run-btn').disabled = true;
   document.getElementById('stop-btn').style.display = 'inline-flex';
   renderAnalysisPipeline();
 
   const portfolioContext = buildPortfolioContext();
-  let history = [{ role:'user', content: portfolioContext + '\n\nAvvia la pipeline di analisi FinAgent.' }];
+  const previous = [];   // outputs of the agents that already ran
   let strategistSummary = '';
 
   for (const agent of AGENTS) {
@@ -1127,25 +1236,31 @@ async function runAnalysis() {
     body.scrollIntoView({ behavior:'smooth', block:'nearest' });
 
     try {
-      const resp = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'Content-Type':'application/json', 'x-api-key': S.apiKey, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:1200, system: agent.system, messages: history })
-      });
-      const data = await resp.json();
-      if (data.error) throw new Error(data.error.message);
-      const text = (data.content||[]).map(b=>b.text||'').join('');
-      out.textContent = text;
+      // Each agent gets one self-contained request: portfolio + the previous agents' reports
+      const userText = portfolioContext
+        + (previous.length ? '\n\n━━ ANALISI DEGLI AGENTI PRECEDENTI ━━\n\n' + previous.map(p => `### ${p.name}\n${p.text}`).join('\n\n') : '')
+        + `\n\nOra svolgi il tuo ruolo (${agent.name}) seguendo esattamente il formato richiesto. Rispondi in italiano.`;
+      // Web search for the agents that need fresh market data
+      const useWeb = !!S.webSearch && ['macro', 'sector', 'bear'].includes(agent.id);
+      if (useWeb) out.textContent = 'Ricerca dati aggiornati sul web ed elaborazione in corso...';
+      const text = await callClaude({ system: agent.system, userText, useWebSearch: useWeb, signal: analysisController.signal });
+      if (abortAnalysis) break;
+      out.textContent = text || '(nessun testo restituito)';
       card.classList.remove('running'); card.classList.add('done');
       st.className = 'ag-st st-d'; st.textContent = '✓ Completato';
+      previous.push({ name: agent.name, text });
 
-      if (agent.id === 'strategist') strategistSummary = text.split('\n').slice(0,6).join('\n');
-
-      history = [...history,
-        { role:'assistant', content: text },
-        { role:'user', content: `Analisi di ${agent.name} ricevuta. Procedi con il tuo ruolo, considerando tutto il contesto precedente.` }
-      ];
+      if (agent.id === 'strategist') {
+        const i = text.indexOf('Sintesi esecutiva');
+        strategistSummary = i >= 0 ? text.slice(i).trim() : text.split('\n').slice(0, 8).join('\n');
+      }
     } catch (e) {
+      if (e.name === 'AbortError' || abortAnalysis) {
+        out.textContent = '⏹ Analisi interrotta.';
+        card.classList.remove('running');
+        st.className = 'ag-st st-w'; st.textContent = 'Interrotto';
+        break;
+      }
       out.textContent = '❌ Errore: ' + e.message;
       card.classList.remove('running'); card.classList.add('error');
       st.className = 'ag-st st-e'; st.textContent = 'Errore';
@@ -1158,16 +1273,25 @@ async function runAnalysis() {
     save();
   }
 
+  analysisController = null;
   document.getElementById('run-btn').disabled = false;
   document.getElementById('stop-btn').style.display = 'none';
 }
 
-function stopAnalysis() { abortAnalysis = true; document.getElementById('stop-btn').style.display = 'none'; document.getElementById('run-btn').disabled = false; }
+function stopAnalysis() {
+  abortAnalysis = true;
+  if (analysisController) analysisController.abort();
+  document.getElementById('stop-btn').style.display = 'none';
+  document.getElementById('run-btn').disabled = false;
+}
 
 // ── SETTINGS ──
 function renderSettings() {
   const inp = document.getElementById('api-key-input');
+  inp.type = 'password';
   inp.value = S.apiKey ? S.apiKey.substring(0,12) + '••••••••••••' : '';
+  document.getElementById('model-select').value = S.model || DEFAULT.model;
+  document.getElementById('websearch-toggle').checked = S.webSearch !== false;
 
   const bc = document.getElementById('bucket-config');
   bc.innerHTML = S.buckets.map(b => `
@@ -1182,25 +1306,35 @@ function renderSettings() {
   `).join('');
 }
 
+function setStatus(msg) {
+  const el = document.getElementById('api-status');
+  el.textContent = msg;
+  clearTimeout(setStatus.t);
+  setStatus.t = setTimeout(() => el.textContent = '', 3000);
+}
+
 function saveApiKey() {
   const v = document.getElementById('api-key-input').value.trim();
-  if (v && !v.includes('•')) { S.apiKey = v; save(); }
-  document.getElementById('api-status').textContent = '✅ API Key salvata.';
-  setTimeout(() => document.getElementById('api-status').textContent = '', 2000);
+  if (v.includes('•')) return setStatus('ℹ️ Nessuna modifica: la chiave salvata è invariata.');
+  if (!v) { S.apiKey = ''; save(); return setStatus('🗑 API Key rimossa.'); }
+  if (!v.startsWith('sk-ant-')) return setStatus('⚠️ La chiave dovrebbe iniziare con "sk-ant-".');
+  S.apiKey = v; save(); renderSettings();
+  setStatus('✅ API Key salvata.');
+}
+
+function saveModelSettings() {
+  S.model = document.getElementById('model-select').value;
+  S.webSearch = document.getElementById('websearch-toggle').checked;
+  save();
+  setStatus('✅ Impostazioni modello salvate.');
 }
 
 async function testApi() {
   if (!S.apiKey) { document.getElementById('api-status').textContent = '⚠️ Nessuna API Key configurata.'; return; }
   document.getElementById('api-status').textContent = '⏳ Test in corso...';
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method:'POST',
-      headers:{'Content-Type':'application/json','x-api-key':S.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body: JSON.stringify({model:'claude-sonnet-4-20250514', max_tokens:20, messages:[{role:'user',content:'Rispondi solo: OK'}]})
-    });
-    const d = await r.json();
-    if (d.error) throw new Error(d.error.message);
-    document.getElementById('api-status').textContent = '✅ Connessione OK! FinAgent pronto.';
+    await callClaude({ userText: 'Rispondi solo: OK', maxTokens: 2000 });
+    document.getElementById('api-status').textContent = `✅ Connessione OK (${S.model})! FinAgent pronto.`;
   } catch(e) { document.getElementById('api-status').textContent = '❌ Errore: ' + e.message; }
 }
 
@@ -1212,8 +1346,7 @@ function saveBuckets() {
     if (!isNaN(v)) b.targetValue = v;
   });
   save();
-  document.getElementById('api-status').textContent = '✅ Bucket salvati.';
-  setTimeout(() => document.getElementById('api-status').textContent = '', 2000);
+  setStatus('✅ Bucket salvati.');
 }
 
 function toggleApiVis() {
@@ -1223,29 +1356,41 @@ function toggleApiVis() {
 }
 
 // ── IMPORT/EXPORT ──
-function showImport() { document.getElementById('import-modal').classList.add('open'); }
+// "Importa CSV" in Portafoglio: jump to the CSV box in Impostazioni
+function showImport() {
+  nav('settings');
+  const ta = document.getElementById('csv-import');
+  ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  ta.focus();
+}
 
 function importCSV() {
   const csv = document.getElementById('csv-import').value.trim();
   if (!csv) { document.getElementById('import-status').textContent = '⚠️ Nessun dato da importare.'; return; }
-  const lines = csv.split('\n').filter(l => l.trim() && !l.startsWith('#'));
+  const lines = csv.split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith('#'))
+    .filter((l, i) => !(i === 0 && /^\s*ticker\s*[,;]/i.test(l)));   // skip header row (e.g. from Esporta)
   const parsed = [];
   const errors = [];
+  let nextId = S.nextId;
   lines.forEach((line, i) => {
-    const parts = line.split(',');
+    const sep = (line.match(/;/g) || []).length >= 3 ? ';' : ',';   // Excel IT exports with ';' and decimal comma
+    const parts = line.split(sep);
     if (parts.length < 4) { errors.push(`Riga ${i+1}: formato errato`); return; }
     const [ticker, name, bucket, value, units, avg, stop, ...noteParts] = parts;
     if (!['A','B','C'].includes(bucket.trim().toUpperCase())) { errors.push(`Riga ${i+1}: bucket non valido (usa A, B o C)`); return; }
+    // with ';' separator, numbers use the Italian decimal comma (e.g. 8,50)
+    const num = s => { let t = String(s ?? '').trim(); if (sep === ';') t = t.replace(/\./g, '').replace(',', '.'); return parseFloat(t); };
+    if (!(num(value) > 0)) { errors.push(`Riga ${i+1}: valore mancante o non valido`); return; }
     parsed.push({
-      id: S.nextId++,
+      id: nextId++,
       ticker: ticker.trim().toUpperCase(),
       name: name.trim(),
       bucket: bucket.trim().toUpperCase(),
-      value: parseFloat(value) || 0,
-      units: parseFloat(units) || null,
-      avg: parseFloat(avg) || null,
-      stop: parseFloat(stop) || null,
-      note: noteParts.join(',').trim()
+      value: num(value) || 0,
+      units: num(units) || null,
+      avg: num(avg) || null,
+      stop: num(stop) || null,
+      note: noteParts.join(sep).trim()
     });
   });
   if (errors.length) { document.getElementById('import-status').textContent = '❌ ' + errors.join('; '); return; }
@@ -1254,30 +1399,38 @@ function importCSV() {
     <div class="alert al-info">Trovate ${parsed.length} posizioni da importare.</div>
     <div class="tbl-wrap"><table>
       <thead><tr><th>Ticker</th><th>Bucket</th><th>Valore</th></tr></thead>
-      <tbody>${parsed.map(p=>`<tr><td>${p.ticker}</td><td>${p.bucket}</td><td>${fmt(p.value)}</td></tr>`).join('')}</tbody>
+      <tbody>${parsed.map(p=>`<tr><td>${esc(p.ticker)}</td><td>${esc(p.bucket)}</td><td>${fmt(p.value)}</td></tr>`).join('')}</tbody>
     </table></div>
     <div class="alert al-warn" style="margin-top:10px">⚠️ Questo aggiungerà le posizioni a quelle esistenti (non sostituisce).</div>`;
   document.getElementById('import-modal').classList.add('open');
 }
 
 function confirmImport() {
+  const n = pendingImport.length;
+  if (!n) return document.getElementById('import-modal').classList.remove('open');
   S.positions.push(...pendingImport);
+  S.nextId = Math.max(S.nextId, ...pendingImport.map(p => p.id + 1));
   pendingImport = [];
   save();
   document.getElementById('import-modal').classList.remove('open');
-  document.getElementById('import-status').textContent = `✅ Importate ${S.positions.length} posizioni totali.`;
+  document.getElementById('csv-import').value = '';
+  document.getElementById('import-status').textContent = `✅ Importate ${n} posizioni (${S.positions.length} totali).`;
   renderPortfolio(); renderDashboard();
 }
 
 function exportCSV() {
   const header = 'ticker,nome,bucket,valore,quantità,prezzoMedio,stopLoss,note';
-  const rows = S.positions.map(p => [p.ticker,p.name,p.bucket,p.value||'',p.units||'',p.avg||'',p.stop||'',p.note||''].join(','));
+  const clean = s => String(s ?? '').replace(/[\r\n]+/g, ' ');
+  // name must not contain commas (would shift columns); the note is the last field so it may
+  const rows = S.positions.map(p => [clean(p.ticker),clean(p.name).replace(/,/g,' '),p.bucket,p.value||'',p.units||'',p.avg||'',p.stop||'',clean(p.note)].join(','));
   const blob = new Blob([header+'\n'+rows.join('\n')], {type:'text/csv'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'finagent_portafoglio.csv'; a.click();
 }
 
 function exportJSON() {
-  const blob = new Blob([JSON.stringify(S, null, 2)], {type:'application/json'});
+  // The API key is never written to the backup file
+  const { apiKey, ...data } = S;
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'finagent_backup.json'; a.click();
 }
 
@@ -1289,11 +1442,14 @@ function importJSON(e) {
   reader.onload = evt => {
     try {
       const data = JSON.parse(evt.target.result);
-      if (!data.positions) throw new Error('File non valido');
-      S = data; save(); load();
+      if (!data || !Array.isArray(data.positions)) throw new Error('File non valido');
+      // Keep the current API key if the backup has none
+      if (!data.apiKey) data.apiKey = S.apiKey;
+      S = normalizeState(data); save();
       renderDashboard(); renderSettings();
       alert('✅ Dati importati correttamente!');
     } catch { alert('❌ File JSON non valido.'); }
+    e.target.value = '';   // allow re-importing the same file
   };
   reader.readAsText(file);
 }

@@ -1,0 +1,6 @@
+{
+  "liquidita_eur": 0,
+  "posizioni": [
+    {"ticker": "SWDA.MI", "quantita": 10, "prezzo_medio": 95.20, "data_acquisto": "2025-03-10", "note": "esempio: sostituire"}
+  ]
+}

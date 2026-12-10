@@ -1,0 +1,1485 @@
+{
+ "benchmark_extra": [
+  "FTSEMIB.MI"
+ ],
+ "cambi": [
+  "EURUSD=X",
+  "EURCHF=X",
+  "EURDKK=X",
+  "EURSEK=X",
+  "EURGBP=X"
+ ],
+ "strumenti": [
+  {
+   "t": "ACWI",
+   "nome": "iShares MSCI ACWI (USD)",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario mondo",
+   "area": "Mondo",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": false,
+   "equivalente_ue": "ISAC.MI",
+   "diversificato": true
+  },
+  {
+   "t": "SWDA.MI",
+   "nome": "iShares Core MSCI World (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario mondo",
+   "area": "Mondo",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "VWCE.DE",
+   "nome": "Vanguard FTSE All-World (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario mondo",
+   "area": "Mondo",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "ISAC.MI",
+   "nome": "iShares MSCI ACWI (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario mondo",
+   "area": "Mondo",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "SPY",
+   "nome": "SPDR S&P 500",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario USA",
+   "area": "USA",
+   "settore": "",
+   "bench": "SPY",
+   "ue": false,
+   "equivalente_ue": "CSSPX.MI",
+   "diversificato": true
+  },
+  {
+   "t": "QQQ",
+   "nome": "Invesco Nasdaq 100",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario USA",
+   "area": "USA",
+   "settore": "",
+   "bench": "SPY",
+   "ue": false,
+   "equivalente_ue": "CSNDX.MI"
+  },
+  {
+   "t": "IWM",
+   "nome": "iShares Russell 2000 (small cap)",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario USA",
+   "area": "USA",
+   "settore": "",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "CSSPX.MI",
+   "nome": "iShares Core S&P 500 (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario USA",
+   "area": "USA",
+   "settore": "",
+   "bench": "SPY",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "CSNDX.MI",
+   "nome": "iShares Nasdaq 100 (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario USA",
+   "area": "USA",
+   "settore": "",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "VGK",
+   "nome": "Vanguard FTSE Europe",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Europa",
+   "area": "Europa",
+   "settore": "",
+   "bench": "VGK",
+   "ue": false,
+   "equivalente_ue": "MEUD.PA",
+   "diversificato": true
+  },
+  {
+   "t": "FEZ",
+   "nome": "SPDR Euro Stoxx 50",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Europa",
+   "area": "Europa",
+   "settore": "",
+   "bench": "VGK",
+   "ue": false,
+   "diversificato": true
+  },
+  {
+   "t": "MEUD.PA",
+   "nome": "Amundi Stoxx Europe 600 (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Europa",
+   "area": "Europa",
+   "settore": "",
+   "bench": "VGK",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "EXV1.DE",
+   "nome": "iShares Stoxx Europe 600 Banche",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Europa",
+   "area": "Europa",
+   "settore": "Finanza",
+   "bench": "VGK",
+   "ue": true
+  },
+  {
+   "t": "EEM",
+   "nome": "iShares MSCI Emergenti",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Asia ed emergenti",
+   "area": "Asia/Emergenti",
+   "settore": "",
+   "bench": "EEM",
+   "ue": false,
+   "equivalente_ue": "EIMI.MI",
+   "diversificato": true
+  },
+  {
+   "t": "EIMI.MI",
+   "nome": "iShares Core MSCI EM IMI (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Asia ed emergenti",
+   "area": "Asia/Emergenti",
+   "settore": "",
+   "bench": "EEM",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "EWJ",
+   "nome": "iShares MSCI Giappone",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Asia ed emergenti",
+   "area": "Asia/Emergenti",
+   "settore": "",
+   "bench": "EEM",
+   "ue": false
+  },
+  {
+   "t": "MCHI",
+   "nome": "iShares MSCI Cina",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Asia ed emergenti",
+   "area": "Asia/Emergenti",
+   "settore": "",
+   "bench": "EEM",
+   "ue": false
+  },
+  {
+   "t": "INDA",
+   "nome": "iShares MSCI India",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Asia ed emergenti",
+   "area": "Asia/Emergenti",
+   "settore": "",
+   "bench": "EEM",
+   "ue": false
+  },
+  {
+   "t": "EWZ",
+   "nome": "iShares MSCI Brasile",
+   "classe": "ETF azionario",
+   "gruppo": "Azionario Asia ed emergenti",
+   "area": "Asia/Emergenti",
+   "settore": "",
+   "bench": "EEM",
+   "ue": false
+  },
+  {
+   "t": "XLK",
+   "nome": "Tecnologia",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "SMH",
+   "nome": "Semiconduttori",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLF",
+   "nome": "Finanza",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Finanza",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLE",
+   "nome": "Energia",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Energia",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLV",
+   "nome": "Salute",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Salute",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLI",
+   "nome": "Industria",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Industria",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLY",
+   "nome": "Consumi discrezionali",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Consumi discrezionali",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLP",
+   "nome": "Consumi di base",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Consumi di base",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLU",
+   "nome": "Utility",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Utility",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLB",
+   "nome": "Materiali",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Materiali",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLRE",
+   "nome": "Immobiliare",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Immobiliare",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "XLC",
+   "nome": "Comunicazioni",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Comunicazioni",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "REMX",
+   "nome": "Terre rare e metalli strategici",
+   "classe": "ETF azionario",
+   "gruppo": "Settori USA",
+   "area": "USA",
+   "settore": "Materiali",
+   "bench": "SPY",
+   "ue": false
+  },
+  {
+   "t": "SHY",
+   "nome": "Treasury USA 1-3 anni",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "USA",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": false,
+   "diversificato": true
+  },
+  {
+   "t": "IEF",
+   "nome": "Treasury USA 7-10 anni",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "USA",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": false,
+   "diversificato": true
+  },
+  {
+   "t": "TLT",
+   "nome": "Treasury USA 20+ anni",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "USA",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": false
+  },
+  {
+   "t": "SEGA.MI",
+   "nome": "Governativi area euro (EUR)",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "IBGS.MI",
+   "nome": "Governativi euro 1-3 anni",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "IBGM.MI",
+   "nome": "Governativi euro 7-10 anni",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "IBGL.MI",
+   "nome": "Governativi euro 15-30 anni",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true
+  },
+  {
+   "t": "X13E.MI",
+   "nome": "Governativi eurozona 1-3 anni (Xtrackers)",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "AGGH.MI",
+   "nome": "Global Aggregate EUR hedged",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "Globale",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "BNDX",
+   "nome": "Obbligazioni internazionali (Vanguard)",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni governative",
+   "area": "Globale",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": false,
+   "equivalente_ue": "AGGH.MI",
+   "diversificato": true
+  },
+  {
+   "t": "LQD",
+   "nome": "Corporate investment grade USA",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni societarie ed emergenti",
+   "area": "USA",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": false,
+   "diversificato": true
+  },
+  {
+   "t": "HYG",
+   "nome": "High yield USA",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni societarie ed emergenti",
+   "area": "USA",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": false
+  },
+  {
+   "t": "IEAC.MI",
+   "nome": "Corporate euro (EUR)",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni societarie ed emergenti",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "IHYG.MI",
+   "nome": "High yield euro (EUR)",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni societarie ed emergenti",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true
+  },
+  {
+   "t": "EMB",
+   "nome": "Emergenti in dollari",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni societarie ed emergenti",
+   "area": "Emergenti",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": false,
+   "equivalente_ue": "EMBE.MI"
+  },
+  {
+   "t": "EMBE.MI",
+   "nome": "Emergenti in dollari, coperto EUR",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni societarie ed emergenti",
+   "area": "Emergenti",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true
+  },
+  {
+   "t": "TIP",
+   "nome": "TIPS USA",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni indicizzate all'inflazione",
+   "area": "USA",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": false,
+   "equivalente_ue": "ITPS.MI"
+  },
+  {
+   "t": "IBCI.MI",
+   "nome": "Inflation linked euro (EUR)",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni indicizzate all'inflazione",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true
+  },
+  {
+   "t": "ITPS.MI",
+   "nome": "TIPS USA (EUR)",
+   "classe": "ETF obbligazionario",
+   "gruppo": "Obbligazioni indicizzate all'inflazione",
+   "area": "USA",
+   "settore": "",
+   "bench": "AGGH.MI",
+   "ue": true
+  },
+  {
+   "t": "XEON.MI",
+   "nome": "Xtrackers tasso overnight euro (€STR)",
+   "classe": "Monetario",
+   "gruppo": "Monetario",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "XEON.MI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "GLD",
+   "nome": "Oro (SPDR)",
+   "classe": "Materie prime",
+   "gruppo": "Materie prime",
+   "area": "Globale",
+   "settore": "",
+   "bench": "DBC",
+   "ue": false,
+   "equivalente_ue": "SGLD.MI"
+  },
+  {
+   "t": "SGLD.MI",
+   "nome": "Oro fisico (EUR)",
+   "classe": "Materie prime",
+   "gruppo": "Materie prime",
+   "area": "Globale",
+   "settore": "",
+   "bench": "DBC",
+   "ue": true
+  },
+  {
+   "t": "SLV",
+   "nome": "Argento",
+   "classe": "Materie prime",
+   "gruppo": "Materie prime",
+   "area": "Globale",
+   "settore": "",
+   "bench": "DBC",
+   "ue": false
+  },
+  {
+   "t": "USO",
+   "nome": "Petrolio WTI (futures)",
+   "classe": "Materie prime",
+   "gruppo": "Materie prime",
+   "area": "Globale",
+   "settore": "",
+   "bench": "DBC",
+   "ue": false
+  },
+  {
+   "t": "CPER",
+   "nome": "Rame (futures)",
+   "classe": "Materie prime",
+   "gruppo": "Materie prime",
+   "area": "Globale",
+   "settore": "",
+   "bench": "DBC",
+   "ue": false
+  },
+  {
+   "t": "DBA",
+   "nome": "Agricoltura",
+   "classe": "Materie prime",
+   "gruppo": "Materie prime",
+   "area": "Globale",
+   "settore": "",
+   "bench": "DBC",
+   "ue": false
+  },
+  {
+   "t": "DBC",
+   "nome": "Paniere materie prime",
+   "classe": "Materie prime",
+   "gruppo": "Materie prime",
+   "area": "Globale",
+   "settore": "",
+   "bench": "DBC",
+   "ue": false
+  },
+  {
+   "t": "UUP",
+   "nome": "Dollaro USA (indice)",
+   "classe": "Valute",
+   "gruppo": "Valute",
+   "area": "Globale",
+   "settore": "",
+   "bench": "UUP",
+   "ue": false
+  },
+  {
+   "t": "FXE",
+   "nome": "Euro",
+   "classe": "Valute",
+   "gruppo": "Valute",
+   "area": "Globale",
+   "settore": "",
+   "bench": "UUP",
+   "ue": false
+  },
+  {
+   "t": "FXY",
+   "nome": "Yen",
+   "classe": "Valute",
+   "gruppo": "Valute",
+   "area": "Globale",
+   "settore": "",
+   "bench": "UUP",
+   "ue": false
+  },
+  {
+   "t": "IBIT",
+   "nome": "Bitcoin (iShares)",
+   "classe": "Cripto",
+   "gruppo": "Cripto",
+   "area": "Globale",
+   "settore": "",
+   "bench": "IBIT",
+   "ue": false
+  },
+  {
+   "t": "AAPL",
+   "nome": "Apple",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "MSFT",
+   "nome": "Microsoft",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "NVDA",
+   "nome": "Nvidia",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "AVGO",
+   "nome": "Broadcom",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "AMD",
+   "nome": "AMD",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "ORCL",
+   "nome": "Oracle",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "ADBE",
+   "nome": "Adobe",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "CRM",
+   "nome": "Salesforce",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "CSCO",
+   "nome": "Cisco",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "INTC",
+   "nome": "Intel",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "QCOM",
+   "nome": "Qualcomm",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "IBM",
+   "nome": "IBM",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "FTNT",
+   "nome": "Fortinet",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "GOOGL",
+   "nome": "Alphabet",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Comunicazioni",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "META",
+   "nome": "Meta Platforms",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Comunicazioni",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "NFLX",
+   "nome": "Netflix",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Comunicazioni",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "DIS",
+   "nome": "Walt Disney",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Comunicazioni",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "AMZN",
+   "nome": "Amazon",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi discrezionali",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "TSLA",
+   "nome": "Tesla",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi discrezionali",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "HD",
+   "nome": "Home Depot",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi discrezionali",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "MCD",
+   "nome": "McDonald's",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi discrezionali",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "NKE",
+   "nome": "Nike",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi discrezionali",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "WMT",
+   "nome": "Walmart",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi di base",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "COST",
+   "nome": "Costco",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi di base",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "PG",
+   "nome": "Procter & Gamble",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi di base",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "KO",
+   "nome": "Coca-Cola",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi di base",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "PEP",
+   "nome": "PepsiCo",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Consumi di base",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "BRK-B",
+   "nome": "Berkshire Hathaway",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Finanza",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "JPM",
+   "nome": "JPMorgan Chase",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Finanza",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "BAC",
+   "nome": "Bank of America",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Finanza",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "GS",
+   "nome": "Goldman Sachs",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Finanza",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "V",
+   "nome": "Visa",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Finanza",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "MA",
+   "nome": "Mastercard",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Finanza",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "LLY",
+   "nome": "Eli Lilly",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Salute",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "UNH",
+   "nome": "UnitedHealth",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Salute",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "JNJ",
+   "nome": "Johnson & Johnson",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Salute",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "ABBV",
+   "nome": "AbbVie",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Salute",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "MRK",
+   "nome": "Merck & Co.",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Salute",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "PFE",
+   "nome": "Pfizer",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Salute",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "TMO",
+   "nome": "Thermo Fisher",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Salute",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "XOM",
+   "nome": "Exxon Mobil",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Energia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "CVX",
+   "nome": "Chevron",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Energia",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "CAT",
+   "nome": "Caterpillar",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Industria",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "BA",
+   "nome": "Boeing",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Industria",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "GE",
+   "nome": "GE Aerospace",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Industria",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "ENI.MI",
+   "nome": "Eni",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Energia",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "TEN.MI",
+   "nome": "Tenaris",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Energia",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "ENEL.MI",
+   "nome": "Enel",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Utility",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "SRG.MI",
+   "nome": "Snam",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Utility",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "TRN.MI",
+   "nome": "Terna",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Utility",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "HER.MI",
+   "nome": "Hera",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Utility",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "A2A.MI",
+   "nome": "A2A",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Utility",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "ISP.MI",
+   "nome": "Intesa Sanpaolo",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Finanza",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "UCG.MI",
+   "nome": "UniCredit",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Finanza",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "BAMI.MI",
+   "nome": "Banco BPM",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Finanza",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "BPE.MI",
+   "nome": "BPER Banca",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Finanza",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "MB.MI",
+   "nome": "Mediobanca",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Finanza",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "BMED.MI",
+   "nome": "Banca Mediolanum",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Finanza",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "G.MI",
+   "nome": "Generali",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Finanza",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "PST.MI",
+   "nome": "Poste Italiane",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Finanza",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "NEXI.MI",
+   "nome": "Nexi",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Finanza",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "STLAM.MI",
+   "nome": "Stellantis",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Consumi discrezionali",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "RACE.MI",
+   "nome": "Ferrari",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Consumi discrezionali",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "MONC.MI",
+   "nome": "Moncler",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Consumi discrezionali",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "CPR.MI",
+   "nome": "Campari",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Consumi di base",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "STMMI.MI",
+   "nome": "STMicroelectronics",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Tecnologia",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "LDO.MI",
+   "nome": "Leonardo",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Industria",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "PRY.MI",
+   "nome": "Prysmian",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Industria",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "BZU.MI",
+   "nome": "Buzzi",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Materiali",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "AMP.MI",
+   "nome": "Amplifon",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Salute",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "TIT.MI",
+   "nome": "Telecom Italia",
+   "classe": "Azione",
+   "gruppo": "Azioni Italia",
+   "area": "Italia",
+   "settore": "Comunicazioni",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "ASML.AS",
+   "nome": "ASML",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Tecnologia",
+   "bench": "MEUD.PA",
+   "ue": true
+  },
+  {
+   "t": "SAP.DE",
+   "nome": "SAP",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Tecnologia",
+   "bench": "MEUD.PA",
+   "ue": true
+  },
+  {
+   "t": "MC.PA",
+   "nome": "LVMH",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Consumi discrezionali",
+   "bench": "MEUD.PA",
+   "ue": true
+  },
+  {
+   "t": "NESN.SW",
+   "nome": "Nestlé",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Consumi di base",
+   "bench": "MEUD.PA",
+   "ue": true
+  },
+  {
+   "t": "SIE.DE",
+   "nome": "Siemens",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Industria",
+   "bench": "MEUD.PA",
+   "ue": true
+  },
+  {
+   "t": "AIR.PA",
+   "nome": "Airbus",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Industria",
+   "bench": "MEUD.PA",
+   "ue": true
+  },
+  {
+   "t": "SAAB-B.ST",
+   "nome": "Saab",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Industria",
+   "bench": "MEUD.PA",
+   "ue": true
+  },
+  {
+   "t": "TTE.PA",
+   "nome": "TotalEnergies",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Energia",
+   "bench": "MEUD.PA",
+   "ue": true
+  },
+  {
+   "t": "NOVO-B.CO",
+   "nome": "Novo Nordisk",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Salute",
+   "bench": "MEUD.PA",
+   "ue": true
+  },
+  {
+   "t": "ALV.DE",
+   "nome": "Allianz",
+   "classe": "Azione",
+   "gruppo": "Azioni Europa",
+   "area": "Europa",
+   "settore": "Finanza",
+   "bench": "MEUD.PA",
+   "ue": true
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+name: FinAgent - ciclo e cruscotto
+
+on:
+  workflow_dispatch:
+  schedule:
+    # dopo la chiusura di Wall Street, dal lunedì al venerdì
+    - cron: '40 22 * * 1-5'
+      timezone: Europe/Rome
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finagent-cycle
+  cancel-in-progress: false
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check configuration
+        id: check
+        env:
+          FA_STATE_TOKEN: ${{ secrets.FA_STATE_TOKEN }}
+          FA_STATE_REPOSITORY: ${{ secrets.FA_STATE_REPOSITORY }}
+          FA_PAGE_KEY: ${{ secrets.FA_PAGE_KEY }}
+        run: |
+          missing=""
+          [ -n "$FA_STATE_TOKEN" ] || missing="$missing FA_STATE_TOKEN"
+          [ -n "$FA_STATE_REPOSITORY" ] || missing="$missing FA_STATE_REPOSITORY"
+          [ ${#FA_PAGE_KEY} -ge 12 ] || missing="$missing FA_PAGE_KEY(>=12)"
+          if [ -n "$missing" ]; then
+            echo "::warning::FinAgent non configurato, mancano i secret:$missing. Vedi README."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: steps.check.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Check out private state
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: ${{ secrets.FA_STATE_REPOSITORY }}
+          token: ${{ secrets.FA_STATE_TOKEN }}
+          path: state
+
+      - name: Install dependencies
+        if: steps.check.outputs.ready == 'true'
+        run: python3 -m pip install --quiet "cryptography>=42"
+
+      - name: Offline tests
+        if: steps.check.outputs.ready == 'true'
+        run: python3 -m unittest discover -s tests
+
+      - name: Research, analysis, comparison and decisions
+        if: steps.check.outputs.ready == 'true'
+        env:
+          FA_PAGE_KEY: ${{ secrets.FA_PAGE_KEY }}
+        run: |
+          python3 fa_run.py --state state --site site | tee run.json
+          test -s site/data.enc
+          test ! -e site/data.json
+          echo '```' >> "$GITHUB_STEP_SUMMARY"; cat run.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Persist decision ledger
+        if: steps.check.outputs.ready == 'true'
+        working-directory: state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add storico
+          if git diff --cached --quiet; then echo "registro invariato"; exit 0; fi
+          git commit -q -m "Registro giudizi $(date -u +%F)"
+          for i in 1 2 3 4; do git push -q && exit 0; sleep $((i*5)); git pull -q --rebase; done
+          exit 1
+
+      - name: Upload page
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: site
+
+  deploy:
+    needs: cycle
+    if: needs.cycle.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: finagent-pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

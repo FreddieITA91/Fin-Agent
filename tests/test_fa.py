@@ -1,0 +1,188 @@
+"""Test offline dei motori FinAgent (nessuna chiamata di rete)."""
+import gzip
+import json
+import math
+import os
+import random
+import sys
+import tempfile
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import fa_analysis as A  # noqa: E402
+import fa_decision as D  # noqa: E402
+import fa_ledger as L  # noqa: E402
+import fa_page  # noqa: E402
+import fa_portfolio as P  # noqa: E402
+
+
+def dates(n, start=date(2021, 1, 4)):
+    out, d = [], start
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(d.isoformat())
+        d += timedelta(days=1)
+    return out
+
+
+def walk(n, drift, vol=0.01, seed=1, start=100.0):
+    rnd = random.Random(seed)
+    c = [start]
+    for _ in range(n - 1):
+        c.append(c[-1] * math.exp(drift + vol * rnd.gauss(0, 1)))
+    return c
+
+
+def series(c):
+    d = dates(len(c))
+    return {"d": d, "c": c, "p": c, "v": [0] * len(c), "valuta": "EUR"}
+
+
+class Analysis(unittest.TestCase):
+    def test_uptrend_scores_above_downtrend(self):
+        up = A.tech_metrics(walk(400, 0.001, seed=2))
+        down = A.tech_metrics(walk(400, -0.001, seed=2))
+        self.assertGreater(up["trend"], 50)
+        self.assertLess(down["trend"], 50)
+        self.assertGreater(up["composito"], down["composito"])
+        self.assertGreater(up["tecnico"], down["tecnico"])
+
+    def test_metrics_use_only_past_prices(self):
+        c = walk(500, 0.0005, seed=3)
+        a = A.tech_metrics(c[:300])
+        b = A.tech_metrics(c[:300] + [x * 3 for x in c[300:]][:0])
+        self.assertEqual(a, b)
+        changed = c[:300] + [1.0] * 200
+        self.assertEqual(A.tech_metrics(changed[:300]), a)
+
+    def test_rsi_bounds(self):
+        self.assertEqual(A.rsi([float(i) for i in range(1, 100)]), 100.0)
+        r = A.rsi(walk(200, 0, seed=4))
+        self.assertTrue(0 <= r <= 100)
+
+    def test_percentiles_and_fundamentals(self):
+        p = D.percentiles({"a": 1, "b": 2, "c": 3, "d": 4})
+        self.assertLess(p["a"], p["b"])
+        self.assertLess(p["c"], p["d"])
+        eq = {t: "Tecnologia" for t in "ABCDEF"}
+        quotes = {t: {"forwardPE": 10 + i * 5, "regularMarketPrice": 100} for i, t in enumerate("ABCDEF")}
+        funds = {t: {"returnOnEquity": 0.05 * i, "targetMeanPrice": 110, "numberOfAnalystOpinions": 5} for i, t in enumerate("ABCDEF")}
+        fs = A.fundamental_scores(eq, quotes, funds)
+        self.assertGreater(fs["A"]["valutazione"], fs["F"]["valutazione"])  # P/E più basso = migliore
+        self.assertGreater(fs["F"]["qualita"], fs["A"]["qualita"])
+        self.assertAlmostEqual(fs["A"]["potenziale_analisti"], 0.10)
+
+    def test_sentiment(self):
+        good = [{"titolo": "Shares surge after company beats estimates"}]
+        bad = [{"titolo": "Stock plunges on fraud probe"}]
+        self.assertGreater(A.sentiment(good)[0], 50)
+        self.assertLess(A.sentiment(bad)[0], 50)
+
+
+class Decision(unittest.TestCase):
+    def test_calibration_detects_persistent_momentum(self):
+        # strumenti con drift persistente: i più forti devono battere il benchmark più spesso
+        sers, meta = {}, {}
+        for i in range(12):
+            drift = (i - 6) * 0.0004
+            sers[f"T{i}"] = series(walk(900, drift, vol=0.008, seed=10 + i))
+            meta[f"T{i}"] = {"classe": "Azione", "bench": "B"}
+        sers["B"] = series(walk(900, 0.0, vol=0.006, seed=99))
+        cal = D.calibrate(sers, meta, lambda t: "B", sers["B"]["d"], step=10)
+        rows = cal["tabella"]["azionario"]
+        self.assertGreater(rows["80-100"]["p_x60"], rows["0-20"]["p_x60"])
+        hit = D.lookup(cal, "azionario", 90)
+        self.assertEqual(hit["fascia"], "80-100")
+
+    def test_decision_thresholds_and_weight_cap(self):
+        self.assertEqual(D.decide(70, False, None, 0.1, 80, False)[0], "Compra")
+        self.assertEqual(D.decide(70, False, None, 0.1, 80, True)[0], "Osserva")
+        self.assertEqual(D.decide(70, False, None, 0.1, 80, False, eu=False)[0], "Osserva")
+        self.assertEqual(D.decide(40, False, None, 0.1, 80, False)[0], "Evita")
+        self.assertEqual(D.decide(70, False, None, 0.1, 20, False)[0], "Non adatto")
+        self.assertEqual(D.decide(70, True, 0.05, 0.1, 80, False)[0], "Accumula")
+        self.assertEqual(D.decide(70, True, 0.20, 0.1, 80, False)[0], "Alleggerisci")
+        self.assertEqual(D.decide(35, True, 0.05, 0.1, 80, False)[0], "Vendi")
+
+    def test_target_allocation_sums_to_100(self):
+        for obj in ("crescita", "reddito", "bilanciato", "preservazione"):
+            for risk in ("basso", "medio", "alto"):
+                for h in (1, 5, 10):
+                    a = D.target_allocation({"obiettivo": obj, "rischio": risk, "orizzonte_anni": h})
+                    self.assertAlmostEqual(sum(a.values()), 100, delta=0.5)
+                    self.assertTrue(all(v >= 0 for v in a.values()))
+
+    def test_buy_and_hold_backtest_matches_price(self):
+        c = walk(700, 0.0004, seed=5)
+        stats, _ = D.backtest(c, "Acquista e mantieni", 1, len(c), cost=0)
+        years = (len(c) - 1) / 252
+        self.assertAlmostEqual(stats["cagr"], (c[-1] / c[0]) ** (1 / years) - 1, places=3)
+        choice = D.choose_strategy(c, "medio")
+        self.assertIn(choice["scelta"], D.STRATEGIES)
+
+    def test_profile_fit_penalises_volatility(self):
+        inst = {"t": "X", "classe": "ETF azionario"}
+        calm = {"vol1a": 0.10, "dd_max_1a": -0.1}
+        wild = {"vol1a": 0.60, "dd_max_1a": -0.5}
+        prof = dict(D.DEFAULT_PROFILE, rischio="basso")
+        self.assertGreater(D.profile_fit(prof, inst, calm, None)[0], D.profile_fit(prof, inst, wild, None)[0])
+        self.assertEqual(D.profile_fit(dict(prof, esclusioni=["X"]), inst, calm, None)[0], 0)
+
+
+class Ledger(unittest.TestCase):
+    def test_append_is_idempotent_and_verifies(self):
+        s = series(walk(120, 0.002, seed=7))
+        b = series(walk(120, 0.0, seed=8))
+        rows = [dict(base=s["d"][10], t="X", dec="Compra", s=70, pb=0.6, px=s["c"][10], bench="B", port=False)]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "giudizi.jsonl"
+            recs, n1 = L.append(path, [], rows)
+            recs, n2 = L.append(path, L.load(path), rows)
+            self.assertEqual((n1, n2, len(recs)), (1, 0, 1))
+        v = L.verify(recs, {"X": s, "B": b}, lambda t: "B")
+        self.assertAlmostEqual(v[0]["r20"], s["c"][30] / s["c"][10] - 1, places=4)
+        self.assertIn("ok60", v[0])
+        summ = L.summarize(v)
+        self.assertEqual(summ["per_orizzonte"][5]["Compra"]["n"], 1)
+
+
+class Portfolio(unittest.TestCase):
+    def test_eur_conversion_and_weights(self):
+        usd = series([100.0] * 300)
+        usd["valuta"] = "USD"
+        fx = series([1.25] * 300)
+        sers = {"AAA": usd, "EURUSD=X": fx}
+        meta = {"AAA": {"nome": "A", "classe": "Azione", "area": "USA", "settore": "Tecnologia"}}
+        port = {"liquidita_eur": 200, "posizioni": [{"ticker": "AAA", "quantita": 10, "prezzo_medio": 80}]}
+        out = P.analyze(port, sers, meta, {}, D.DEFAULT_PROFILE, D.target_allocation(D.DEFAULT_PROFILE))
+        self.assertAlmostEqual(out["totale"], 1000.0)          # 10*100/1.25 + 200
+        self.assertAlmostEqual(out["posizioni"][0]["peso"], 0.8)
+        self.assertAlmostEqual(out["posizioni"][0]["risultato"], 160.0)
+
+
+class Page(unittest.TestCase):
+    def test_encrypt_roundtrip_and_refusal(self):
+        data = {"versione": "x", "strumenti": []}
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            os.environ.pop("FA_PAGE_KEY", None)
+            with self.assertRaises(SystemExit):
+                fa_page.publish(data, site)
+            self.assertFalse((site / "data.json").exists())
+            os.environ["FA_PAGE_KEY"] = "frase-di-prova-lunga"
+            try:
+                self.assertEqual(fa_page.publish(data, site), "encrypted")
+            finally:
+                os.environ.pop("FA_PAGE_KEY")
+            blob = json.loads((site / "data.enc").read_text())
+            self.assertEqual(json.loads(gzip.decompress(fa_page.decrypt(blob, "frase-di-prova-lunga"))), data)
+            self.assertFalse((site / "data.json").exists())
+            self.assertTrue((site / "index.html").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

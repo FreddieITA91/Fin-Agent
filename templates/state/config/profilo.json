@@ -1,0 +1,8 @@
+{
+  "obiettivo": "bilanciato",
+  "orizzonte_anni": 5,
+  "rischio": "medio",
+  "max_peso_posizione": 0.10,
+  "max_peso_fondo_diversificato": 0.50,
+  "esclusioni": []
+}

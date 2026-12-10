@@ -41,7 +41,17 @@ FEEDS = {
     "Federal Reserve": "https://www.federalreserve.gov/feeds/press_all.xml",
     "BCE": "https://www.ecb.europa.eu/rss/press.html",
     "Il Sole 24 Ore Finanza": "https://www.ilsole24ore.com/rss/finanza.xml",
-    "CNBC Markets": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258",
+    "Il Sole 24 Ore Economia": "https://www.ilsole24ore.com/rss/economia.xml",
+    "ANSA Economia": "https://www.ansa.it/sito/notizie/economia/economia_rss.xml",
+    "CNBC Economia": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258",
+    "CNBC Prima pagina": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114",
+    "CNBC Trimestrali": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=15839135",
+    "CNBC Finanza": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
+    "WSJ Mercati": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+    "Financial Times Mercati": "https://www.ft.com/markets?format=rss",
+    "Bloomberg Mercati": "https://feeds.bloomberg.com/markets/news.rss",
+    "Seeking Alpha": "https://seekingalpha.com/market_currents.xml",
+    "Investing.com": "https://www.investing.com/rss/news.rss",
 }
 
 QUOTE_FIELDS = [
@@ -50,6 +60,8 @@ QUOTE_FIELDS = [
     "priceToBook", "trailingAnnualDividendYield", "dividendYield", "epsTrailingTwelveMonths", "epsForward",
     "averageAnalystRating", "netExpenseRatio", "netAssets", "ytdReturn", "averageDailyVolume3Month",
     "earningsTimestamp", "earningsTimestampStart", "exchange", "fullExchangeName", "beta",
+    "regularMarketVolume", "averageDailyVolume10Day", "isEarningsDateEstimate", "dividendRate", "dividendDate",
+    "exDividendDate", "trailingAnnualDividendRate", "marketState", "regularMarketChange",
 ]
 SUMMARY_FIELDS = {
     "financialData": ["targetMeanPrice", "targetLowPrice", "targetHighPrice", "recommendationMean",
@@ -160,9 +172,16 @@ def quotes(client, tickers):
     return out
 
 
+EVENT_MODULES = ["calendarEvents", "earningsHistory", "upgradeDowngradeHistory"]
+
+
+def _raw(v):
+    return v.get("raw") if isinstance(v, dict) else v
+
+
 def summary(client, ticker):
     crumb = client.crumb()
-    mods = ",".join(SUMMARY_FIELDS)
+    mods = ",".join(list(SUMMARY_FIELDS) + EVENT_MODULES)
     url = (f"https://query1.finance.yahoo.com/v10/finance/quoteSummary/{urllib.parse.quote(ticker)}"
            f"?modules={mods}&crumb={urllib.parse.quote(crumb)}")
     res = json.loads(client.get(url))["quoteSummary"]["result"][0]
@@ -175,6 +194,20 @@ def summary(client, ticker):
                 v = v.get("raw")
             if v is not None and v != {}:
                 out[f] = v
+    cal = res.get("calendarEvents") or {}
+    earn = cal.get("earnings") or {}
+    ev = dict(trimestrale=[_raw(x) for x in earn.get("earningsDate") or []],
+              trimestrale_stimata=earn.get("isEarningsDateEstimate"),
+              eps_atteso=_raw(earn.get("earningsAverage")), ricavi_attesi=_raw(earn.get("revenueAverage")),
+              stacco=_raw(cal.get("exDividendDate")), pagamento=_raw(cal.get("dividendDate")))
+    ev["storico_utili"] = [dict(trimestre=_raw(h.get("quarter")), eps=_raw(h.get("epsActual")), atteso=_raw(h.get("epsEstimate")),
+                                sorpresa=_raw(h.get("surprisePercent")))
+                           for h in ((res.get("earningsHistory") or {}).get("history") or [])][-4:]
+    ev["analisti"] = [dict(data=h.get("epochGradeDate"), societa=h.get("firm"), a=h.get("toGrade"), da=h.get("fromGrade"),
+                           azione=h.get("action"), target=h.get("currentPriceTarget"), target_prec=h.get("priorPriceTarget"),
+                           azione_target=h.get("priceTargetAction"))
+                      for h in ((res.get("upgradeDowngradeHistory") or {}).get("history") or [])[:12]]
+    out["eventi"] = ev
     if "longBusinessSummary" in out:
         out["longBusinessSummary"] = out["longBusinessSummary"][:700]
     return out
@@ -235,10 +268,35 @@ def ticker_news(client, ticker, now):
     return rss(client, url, "Yahoo Finance", now, days=10, ticker=ticker)
 
 
-def collect(universe_tickers, extra_tickers, news_tickers, fundamentals_tickers, now=None, workers=6, client=None):
+def screener(client, scr, count=25):
+    url = (f"https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds={scr}&count={count}"
+           f"&crumb={urllib.parse.quote(client.crumb())}")
+    rows = json.loads(client.get(url))["finance"]["result"][0]["quotes"]
+    keep = ["symbol", "shortName", "longName", "regularMarketPrice", "regularMarketChangePercent", "regularMarketVolume",
+            "averageDailyVolume3Month", "marketCap", "currency", "fullExchangeName"]
+    return [{k: r.get(k) for k in keep if r.get(k) is not None} for r in rows]
+
+
+def monthly_max(client, ticker):
+    """Chiusure mensili rettificate su tutto lo storico (per la stagionalità)."""
+    url = f"https://query2.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ticker)}?range=max&interval=1mo"
+    res = json.loads(client.get(url))["chart"]["result"][0]
+    adj = (res["indicators"].get("adjclose") or [{}])[0].get("adjclose") or res["indicators"]["quote"][0]["close"]
+    out = {}
+    for t, v in zip(res.get("timestamp") or [], adj):
+        if _finite(v) and v > 0:
+            out[datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m")] = v
+    if len(out) < 36:
+        raise ValueError("storico mensile insufficiente")
+    return sorted(out.items())
+
+
+def collect(universe_tickers, extra_tickers, news_tickers, fundamentals_tickers, now=None, workers=6, client=None,
+            extra_quotes=None, screeners=("day_gainers", "day_losers", "most_actives")):
     """Esegue tutte le acquisizioni e restituisce un'istantanea con i gap per fonte."""
     now = now or datetime.now(timezone.utc)
     client = client or Client()
+    extra_quotes = list(extra_quotes or [])
     snap = {"generato": now.isoformat(), "serie": {}, "quote": {}, "fondamentali": {}, "macro": {},
             "notizie": [], "gap": {}, "fonti": {}}
     all_tickers = list(dict.fromkeys(list(universe_tickers) + list(extra_tickers)))
@@ -275,9 +333,14 @@ def collect(universe_tickers, extra_tickers, news_tickers, fundamentals_tickers,
                 snap["macro"][sid] = [[d, round(v, 4)] for d, v in zip(s["d"], s["p"])]
                 snap["fonti"]["ripiego " + sid] = "Yahoo " + sym
                 snap["gap"].pop("FRED " + sid, None)
-    q = guard("quote Yahoo", quotes, client, all_tickers)
+    q = guard("quote Yahoo", quotes, client, list(dict.fromkeys(all_tickers + extra_quotes)))
     if q:
         snap["quote"] = q
+    snap["screener"] = {}
+    for scr in screeners:
+        rows = guard("lista Yahoo " + scr, screener, client, scr)
+        if rows:
+            snap["screener"][scr] = rows
     with ThreadPoolExecutor(max_workers=workers) as pool:
         fund = {t: pool.submit(guard, "fondamentali " + t, summary, client, t) for t in fundamentals_tickers}
         tnews = {t: pool.submit(guard, "notizie " + t, ticker_news, client, t, now) for t in news_tickers}
@@ -298,6 +361,7 @@ def collect(universe_tickers, extra_tickers, news_tickers, fundamentals_tickers,
         uniq.append(n)
     snap["notizie"] = uniq
     snap["fonti"]["prezzi"] = f"{len(snap['serie'])}/{len(all_tickers)}"
+    snap["fonti"]["quote"] = f"{len(snap['quote'])}/{len(set(all_tickers + extra_quotes))}"
     snap["fonti"]["fondamentali"] = f"{len(snap['fondamentali'])}/{len(fundamentals_tickers)}"
     snap["fonti"]["macro"] = f"{len(snap['macro'])}/{len(FRED)}"
     return snap

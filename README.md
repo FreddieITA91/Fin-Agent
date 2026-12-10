@@ -1,10 +1,11 @@
 # FinAgent
 
-Cruscotto personale di supporto alle decisioni di investimento. Ogni sera, dopo la chiusura di Wall Street, un ciclo su GitHub Actions esegue cinque motori e pubblica una pagina cifrata su GitHub Pages.
+Cruscotto personale di supporto alle decisioni di investimento. Ogni mattina, prima dell'apertura delle borse europee, un ciclo su GitHub Actions esegue lo scanner e cinque motori e pubblica una pagina cifrata su GitHub Pages.
 
 | Motore | File | Cosa fa |
 |---|---|---|
 | Ricerca | `fa_research.py` | Prezzi giornalieri a 5 anni, multipli, bilanci e consenso degli analisti (Yahoo Finance), tassi, spread, VIX, BTP e Bund (FRED), notizie per titolo e di mercato. Ogni fonte che non risponde diventa una lacuna dichiarata. |
+| Scanner | `fa_scanner.py`, `fa_themes.json` | Rassegna del mattino: future USA, Asia, materie prime, valute e cripto; 31 temi di mercato con attenzione (volume di notizie rispetto alla propria media, movimento rispetto alla volatilità, volumi), stagionalità storica rispetto all'S&P 500 e sensibilità a tassi, dollaro e petrolio; maggiori movimenti su circa 270 titoli ed ETF più le liste Yahoo USA; trimestrali in arrivo e appena pubblicate con sorpresa sugli utili; stacchi di dividendo a 30 giorni; cambi di giudizio degli analisti; notizie da 16 fonti classificate per evento. |
 | Analisi | `fa_analysis.py` | Trend, momentum, volatilità, ribassi, RSI, beta, forza rispetto al benchmark; valutazione, qualità, crescita e consenso in percentili; tono delle notizie. |
 | Approfondimento | `fa_decision.py` | Quattro strategie a confronto per ogni strumento (scelta sul primo 60% dello storico, verifica sul resto), livelli di invalidazione e obiettivo, pro, contro e rischi. |
 | Confronto | `fa_decision.py` | Forza relativa in percentile dentro la famiglia, classifica nel gruppo, alternativa migliore, collaudo storico delle probabilità. |
@@ -30,7 +31,7 @@ Il codice è pubblico, i dati no:
    - `FA_STATE_REPOSITORY`: `proprietario/fin-agent-state`;
    - `FA_PAGE_KEY`: una frase segreta di almeno 12 caratteri (è quella da digitare nella pagina).
 4. In *Settings → Pages* scegli **Source: GitHub Actions**.
-5. Avvia il workflow *FinAgent - ciclo e cruscotto* con **Run workflow**. Poi parte da solo alle 21:40 UTC (22:40 a Roma d'inverno, 23:40 d'estate), dal lunedì al venerdì.
+5. Avvia il workflow *FinAgent - ciclo e cruscotto* con **Run workflow**. Poi parte da solo alle 06:17 UTC (07:17 a Roma d'inverno, 08:17 d'estate), dal lunedì al venerdì: le chiusure USA sono definitive, l'Asia ha quasi chiuso e i future sono aggiornati, prima delle 09:00 di Piazza Affari. Lo scanner salva nello stato privato la cronologia dell'attenzione per tema (`scanner/temi.jsonl`): il confronto con la media del tema diventa attivo dopo 5 giorni.
 
 ## Portafoglio e profilo
 

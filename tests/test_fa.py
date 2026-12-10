@@ -184,5 +184,39 @@ class Page(unittest.TestCase):
             self.assertTrue((site / "index.html").exists())
 
 
+class Scanner(unittest.TestCase):
+    def test_acronyms_are_case_sensitive(self):
+        import fa_scanner
+        r = fa_scanner.words_re(["AI", "chip", "fed"])
+        self.assertTrue(r.search("AI boom lifts chip makers"))
+        self.assertFalse(r.search("Bonus ai giovani"))
+        self.assertFalse(r.search("FedEx results"))
+
+    def test_seasonality_detects_strong_month(self):
+        import fa_scanner
+        months, b, px, pb = [], [], 100.0, 100.0
+        for y in range(2005, 2025):
+            for m in range(1, 13):
+                px *= 1.05 if m == 3 else 0.999
+                pb *= 1.001
+                months.append((f"{y}-{m:02d}", px)); b.append((f"{y}-{m:02d}", pb))
+        st = fa_scanner.seasonality_table(months, b)
+        self.assertGreater(st[3]["extra"], 0.04)
+        self.assertEqual(st[3]["batte"], 1.0)
+        self.assertLess(st[7]["extra"], 0)
+
+    def test_ols_recovers_coefficients(self):
+        import random
+        import fa_scanner
+        rnd = random.Random(3)
+        x1 = [rnd.gauss(0, 1) for _ in range(300)]
+        x2 = [rnd.gauss(0, 1) for _ in range(300)]
+        y = [0.5 + 2 * a - 1 * b + rnd.gauss(0, 0.01) for a, b in zip(x1, x2)]
+        beta, r2 = fa_scanner.ols(y, [x1, x2])
+        self.assertAlmostEqual(beta[1], 2, places=2)
+        self.assertAlmostEqual(beta[2], -1, places=2)
+        self.assertGreater(r2, 0.99)
+
+
 if __name__ == "__main__":
     unittest.main()

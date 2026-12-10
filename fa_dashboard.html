@@ -67,6 +67,17 @@ svg.ch{width:100%;height:auto;display:block}svg.ch text{fill:var(--mute);font-si
 a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .pill{display:inline-flex;gap:6px;align-items:center;font-size:13px}
 .ai{white-space:pre-wrap;font-size:14px}
+.brief li{margin:4px 0}.opn{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.opn .g{grid-column:1/-1;font-size:12px;color:var(--mute);font-weight:600;margin-top:6px}
+.opn div.o{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;display:flex;justify-content:space-between;gap:6px}
+.trow>summary{display:grid;grid-template-columns:minmax(0,1fr) 120px 86px 64px 64px 64px 64px 30px;gap:10px;align-items:center;padding:0 12px;min-height:44px}
+.trow>summary>*:nth-child(n+3){text-align:right}
+.tlh{display:grid;grid-template-columns:minmax(0,1fr) 120px 86px 64px 64px 64px 64px 30px;gap:10px;padding:0 12px;min-height:32px;align-items:center;font-size:12px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line)}
+.tlh>*:nth-child(n+3){text-align:right}
+@media (max-width:860px){.tlh{display:none}details.trow>summary{grid-template-columns:minmax(0,1fr) 90px 44px;grid-template-areas:none}details.trow>summary>*{grid-area:auto!important;display:block}details.trow>summary>*:nth-child(n+4){display:none}}
+.seas{display:flex;gap:3px;align-items:flex-end;height:90px;margin:6px 0 2px}.seas div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;color:var(--mute);height:100%;position:relative}
+.seas i{display:block;width:100%;border-radius:2px}.seas .cur{outline:2px solid var(--acc);outline-offset:1px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
 .cmp-sel{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cmp-sel .chip{font-size:13px;color:var(--ink)}.cmp-sel .chip b{cursor:pointer;margin-left:6px;color:var(--mute)}
 </style>
 </head>
@@ -83,7 +94,8 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 <header><div class="wrap">
   <div class="top"><h1>💹 FinAgent</h1><span id="regchip"></span><span class="upd" id="upd"></span></div>
   <nav id="nav">
-    <button data-s="oggi" class="on">Oggi</button>
+    <button data-s="scanner" class="on">Scanner</button>
+    <button data-s="oggi">Decisioni</button>
     <button data-s="portafoglio">Portafoglio</button>
     <button data-s="strumenti">Strumenti</button>
     <button data-s="confronto">Confronto</button>
@@ -92,7 +104,8 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
   </nav>
 </div></header>
 <main class="wrap">
-  <section id="oggi" class="on"></section>
+  <section id="scanner" class="on"></section>
+  <section id="oggi"></section>
   <section id="portafoglio"></section>
   <section id="strumenti"></section>
   <section id="confronto"></section>
@@ -157,14 +170,14 @@ function start(data){
   $("#regchip").innerHTML = `<span class="dec" style="background:${rg.startsWith("Propenso")?"#1a7f37":rg.startsWith("Avverso")?"#cf222e":"#6e7781"}">${esc(rg)}</span>`;
   document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.s));
   window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && document.getElementById(k)) show(k); });
-  const h = location.hash.slice(1); show(["oggi","portafoglio","strumenti","confronto","verifica","metodo"].includes(h) ? h : "oggi");
+  const h = location.hash.slice(1); show(["scanner","oggi","portafoglio","strumenti","confronto","verifica","metodo"].includes(h) ? h : "scanner");
 }
 const rendered = {};
 function show(id){
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.s===id));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id===id));
   history.replaceState(null, "", "#"+id);
-  if (!rendered[id]) { ({oggi, portafoglio, strumenti, confronto, verifica, metodo})[id]($("#"+id)); rendered[id] = true; }
+  if (!rendered[id]) { ({scanner, oggi, portafoglio, strumenti, confronto, verifica, metodo})[id]($("#"+id)); rendered[id] = true; }
 }
 
 // ---------------------------------------------------------------- grafici
@@ -305,7 +318,7 @@ document.addEventListener("click", e => {
   const c = e.target.closest("[data-cmp]");
   if (c) { e.preventDefault(); if (!CMP.includes(c.dataset.cmp)) CMP.push(c.dataset.cmp); if (CMP.length>4) CMP.shift(); rendered.confronto=false; show("confronto"); }
 });
-document.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches("details.row") && d.open && !d.dataset.done) { d.querySelector(".body").innerHTML = detail(BY[d.dataset.t]); d.dataset.done = 1; } }, true);
+document.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches("details.row[data-t]") && d.open && !d.dataset.done) { d.querySelector(".body").innerHTML = detail(BY[d.dataset.t]); d.dataset.done = 1; } }, true);
 function openInstrument(t){
   if (!BY[t]) return;
   F.q = t; F.classe = F.gruppo = F.giudizio = ""; rendered.strumenti = false; show("strumenti");
@@ -326,7 +339,99 @@ function rowsList(items, opts={}){
   </summary><div class="body"></div></details>`).join("")}</div>`;
 }
 
-// ---------------------------------------------------------------- Oggi
+
+// ---------------------------------------------------------------- Scanner
+const MESI = ["","gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+const MESIL = ["","gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
+const FATT = {tassi:"rendimento del Treasury a 10 anni", dollaro:"indice del dollaro", petrolio:"petrolio WTI"};
+const AZ = {up:"promozione", down:"bocciatura", main:"conferma", init:"avvio copertura", reit:"ribadisce"};
+const tick = (t, nome) => BY[t] ? `<a href="#" data-open="${esc(t)}"><b>${esc(t)}</b></a> ${esc(nome||BY[t].nome)}` : `<a href="https://finance.yahoo.com/quote/${encodeURIComponent(t)}" target="_blank" rel="noopener noreferrer"><b>${esc(t)}</b></a> ${esc(nome||"")}`;
+const nlist = items => `<ul class="pc">${items.map(n => `<li><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${esc(n.titolo)}</a> <span class="small">${esc(n.fonte)} · ${dt(n.data)}${n.citati&&n.citati.length?" · "+n.citati.slice(0,4).map(t => BY[t]?`<a href="#" data-open="${esc(t)}">${esc(t)}</a>`:esc(t)).join(", "):""}</span></li>`).join("")}</ul>`;
+function seasBars(st, cur){
+  if (!st) return '<p class="small">Storico insufficiente per la stagionalità.</p>';
+  const vals = Object.values(st).map(r => Math.abs(r.extra)); const mx = Math.max(...vals, 0.005);
+  let h = '<div class="seas">';
+  for (let m=1;m<=12;m++){ const r = st[m]; if (!r) { h += `<div><span>${MESI[m]}</span></div>`; continue; }
+    const hgt = Math.max(2, Math.abs(r.extra)/mx*60);
+    h += `<div title="${MESIL[m]}: extra medio ${pct(r.extra)}, positivo ${pct(r.positivi,0,false)} su ${r.anni} anni, t ${nf(r.t,1)}"><small>${nf(r.extra*100,1)}</small><i class="${m===cur?"cur":""}" style="height:${hgt}px;background:${r.extra>=0?"var(--ok)":"var(--ko)"};opacity:${Math.min(1,0.35+Math.abs(r.t)/3)}"></i><span>${MESI[m]}</span></div>`; }
+  return h + '</div><p class="small">Extra-rendimento medio mensile rispetto all\'S&P 500 (barre più piene = più regolare negli anni). Il mese corrente è evidenziato.</p>';
+}
+function macroText(m){
+  if (!m) return '<p class="small">Sensibilità macro non calcolabile (storico comune insufficiente).</p>';
+  const rows = Object.keys(m.beta).map(k => { const mv = m.movimento_20[k], sp = m.spinta[k];
+    return `<tr><td>${FATT[k]}</td><td class="n">${k==="tassi"?(mv>0?"+":"")+nf(mv,2)+" pp":pct(mv)}</td><td class="n">${k==="tassi"?nf(m.beta[k]*100,2)+"% per pp":nf(m.beta[k],2)}</td><td class="n">${pc(sp,2)}</td></tr>`; }).join("");
+  return `<table><tr><th>Fattore</th><th class="n">Movimento 20 sedute</th><th class="n">Sensibilità</th><th class="n">Effetto stimato</th></tr>${rows}<tr><td><b>Spinta macro complessiva</b></td><td></td><td></td><td class="n"><b>${pc(m.spinta_totale,2)}</b></td></tr></table>
+  <p class="small">Regressione dei rendimenti giornalieri dell'ultimo anno su mercato (beta ${nf(m.beta_mercato,2)}), tassi, dollaro e petrolio; R² ${nf(m.r2,2)}. L'effetto stimato applica le sensibilità ai movimenti delle ultime 20 sedute.</p>`;
+}
+function themeDetail(t){
+  const S = D.scanner, cur = S.mese;
+  const ser = t.serie;
+  let ch = "";
+  if (ser && ser.b && ser.b.length===ser.c.length) ch = lineChart([{x:ser.d, y:ser.c.map(v=>(v/ser.c[0]-1)*100), color:"var(--c1)", label:t.etf+" "+t.nome},{x:ser.d, y:ser.b.map(v=>(v/ser.b[0]-1)*100), color:"var(--mute)", dash:"4 3", label:"S&P 500"}], {pct:true, zero:0, h:200});
+  const so = t.stagione_ora, sn = t.stagione_prossimo;
+  return `<div class="grid2"><div>${ch}
+    <div class="mgrid"><div>1 giorno<b>${pc(t.r1)}</b></div><div>1 settimana<b>${pc(t.r5)}</b></div><div>1 mese<b>${pc(t.r1m)}</b></div><div>3 mesi<b>${pc(t.r3m)}</b></div><div>12 mesi<b>${pc(t.r12m,0)}</b></div><div>vs S&P 500 1 mese<b>${pc(t.rel1m)}</b></div><div>Volumi 5 gg / media<b>${t.volume_rel?nf(t.volume_rel,2)+"×":"–"}</b></div><div>Dal massimo annuo<b>${pct(t.dal_massimo)}</b></div></div>
+    <p class="small">ETF di riferimento ${tick(t.etf)}${t.etf_ue?` · per investitori UE: ${tick(t.etf_ue)}`:" · nessun ETF UCITS equivalente nell'universo"}.</p></div>
+    <div><h3 style="margin-top:0">Stagionalità</h3>${seasBars(t.stagionalita, cur)}
+    ${so?`<p class="small">${MESIL[cur]}: extra medio ${pc(so.extra)}, battuto il mercato ${so.batte!=null?pct(so.batte,0,false):"–"} delle volte su ${so.anni} anni (t ${nf(so.t,1)}).${sn?` ${MESIL[S.mese_prossimo]}: ${pc(sn.extra)}, ${sn.batte!=null?pct(sn.batte,0,false):"–"} su ${sn.anni} anni.`:""}</p>`:""}
+    <h3>Sensibilità ai fattori macro</h3>${macroText(t.macro)}</div></div>
+    ${t.titoli.length?`<h3>Titoli del tema</h3><div class="tbl"><table><tr><th>Titolo</th><th class="n">Ultima seduta</th><th>Giudizio</th><th class="n">Punteggio</th></tr>${t.titoli.map(m => `<tr><td>${tick(m.t, m.nome)}</td><td class="n">${pc(m.var)}</td><td>${m.giudizio?dec(m.giudizio):'<span class="small">fuori universo</span>'}</td><td class="n">${m.punteggio!=null?nf(m.punteggio,0):"–"}</td></tr>`).join("")}</table></div>`:""}
+    ${t.titoli_notizie.length?`<h3>Notizie (72 ore)</h3>${nlist(t.titoli_notizie)}`:'<p class="small">Nessuna notizia sul tema nelle ultime 72 ore.</p>'}`;
+}
+function themeRows(list){
+  return `<div class="list"><div class="tlh"><span>Tema</span><span>Attenzione</span><span>Notizie 24h</span><span>1 g</span><span>1 sett.</span><span>1 mese</span><span>Volumi</span><span></span></div>
+  ${list.map(t => `<details class="row trow" data-theme="${esc(t.id)}"><summary><span class="nm"><b>${esc(t.nome)}</b><small>${esc(t.etf)} · ${esc(t.andamento||"")}</small></span>
+    <span>${sbar(t.attenzione)}</span><span>${t.notizie24}${t.z_notizie!=null?` <span class="small ${t.z_notizie>1?"wt":""}">(${t.z_notizie>0?"+":""}${nf(t.z_notizie,1)}σ)</span>`:""}</span>
+    <span>${pc(t.r1)}</span><span>${pc(t.r5)}</span><span>${pc(t.r1m)}</span><span>${t.volume_rel?nf(t.volume_rel,1)+"×":"–"}</span><span class="more">▾</span></summary><div class="body"></div></details>`).join("")}</div>`;
+}
+function periodCard(t, fav){
+  const so = D.scanner.mese && t.stagione_ora, m = t.macro;
+  const why = [];
+  if (so && Math.abs(so.t) >= 0.8) why.push(`stagionalità di ${MESIL[D.scanner.mese]} ${pc(so.extra)} sul mercato (${so.batte!=null?pct(so.batte,0,false):"–"} su ${so.anni} anni)`);
+  if (m && Math.abs(m.spinta_totale) >= 0.005) { const k = Object.keys(m.spinta).sort((a,b) => Math.abs(m.spinta[b])-Math.abs(m.spinta[a]))[0];
+    why.push(`spinta macro ${pc(m.spinta_totale)}, soprattutto da ${FATT[k]} (${k==="tassi"?(m.movimento_20[k]>0?"+":"")+nf(m.movimento_20[k],2)+" pp":pct(m.movimento_20[k])} in 20 sedute)`); }
+  return `<li><a href="#" data-theme-open="${esc(t.id)}"><b>${esc(t.nome)}</b></a> <span class="small">${esc(t.etf)} ${pct(t.r1m)} in un mese</span><br><span class="small">${why.join("; ")||"segnali deboli"}</span></li>`;
+}
+let MV = "rialzi";
+function moversTable(){
+  const M = D.scanner.movimenti;
+  const labels = {rialzi:"Rialzi", ribassi:"Ribassi", volumi:"Volumi anomali", massimi:"Massimi a 52 settimane", minimi:"Minimi a 52 settimane", italia:"Piazza Affari"};
+  const y = M.usa_yahoo || {}; const ylab = {day_gainers:"USA: più forti", day_losers:"USA: più deboli", most_actives:"USA: più scambiati"};
+  let rows, h = `<div class="tabs">${Object.entries(labels).map(([k,l]) => `<button class="b${MV===k?" on":""}" data-mv="${k}">${l}</button>`).join("")}${Object.keys(y).map(k => `<button class="b${MV===k?" on":""}" data-mv="${k}">${ylab[k]||k}</button>`).join("")}</div>`;
+  if (M[MV]) rows = M[MV].map(p => `<tr><td>${tick(p.t, p.nome)}</td><td>${esc(p.area)}</td><td class="n">${px(p.prezzo, p.valuta)}</td><td class="n">${pc(p.var)}</td><td class="n">${p.volume_rel!=null?nf(p.volume_rel,1)+"×":"–"}</td><td>${p.giudizio?dec(p.giudizio):'<span class="small">–</span>'}</td></tr>`);
+  else rows = (y[MV]||[]).map(p => `<tr><td>${tick(p.symbol, p.shortName||p.longName)}</td><td>USA</td><td class="n">${px(p.regularMarketPrice, p.currency)}</td><td class="n">${pc((p.regularMarketChangePercent||0)/100)}</td><td class="n">${p.averageDailyVolume3Month?nf(p.regularMarketVolume/p.averageDailyVolume3Month,1)+"×":"–"}</td><td>${BY[p.symbol]?dec(BY[p.symbol].giudizio):'<span class="small">fuori universo</span>'}</td></tr>`);
+  return h + (rows.length ? `<div class="tbl"><table><tr><th>Titolo</th><th>Area</th><th class="n">Prezzo</th><th class="n">Variazione</th><th class="n">Volumi vs media</th><th>Giudizio</th></tr>${rows.join("")}</table></div>` : '<p class="small">Nessun titolo in questa lista oggi.</p>');
+}
+function scanner(el){
+  const S = D.scanner;
+  if (!S) { el.innerHTML = '<p class="empty">Scanner non disponibile in questo ciclo: vedi «Metodo e fonti».</p>'; return; }
+  const TH = {}; S.temi.forEach(t => TH[t.id] = t);
+  let h = `<div class="card"><h3 style="margin-top:0">In breve · ${dt(S.ora)}</h3><ul class="pc brief">${S.in_breve.map(l => `<li>${esc(l)}</li>`).join("")}</ul><p class="small">${S.notizie_24h} notizie nelle ultime 24 ore da ${Object.keys(D.fonti).filter(k=>k.startsWith("notizie")).length} fonti.</p></div>`;
+  let lastG = "";
+  h += `<h2>Apertura</h2><div class="opn">${S.apertura.map(o => { const g = o.gruppo!==lastG ? `<span class="g">${esc(o.gruppo)}</span>` : ""; lastG = o.gruppo;
+    return `${g}<div class="o"><span>${esc(o.nome)}</span><span><b>${nf(o.prezzo, o.prezzo>=1000?0:2)}</b> ${pc(o.var)}</span></div>`; }).join("")}</div>
+    <p class="small">Future e Asia in tempo quasi reale al momento della scansione; gli indici europei sono alla chiusura precedente.</p>`;
+  h += `<h2>Temi più seguiti</h2><p class="note">Attenzione = 45% volume di notizie (rispetto alla media del tema quando ci sono almeno 5 giorni di storico: ora ${S.storico_giorni}), 30% ampiezza del movimento di prezzo rispetto alla volatilità, 25% volumi scambiati rispetto alla media. Tocca un tema per l'approfondimento.</p>${themeRows(S.temi)}`;
+  h += `<h2>Temi sensibili al periodo</h2><div class="grid2"><div class="card"><h3 style="margin-top:0" class="pos">Favoriti</h3><ul class="pc">${S.temi_favoriti.map(i => periodCard(TH[i], true)).join("")||"<li>Nessuno con segnali chiari.</li>"}</ul></div>
+    <div class="card"><h3 style="margin-top:0" class="neg">Sfavoriti</h3><ul class="pc">${S.temi_sfavoriti.map(i => periodCard(TH[i], false)).join("")||"<li>Nessuno con segnali chiari.</li>"}</ul></div></div>
+    <p class="small">Combina la stagionalità storica del tema rispetto al mercato (mese corrente, o il prossimo dopo il giorno 20) e l'effetto stimato dei movimenti recenti di tassi, dollaro e petrolio. La stagionalità è un indizio debole: conta solo se regolare negli anni.</p>`;
+  h += `<h2>Maggiori movimenti dell'ultima seduta</h2><div id="mvbox">${moversTable()}</div>`;
+  h += `<h2>Trimestrali</h2><div class="grid2"><div><h3>In arrivo (10 giorni)</h3>${S.trimestrali_prossime.length?`<div class="tbl"><table><tr><th>Data</th><th>Società</th><th class="n">Utile per azione atteso</th><th>Giudizio</th></tr>${S.trimestrali_prossime.map(e => `<tr><td>${dt(e.data)}${e.stimata?' <span class="small">(stimata)</span>':""}</td><td>${tick(e.t, e.nome)}</td><td class="n">${e.eps_atteso!=null?nf(e.eps_atteso,2):"–"}</td><td>${e.giudizio?dec(e.giudizio):"–"}</td></tr>`).join("")}</table></div>`:'<p class="small">Nessuna trimestrale nei prossimi 10 giorni tra i titoli seguiti.</p>'}</div>
+    <div><h3>Appena pubblicate (5 giorni)</h3>${S.trimestrali_recenti.length?`<div class="tbl"><table><tr><th>Data</th><th>Società</th><th class="n">Sorpresa utili</th><th class="n">Reazione del prezzo</th><th>Giudizio</th></tr>${S.trimestrali_recenti.map(e => `<tr><td>${dt(e.data)}</td><td>${tick(e.t, e.nome)}</td><td class="n">${pc(e.sorpresa)}</td><td class="n">${pc(e.reazione)}</td><td>${e.giudizio?dec(e.giudizio):"–"}</td></tr>`).join("")}</table></div>`:'<p class="small">Nessuna trimestrale negli ultimi 5 giorni tra i titoli seguiti.</p>'}</div></div>`;
+  h += `<h2>Dividendi</h2>${S.dividendi.length?`<div class="tbl"><table><tr><th>Stacco</th><th>Società</th><th class="n">Rendimento</th><th class="n">Dividendo annuo</th><th>Pagamento</th><th>Giudizio</th></tr>${S.dividendi.map(d => `<tr><td>${dday(d.stacco)}${d.giorni<0?' <span class="small">(passato)</span>':d.giorni<=7?' <span class="wt small">questa settimana</span>':""}</td><td>${tick(d.t, d.nome)}</td><td class="n">${d.rendimento!=null?nf(d.rendimento,2)+"%":"–"}</td><td class="n">${d.importo_annuo!=null?nf(d.importo_annuo,2)+" "+esc(d.valuta||""):"–"}</td><td>${d.pagamento?dday(d.pagamento):"–"}</td><td>${d.giudizio?dec(d.giudizio):"–"}</td></tr>`).join("")}</table></div>`:'<p class="small">Nessuno stacco nei prossimi 30 giorni tra i titoli con calendario disponibile.</p>'}
+    ${S.notizie_dividendi.length?`<h3>Notizie su dividendi e riacquisti</h3>${nlist(S.notizie_dividendi)}`:""}`;
+  h += `<h2>Giudizi degli analisti (5 giorni)</h2>${S.analisti.length?`<div class="tbl"><table><tr><th>Data</th><th>Titolo</th><th>Società di analisi</th><th>Azione</th><th>Giudizio</th><th class="n">Prezzo obiettivo</th><th>FinAgent</th></tr>${S.analisti.map(a => `<tr><td>${dt(a.data)}</td><td>${tick(a.t, a.nome)}</td><td>${esc(a.societa)}</td><td>${esc(AZ[a.azione]||a.azione||"")}</td><td>${a.da&&a.da!==a.a?esc(a.da)+" → ":""}${esc(a.a||"")}</td><td class="n">${a.target?(a.target_prec&&a.target_prec!==a.target?nf(a.target_prec,0)+" → ":"")+nf(a.target,0):"–"}</td><td>${a.giudizio?dec(a.giudizio):"–"}</td></tr>`).join("")}</table></div>`:'<p class="small">Nessun cambio registrato negli ultimi 5 giorni.</p>'}`;
+  h += `<h2>Notizie per evento (48 ore)</h2>${Object.entries(S.notizie_eventi).sort((a,b) => (a[0].startsWith("Altre")?1:0)-(b[0].startsWith("Altre")?1:0)).map(([k,v]) => `<details class="card"><summary><b>${esc(k)}</b> <span class="small">${v.length}</span></summary>${nlist(v)}</details>`).join("")}`;
+  if (Object.keys(S.stagionalita_gap||{}).length) h += `<p class="note">Stagionalità mancante per: ${Object.keys(S.stagionalita_gap).map(esc).join(", ")}.</p>`;
+  el.innerHTML = h;
+  el.querySelectorAll("details[data-theme]").forEach(d => d.addEventListener("toggle", () => { if (d.open && !d.dataset.done) { d.querySelector(".body").innerHTML = themeDetail(TH[d.dataset.theme]); d.dataset.done = 1; } }));
+  el.addEventListener("click", e => {
+    const b = e.target.closest("[data-mv]"); if (b) { MV = b.dataset.mv; $("#mvbox").innerHTML = moversTable(); return; }
+    const a = e.target.closest("[data-theme-open]"); if (a) { e.preventDefault(); const d = el.querySelector(`details[data-theme="${a.dataset.themeOpen}"]`); d.open = true; d.scrollIntoView({behavior:"smooth", block:"start"}); }
+  });
+}
+
+// ---------------------------------------------------------------- Decisioni
 function oggi(el){
   const P = D.portafoglio, R = D.regime;
   const buys = D.strumenti.filter(x => x.giudizio==="Compra");

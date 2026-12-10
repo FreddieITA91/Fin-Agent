@@ -18,10 +18,11 @@ import fa_analysis as A
 import fa_decision as D
 import fa_ledger as L
 import fa_portfolio as P
-from fa_research import FRED, collect
+import fa_scanner
+from fa_research import FRED, Client, collect
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "4.0.1"
+VERSION = "4.1.0"
 
 
 def load_json(path, default):
@@ -49,7 +50,12 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                                      settore=p.get("settore", ""), bench=p.get("bench", "ACWI"), ue=True, extra=True)
     held = {p["ticker"] for p in portfolio.get("posizioni", [])}
     tickers = list(meta)
-    extras = list(dict.fromkeys(uni.get("benchmark_extra", []) + uni.get("cambi", [])))
+    themes_cfg = load_json(ROOT / "fa_themes.json", {})
+    extras = list(dict.fromkeys(uni.get("benchmark_extra", []) + uni.get("cambi", [])
+                                + [th["etf"] for th in themes_cfg.get("temi", [])] + ["SPY"]
+                                + list(themes_cfg.get("fattori_macro", {}).values())))
+    extra_quotes = [t for t, _, _ in themes_cfg.get("apertura", [])] + list(themes_cfg.get("lista_movimenti", {}))
+    client = None
     equities = [t for t in tickers if meta[t]["classe"] == "Azione"]
 
     # ------------------------------------------------ 1. ricerca
@@ -57,8 +63,9 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         with gzip.open(snapshot, "rt", encoding="utf-8") if snapshot.suffix == ".gz" else snapshot.open(encoding="utf-8") as fh:
             snap = json.load(fh)
     else:
+        client = Client()
         snap = collect(tickers, extras, news_tickers=sorted(set(equities) | held),
-                       fundamentals_tickers=equities, now=now)
+                       fundamentals_tickers=equities, now=now, client=client, extra_quotes=extra_quotes)
         if save_snapshot:
             with gzip.open(save_snapshot, "wt", encoding="utf-8") as fh:
                 json.dump(snap, fh)
@@ -246,10 +253,19 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                                    un_anno_fa=s["p"][-253] if len(s["p"]) > 253 else None,
                                    serie=[[d, v] for d, v in zip(s["d"][-260:], s["p"][-260:])]))
     alerts = build_alerts(results, port)
+    ts = time.time()
+    try:
+        scanner = fa_scanner.run(snap, meta, results, state, now, client=client)
+    except Exception as exc:  # lo scanner non deve impedire la pubblicazione delle decisioni
+        import traceback
+        traceback.print_exc()
+        scanner = None
+        gaps["scanner"] = f"{type(exc).__name__}: {exc}"[:240]
+    t_scan = time.time() - ts
     data = dict(
         versione=VERSION, generato=now.isoformat(), durata_s=round(time.time() - t0, 1), calibrazione_s=round(t_cal, 1),
         profilo=profile, allocazione_obiettivo=target, regime=reg, macro=macro_view, strumenti=results,
-        grafici=chart, portafoglio=port, piano=plan, allerte=alerts,
+        grafici=chart, portafoglio=port, scanner=scanner, scanner_s=round(t_scan, 1), piano=plan, allerte=alerts,
         notizie=[dict(titolo=n["titolo"], url=n["url"], fonte=n["fonte"], data=n["data"], tickers=n.get("tickers", []))
                  for n in news if not n.get("tickers")][:60],
         collaudo=table, verifica=dict(riepilogo=summary, recenti=recent, registrati=len(records), aggiunti_oggi=added),

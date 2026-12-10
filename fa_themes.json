@@ -1,0 +1,999 @@
+{
+ "temi": [
+  {
+   "id": "ai",
+   "nome": "Intelligenza artificiale e semiconduttori",
+   "etf": "SMH",
+   "etf_ue": "CSNDX.MI",
+   "parole": [
+    "AI",
+    "IA",
+    "A.I.",
+    "artificial intelligence",
+    "intelligenza artificiale",
+    "chip",
+    "chips",
+    "chipmaker",
+    "semiconductor",
+    "semiconductors",
+    "semiconduttori",
+    "gpu",
+    "data center",
+    "data centers",
+    "datacenter",
+    "nvidia",
+    "tsmc",
+    "openai",
+    "anthropic"
+   ],
+   "titoli": [
+    "NVDA",
+    "AMD",
+    "AVGO",
+    "INTC",
+    "QCOM",
+    "ASML.AS",
+    "STMMI.MI",
+    "TSM",
+    "MU",
+    "AMAT",
+    "LRCX",
+    "KLAC",
+    "ARM",
+    "SMCI",
+    "IFX.DE"
+   ]
+  },
+  {
+   "id": "software",
+   "nome": "Software e cloud",
+   "etf": "IGV",
+   "etf_ue": null,
+   "parole": [
+    "software",
+    "cloud",
+    "saas",
+    "enterprise software"
+   ],
+   "titoli": [
+    "MSFT",
+    "ADBE",
+    "CRM",
+    "ORCL",
+    "NOW",
+    "SNOW",
+    "INTU",
+    "SAP.DE",
+    "SHOP",
+    "PLTR"
+   ]
+  },
+  {
+   "id": "cyber",
+   "nome": "Cybersicurezza",
+   "etf": "CIBR",
+   "etf_ue": null,
+   "parole": [
+    "cybersecurity",
+    "cyber",
+    "cyberattack",
+    "hack",
+    "hacker",
+    "hackers",
+    "ransomware",
+    "attacco informatico",
+    "data breach"
+   ],
+   "titoli": [
+    "FTNT",
+    "CRWD",
+    "PANW"
+   ]
+  },
+  {
+   "id": "difesa",
+   "nome": "Difesa e aerospazio",
+   "etf": "ITA",
+   "etf_ue": null,
+   "parole": [
+    "defense",
+    "defence",
+    "difesa",
+    "military",
+    "militare",
+    "nato",
+    "missile",
+    "missiles",
+    "weapons",
+    "armi",
+    "rearmament",
+    "riarmo",
+    "aerospace",
+    "fighter jet"
+   ],
+   "titoli": [
+    "LDO.MI",
+    "SAAB-B.ST",
+    "RHM.DE",
+    "AIR.PA",
+    "SAF.PA",
+    "LMT",
+    "RTX",
+    "NOC",
+    "GD",
+    "BA",
+    "FCT.MI",
+    "AVIO.MI"
+   ]
+  },
+  {
+   "id": "banche",
+   "nome": "Banche",
+   "etf": "KBE",
+   "etf_ue": "EXV1.DE",
+   "parole": [
+    "bank",
+    "banks",
+    "banking",
+    "banca",
+    "banche",
+    "bancari",
+    "lender",
+    "lenders",
+    "credit card",
+    "npl",
+    "deposits"
+   ],
+   "titoli": [
+    "JPM",
+    "BAC",
+    "GS",
+    "C",
+    "MS",
+    "WFC",
+    "ISP.MI",
+    "UCG.MI",
+    "BAMI.MI",
+    "BPE.MI",
+    "MB.MI",
+    "BMPS.MI",
+    "BNP.PA",
+    "SAN.MC",
+    "BBVA.MC",
+    "DBK.DE",
+    "INGA.AS",
+    "FBK.MI"
+   ]
+  },
+  {
+   "id": "assicurazioni",
+   "nome": "Assicurazioni",
+   "etf": "KIE",
+   "etf_ue": null,
+   "parole": [
+    "insurance",
+    "insurer",
+    "insurers",
+    "assicurazioni",
+    "assicurazione",
+    "reinsurance"
+   ],
+   "titoli": [
+    "G.MI",
+    "ALV.DE",
+    "MUV2.DE",
+    "CS.PA",
+    "UNI.MI"
+   ]
+  },
+  {
+   "id": "petrolio",
+   "nome": "Petrolio e gas",
+   "etf": "XLE",
+   "etf_ue": null,
+   "parole": [
+    "oil",
+    "crude",
+    "petrolio",
+    "greggio",
+    "opec",
+    "brent",
+    "wti",
+    "natural gas",
+    "gas naturale",
+    "lng",
+    "refinery",
+    "refiners",
+    "barrel"
+   ],
+   "titoli": [
+    "XOM",
+    "CVX",
+    "COP",
+    "ENI.MI",
+    "TTE.PA",
+    "SHEL.L",
+    "TEN.MI",
+    "SPM.MI"
+   ]
+  },
+  {
+   "id": "rinnovabili",
+   "nome": "Energia pulita",
+   "etf": "ICLN",
+   "etf_ue": null,
+   "parole": [
+    "solar",
+    "solare",
+    "wind",
+    "eolico",
+    "renewable",
+    "renewables",
+    "rinnovabili",
+    "clean energy",
+    "green energy",
+    "energy transition"
+   ],
+   "titoli": [
+    "ENEL.MI",
+    "ERG.MI",
+    "IBE.MC",
+    "NEE",
+    "ENR.DE"
+   ]
+  },
+  {
+   "id": "nucleare",
+   "nome": "Nucleare e uranio",
+   "etf": "NLR",
+   "etf_ue": null,
+   "parole": [
+    "nuclear",
+    "nucleare",
+    "uranium",
+    "uranio",
+    "reactor",
+    "reactors",
+    "smr"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "oro",
+   "nome": "Oro e metalli preziosi",
+   "etf": "GDX",
+   "etf_ue": "SGLD.MI",
+   "parole": [
+    "gold",
+    "oro",
+    "bullion",
+    "precious metals",
+    "silver",
+    "argento",
+    "gold miners"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "metalli",
+   "nome": "Metalli industriali",
+   "etf": "COPX",
+   "etf_ue": null,
+   "parole": [
+    "copper",
+    "rame",
+    "lithium",
+    "litio",
+    "aluminium",
+    "aluminum",
+    "iron ore",
+    "steel",
+    "acciaio",
+    "metals",
+    "metalli",
+    "nickel"
+   ],
+   "titoli": [
+    "BZU.MI"
+   ]
+  },
+  {
+   "id": "terrerare",
+   "nome": "Terre rare e minerali critici",
+   "etf": "REMX",
+   "etf_ue": null,
+   "parole": [
+    "rare earth",
+    "rare earths",
+    "terre rare",
+    "critical minerals",
+    "minerali critici"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "farma",
+   "nome": "Farmaceutica e biotecnologie",
+   "etf": "XBI",
+   "etf_ue": null,
+   "parole": [
+    "biotech",
+    "biotechnology",
+    "drug",
+    "drugs",
+    "drugmaker",
+    "farmaco",
+    "farmaci",
+    "fda",
+    "clinical trial",
+    "vaccine",
+    "obesity",
+    "obesità",
+    "glp-1",
+    "weight-loss",
+    "pharma",
+    "pharmaceutical"
+   ],
+   "titoli": [
+    "LLY",
+    "NOVO-B.CO",
+    "ABBV",
+    "MRK",
+    "PFE",
+    "JNJ",
+    "AMGN",
+    "GILD",
+    "BMY",
+    "AZN.L",
+    "NOVN.SW",
+    "AMP.MI",
+    "DIA.MI",
+    "UNH"
+   ]
+  },
+  {
+   "id": "immobiliare",
+   "nome": "Immobiliare e casa",
+   "etf": "XLRE",
+   "etf_ue": null,
+   "parole": [
+    "real estate",
+    "immobiliare",
+    "housing",
+    "home sales",
+    "mortgage",
+    "mortgages",
+    "mutui",
+    "property",
+    "reit",
+    "homebuilders"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "utility",
+   "nome": "Utility e reti",
+   "etf": "XLU",
+   "etf_ue": null,
+   "parole": [
+    "utility",
+    "utilities",
+    "power grid",
+    "rete elettrica",
+    "electricity",
+    "elettricità",
+    "bollette",
+    "power demand"
+   ],
+   "titoli": [
+    "ENEL.MI",
+    "SRG.MI",
+    "TRN.MI",
+    "HER.MI",
+    "A2A.MI",
+    "IG.MI",
+    "SO",
+    "NEE",
+    "EOAN.DE"
+   ]
+  },
+  {
+   "id": "lusso",
+   "nome": "Lusso e consumi",
+   "etf": "XLY",
+   "etf_ue": null,
+   "parole": [
+    "luxury",
+    "lusso",
+    "fashion",
+    "moda",
+    "consumer spending",
+    "consumi",
+    "shoppers",
+    "retail sales",
+    "holiday sales"
+   ],
+   "titoli": [
+    "MC.PA",
+    "RMS.PA",
+    "KER.PA",
+    "MONC.MI",
+    "RACE.MI",
+    "CPR.MI",
+    "BC.MI",
+    "EL.PA",
+    "NKE",
+    "OR.PA"
+   ]
+  },
+  {
+   "id": "auto",
+   "nome": "Auto e veicoli elettrici",
+   "etf": "DRIV",
+   "etf_ue": null,
+   "parole": [
+    "automaker",
+    "automakers",
+    "carmaker",
+    "carmakers",
+    "electric vehicle",
+    "electric vehicles",
+    "EV",
+    "EVs",
+    "auto elettriche",
+    "automotive",
+    "tesla",
+    "stellantis"
+   ],
+   "titoli": [
+    "TSLA",
+    "STLAM.MI",
+    "BMW.DE",
+    "MBG.DE",
+    "VOW3.DE",
+    "RACE.MI",
+    "PIRC.MI",
+    "IVG.MI"
+   ]
+  },
+  {
+   "id": "cripto",
+   "nome": "Cripto e blockchain",
+   "etf": "IBIT",
+   "etf_ue": null,
+   "parole": [
+    "bitcoin",
+    "crypto",
+    "cryptocurrency",
+    "cripto",
+    "criptovalute",
+    "blockchain",
+    "ethereum",
+    "stablecoin",
+    "stablecoins"
+   ],
+   "titoli": [
+    "COIN",
+    "MSTR"
+   ]
+  },
+  {
+   "id": "trasporti",
+   "nome": "Trasporti e logistica",
+   "etf": "IYT",
+   "etf_ue": null,
+   "parole": [
+    "shipping",
+    "freight",
+    "logistics",
+    "trasporti",
+    "airline",
+    "airlines",
+    "compagnie aeree",
+    "railroad",
+    "trucking"
+   ],
+   "titoli": [
+    "UPS",
+    "UNP",
+    "DHL.DE"
+   ]
+  },
+  {
+   "id": "infrastrutture",
+   "nome": "Infrastrutture e costruzioni",
+   "etf": "PAVE",
+   "etf_ue": null,
+   "parole": [
+    "infrastructure",
+    "infrastrutture",
+    "construction",
+    "costruzioni",
+    "cement",
+    "cemento",
+    "machinery"
+   ],
+   "titoli": [
+    "CAT",
+    "DE",
+    "BZU.MI",
+    "PRY.MI",
+    "WKL.AS"
+   ]
+  },
+  {
+   "id": "cina",
+   "nome": "Cina",
+   "etf": "MCHI",
+   "etf_ue": null,
+   "parole": [
+    "china",
+    "chinese",
+    "cina",
+    "cinese",
+    "beijing",
+    "pechino",
+    "yuan",
+    "hong kong"
+   ],
+   "titoli": [
+    "BABA",
+    "PDD"
+   ]
+  },
+  {
+   "id": "tassi",
+   "nome": "Tassi e banche centrali",
+   "etf": "TLT",
+   "etf_ue": null,
+   "parole": [
+    "fed",
+    "federal reserve",
+    "ecb",
+    "bce",
+    "central bank",
+    "banca centrale",
+    "rate hike",
+    "rate hikes",
+    "rate cut",
+    "rate cuts",
+    "interest rates",
+    "tassi",
+    "inflation",
+    "inflazione",
+    "cpi",
+    "treasury",
+    "treasuries",
+    "yields",
+    "rendimenti",
+    "powell",
+    "lagarde",
+    "bond market"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "valute",
+   "nome": "Dollaro e valute",
+   "etf": "UUP",
+   "etf_ue": null,
+   "parole": [
+    "dollar",
+    "dollaro",
+    "currency",
+    "currencies",
+    "forex",
+    "yen",
+    "cambio euro"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "smallcap",
+   "nome": "Piccole società USA",
+   "etf": "IWM",
+   "etf_ue": null,
+   "parole": [
+    "small caps",
+    "small-cap",
+    "small cap",
+    "russell 2000"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "dazi",
+   "nome": "Commercio internazionale e dazi",
+   "etf": "EEM",
+   "etf_ue": "EIMI.MI",
+   "parole": [
+    "tariff",
+    "tariffs",
+    "dazi",
+    "dazio",
+    "trade war",
+    "guerra commerciale",
+    "sanctions",
+    "sanzioni",
+    "export controls",
+    "trade deal"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "robotica",
+   "nome": "Robotica e automazione",
+   "etf": "BOTZ",
+   "etf_ue": null,
+   "parole": [
+    "robot",
+    "robots",
+    "robotics",
+    "robotica",
+    "automation",
+    "automazione",
+    "humanoid"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "spazio",
+   "nome": "Spazio e satelliti",
+   "etf": "UFO",
+   "etf_ue": null,
+   "parole": [
+    "space",
+    "spazio",
+    "satellite",
+    "satellites",
+    "rocket",
+    "spacex"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "agricoltura",
+   "nome": "Agricoltura e alimentari",
+   "etf": "MOO",
+   "etf_ue": null,
+   "parole": [
+    "agriculture",
+    "agricoltura",
+    "crop",
+    "crops",
+    "wheat",
+    "grano",
+    "corn",
+    "soybeans",
+    "fertilizer",
+    "food prices"
+   ],
+   "titoli": []
+  },
+  {
+   "id": "pagamenti",
+   "nome": "Pagamenti e fintech",
+   "etf": "FINX",
+   "etf_ue": null,
+   "parole": [
+    "payments",
+    "pagamenti",
+    "fintech",
+    "digital payments",
+    "pagamenti digitali"
+   ],
+   "titoli": [
+    "V",
+    "MA",
+    "PYPL",
+    "NEXI.MI",
+    "ADYEN.AS"
+   ]
+  },
+  {
+   "id": "dettaglio",
+   "nome": "Commercio al dettaglio USA",
+   "etf": "XRT",
+   "etf_ue": null,
+   "parole": [
+    "retailer",
+    "retailers",
+    "retail",
+    "black friday",
+    "holiday shopping",
+    "consumer confidence"
+   ],
+   "titoli": [
+    "WMT",
+    "COST",
+    "HD",
+    "LOW",
+    "TJX"
+   ]
+  },
+  {
+   "id": "medtech",
+   "nome": "Dispositivi medici e sanità",
+   "etf": "IHI",
+   "etf_ue": null,
+   "parole": [
+    "medical device",
+    "medical devices",
+    "dispositivi medici",
+    "healthcare",
+    "sanità",
+    "hospital",
+    "hospitals"
+   ],
+   "titoli": [
+    "ABT",
+    "ISRG",
+    "MDT",
+    "TMO",
+    "DHR"
+   ]
+  }
+ ],
+ "apertura": [
+  [
+   "ES=F",
+   "Future S&P 500",
+   "Future USA"
+  ],
+  [
+   "NQ=F",
+   "Future Nasdaq 100",
+   "Future USA"
+  ],
+  [
+   "YM=F",
+   "Future Dow Jones",
+   "Future USA"
+  ],
+  [
+   "RTY=F",
+   "Future Russell 2000",
+   "Future USA"
+  ],
+  [
+   "^N225",
+   "Nikkei 225",
+   "Asia"
+  ],
+  [
+   "^HSI",
+   "Hang Seng",
+   "Asia"
+  ],
+  [
+   "000001.SS",
+   "Shanghai",
+   "Asia"
+  ],
+  [
+   "^KS11",
+   "Kospi",
+   "Asia"
+  ],
+  [
+   "^STOXX50E",
+   "Euro Stoxx 50",
+   "Europa (chiusura)"
+  ],
+  [
+   "FTSEMIB.MI",
+   "FTSE MIB",
+   "Europa (chiusura)"
+  ],
+  [
+   "^GDAXI",
+   "DAX",
+   "Europa (chiusura)"
+  ],
+  [
+   "^FCHI",
+   "CAC 40",
+   "Europa (chiusura)"
+  ],
+  [
+   "^FTSE",
+   "FTSE 100",
+   "Europa (chiusura)"
+  ],
+  [
+   "CL=F",
+   "Petrolio WTI",
+   "Materie prime"
+  ],
+  [
+   "BZ=F",
+   "Petrolio Brent",
+   "Materie prime"
+  ],
+  [
+   "GC=F",
+   "Oro",
+   "Materie prime"
+  ],
+  [
+   "SI=F",
+   "Argento",
+   "Materie prime"
+  ],
+  [
+   "HG=F",
+   "Rame",
+   "Materie prime"
+  ],
+  [
+   "NG=F",
+   "Gas naturale USA",
+   "Materie prime"
+  ],
+  [
+   "EURUSD=X",
+   "EUR/USD",
+   "Valute"
+  ],
+  [
+   "DX-Y.NYB",
+   "Indice dollaro",
+   "Valute"
+  ],
+  [
+   "USDJPY=X",
+   "USD/JPY",
+   "Valute"
+  ],
+  [
+   "^TNX",
+   "Treasury 10 anni (%)",
+   "Tassi"
+  ],
+  [
+   "^VIX",
+   "VIX",
+   "Volatilità"
+  ],
+  [
+   "BTC-USD",
+   "Bitcoin",
+   "Cripto"
+  ],
+  [
+   "ETH-USD",
+   "Ethereum",
+   "Cripto"
+  ]
+ ],
+ "fattori_macro": {
+  "tassi": "^TNX",
+  "dollaro": "DX-Y.NYB",
+  "petrolio": "CL=F"
+ },
+ "lista_movimenti": {
+  "AZM.MI": "AZIMUT",
+  "BMPS.MI": "BANCA MONTE PASCHI SIENA",
+  "DIA.MI": "DIASORIN",
+  "ERG.MI": "ERG",
+  "FBK.MI": "FINECOBANK",
+  "IG.MI": "ITALGAS",
+  "INW.MI": "INWIT",
+  "IP.MI": "INTERPUMP GROUP",
+  "IVG.MI": "IVECO GROUP",
+  "PIRC.MI": "PIRELLI & C",
+  "SPM.MI": "SAIPEM",
+  "UNI.MI": "UNIPOL",
+  "FCT.MI": "FINCANTIERI",
+  "BC.MI": "BRUNELLO CUCINELLI",
+  "LTMC.MI": "LOTTOMATICA GROUP",
+  "AVIO.MI": "AVIO",
+  "SFER.MI": "SALVATORE FERRAGAMO",
+  "MFEB.MI": "MFE B",
+  "ENAV.MI": "ENAV",
+  "ABI.BR": "AB INBEV",
+  "AD.AS": "KONINKLIJKE AHOLD DELHAIZE N.V.",
+  "ADS.DE": "adidas AG                     N",
+  "ADYEN.AS": "ADYEN",
+  "AI.PA": "AIR LIQUIDE",
+  "BAS.DE": "BASF SE                       N",
+  "BAYN.DE": "Bayer AG                      N",
+  "BBVA.MC": "BANCO BILBAO VIZCAYA ARGENTARIA",
+  "BMW.DE": "BAYERISCHE MOTOREN WERKE AG   S",
+  "BN.PA": "DANONE",
+  "BNP.PA": "BNP PARIBAS ACT.A",
+  "CS.PA": "AXA",
+  "DB1.DE": "DEUTSCHE BOERSE AG            N",
+  "DBK.DE": "DEUTSCHE BANK AG              N",
+  "DG.PA": "VINCI",
+  "DHL.DE": "DHL AG                        N",
+  "DTE.DE": "DEUTSCHE TELEKOM AG           N",
+  "EL.PA": "ESSILORLUXOTTICA",
+  "EOAN.DE": "E.ON SE                       N",
+  "IBE.MC": "ACCIONES IBERDROLA",
+  "IFX.DE": "INFINEON TECHNOLOGIES AG      N",
+  "INGA.AS": "ING GROEP N.V.",
+  "ITX.MC": "INDUSTRIA DE DISE...O TEXTIL S.",
+  "KER.PA": "KERING",
+  "MBG.DE": "Mercedes-Benz Group AG        N",
+  "MUV2.DE": "MUENCHENER RUECKVERS.-GES. AG N",
+  "NOKIA.HE": "Nokia Corporation",
+  "OR.PA": "L'OREAL",
+  "PRX.AS": "PROSUS",
+  "RMS.PA": "HERMES INTL",
+  "SAF.PA": "SAFRAN",
+  "SAN.MC": "BANCO SANTANDER S.A.",
+  "SAN.PA": "SANOFI",
+  "SU.PA": "SCHNEIDER ELECTRIC SE",
+  "VOW3.DE": "VOLKSWAGEN AG                 V",
+  "WKL.AS": "WOLTERS KLUWER",
+  "RHM.DE": "RHEINMETALL AG                I",
+  "ENR.DE": "Siemens Energy AG             N",
+  "HSBA.L": "HSBC HOLDINGS PLC ORD $0.50 (UK",
+  "SHEL.L": "SHELL PLC ORD EUR0.07",
+  "AZN.L": "ASTRAZENECA PLC ORD SHS $0.25",
+  "ULVR.L": "UNILEVER PLC ORD 3.5P",
+  "NOVN.SW": "NOVARTIS N",
+  "UBSG.SW": "UBS GROUP N",
+  "ABT": "Abbott Laboratories",
+  "ACN": "Accenture plc",
+  "AMGN": "Amgen Inc.",
+  "AMT": "American Tower Corporation (REI",
+  "AXP": "American Express Company",
+  "BKNG": "Booking Holdings Inc. Common St",
+  "BLK": "BlackRock, Inc.",
+  "BMY": "Bristol-Myers Squibb Company",
+  "C": "Citigroup, Inc.",
+  "CMCSA": "Comcast Corporation",
+  "COP": "ConocoPhillips",
+  "CRWD": "CrowdStrike Holdings, Inc.",
+  "DE": "Deere & Company",
+  "DHR": "Danaher Corporation",
+  "GILD": "Gilead Sciences, Inc.",
+  "HON": "Honeywell International Inc.",
+  "INTU": "Intuit Inc.",
+  "ISRG": "Intuitive Surgical, Inc.",
+  "LIN": "Linde plc",
+  "LMT": "Lockheed Martin Corporation",
+  "LOW": "Lowe's Companies, Inc.",
+  "MDT": "Medtronic plc.",
+  "MO": "Altria Group, Inc.",
+  "MS": "Morgan Stanley",
+  "NEE": "NextEra Energy, Inc.",
+  "NOW": "ServiceNow, Inc.",
+  "PANW": "Palo Alto Networks, Inc.",
+  "PLTR": "Palantir Technologies Inc.",
+  "PM": "Philip Morris International Inc",
+  "RTX": "RTX Corporation",
+  "SBUX": "Starbucks Corporation",
+  "SCHW": "Charles Schwab Corporation (The",
+  "SO": "Southern Company (The)",
+  "SPGI": "S&P Global Inc.",
+  "T": "AT&T Inc.",
+  "TJX": "TJX Companies, Inc. (The)",
+  "TXN": "Texas Instruments Incorporated",
+  "UBER": "Uber Technologies, Inc.",
+  "UNP": "Union Pacific Corporation",
+  "UPS": "United Parcel Service, Inc.",
+  "USB": "U.S. Bancorp",
+  "VZ": "Verizon Communications Inc.",
+  "WFC": "Wells Fargo & Company",
+  "MU": "Micron Technology, Inc.",
+  "AMAT": "Applied Materials, Inc.",
+  "LRCX": "Lam Research Corporation",
+  "KLAC": "KLA Corporation",
+  "ANET": "Arista Networks, Inc.",
+  "SNOW": "Snowflake Inc.",
+  "SHOP": "Shopify Inc.",
+  "PYPL": "PayPal Holdings, Inc.",
+  "COIN": "Coinbase Global, Inc.",
+  "MSTR": "Strategy Inc",
+  "SMCI": "Super Micro Computer, Inc.",
+  "ARM": "Arm Holdings plc",
+  "TSM": "Taiwan Semiconductor Manufactur",
+  "BABA": "Alibaba Group Holding Limited",
+  "PDD": "PDD Holdings Inc.",
+  "NOC": "Northrop Grumman Corporation",
+  "GD": "General Dynamics Corporation"
+ }
+}

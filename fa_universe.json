@@ -1480,6 +1480,298 @@
    "settore": "Finanza",
    "bench": "MEUD.PA",
    "ue": true
+  },
+  {
+   "t": "XDWT.DE",
+   "nome": "Xtrackers MSCI World Tecnologia (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Settori mondo UCITS",
+   "area": "Mondo",
+   "settore": "Tecnologia",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "XDWH.DE",
+   "nome": "Xtrackers MSCI World Salute (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Settori mondo UCITS",
+   "area": "Mondo",
+   "settore": "Salute",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "XDWF.DE",
+   "nome": "Xtrackers MSCI World Finanza (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Settori mondo UCITS",
+   "area": "Mondo",
+   "settore": "Finanza",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "XDWI.DE",
+   "nome": "Xtrackers MSCI World Industria (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Settori mondo UCITS",
+   "area": "Mondo",
+   "settore": "Industria",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "XDWC.DE",
+   "nome": "Xtrackers MSCI World Consumi discrezionali (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Settori mondo UCITS",
+   "area": "Mondo",
+   "settore": "Consumi discrezionali",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "XDWS.DE",
+   "nome": "Xtrackers MSCI World Beni di prima necessità (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Settori mondo UCITS",
+   "area": "Mondo",
+   "settore": "Beni di prima necessità",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "XDWM.DE",
+   "nome": "Xtrackers MSCI World Materiali (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Settori mondo UCITS",
+   "area": "Mondo",
+   "settore": "Materiali",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "XDWU.DE",
+   "nome": "Xtrackers MSCI World Utility (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Settori mondo UCITS",
+   "area": "Mondo",
+   "settore": "Utility",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "VVSM.DE",
+   "nome": "VanEck Semiconduttori UCITS (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Temi UCITS",
+   "area": "Mondo",
+   "settore": "Tecnologia",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "WTAI.MI",
+   "nome": "WisdomTree Intelligenza artificiale UCITS (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Temi UCITS",
+   "area": "Mondo",
+   "settore": "Tecnologia",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "RBOT.MI",
+   "nome": "iShares Automazione e robotica UCITS (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Temi UCITS",
+   "area": "Mondo",
+   "settore": "Industria",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "DFEN.DE",
+   "nome": "VanEck Difesa UCITS (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Temi UCITS",
+   "area": "Mondo",
+   "settore": "Industria",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "INRG.MI",
+   "nome": "iShares Energia pulita UCITS (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Temi UCITS",
+   "area": "Mondo",
+   "settore": "Utility",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "URNU.DE",
+   "nome": "Global X Uranio UCITS (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Temi UCITS",
+   "area": "Mondo",
+   "settore": "Energia",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "GDX.MI",
+   "nome": "VanEck Minatori d'oro UCITS (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Temi UCITS",
+   "area": "Mondo",
+   "settore": "Materiali",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "HEAL.MI",
+   "nome": "iShares Innovazione sanitaria UCITS (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Temi UCITS",
+   "area": "Mondo",
+   "settore": "Salute",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "EXH1.DE",
+   "nome": "iShares Stoxx Europe 600 Petrolio e gas (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Temi UCITS",
+   "area": "Europa",
+   "settore": "Energia",
+   "bench": "VGK",
+   "ue": true
+  },
+  {
+   "t": "IWQU.MI",
+   "nome": "iShares MSCI World Qualità (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Mondo",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "IWVL.MI",
+   "nome": "iShares MSCI World Valore (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Mondo",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "IWMO.MI",
+   "nome": "iShares MSCI World Momentum (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Mondo",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "MVOL.MI",
+   "nome": "iShares MSCI World Bassa volatilità (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Mondo",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "IUSN.DE",
+   "nome": "iShares MSCI World Piccole società (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Mondo",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": true
+  },
+  {
+   "t": "XDEW.DE",
+   "nome": "Xtrackers S&P 500 Equipesato (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "USA",
+   "settore": "",
+   "bench": "SPY",
+   "ue": true
+  },
+  {
+   "t": "CSEMU.MI",
+   "nome": "iShares Core MSCI EMU (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Eurozona",
+   "settore": "",
+   "bench": "VGK",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "ETFMIB.MI",
+   "nome": "Amundi FTSE MIB (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Italia",
+   "settore": "",
+   "bench": "FTSEMIB.MI",
+   "ue": true
+  },
+  {
+   "t": "SJPA.MI",
+   "nome": "iShares Core MSCI Japan IMI (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Giappone",
+   "settore": "",
+   "bench": "ACWI",
+   "ue": true,
+   "diversificato": true
+  },
+  {
+   "t": "NDIA.MI",
+   "nome": "iShares MSCI India (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Asia/Emergenti",
+   "settore": "",
+   "bench": "EEM",
+   "ue": true
+  },
+  {
+   "t": "XCHA.DE",
+   "nome": "Xtrackers CSI 300 Cina (EUR)",
+   "classe": "ETF azionario",
+   "gruppo": "Fattori e regioni UCITS",
+   "area": "Asia/Emergenti",
+   "settore": "",
+   "bench": "EEM",
+   "ue": true
+  },
+  {
+   "t": "CMOD.MI",
+   "nome": "Invesco Bloomberg Commodity UCITS (EUR)",
+   "classe": "Materie prime",
+   "gruppo": "Materie prime",
+   "area": "Globale",
+   "settore": "",
+   "bench": "DBC",
+   "ue": true
   }
  ]
 }

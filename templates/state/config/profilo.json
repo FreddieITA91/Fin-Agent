@@ -2,7 +2,12 @@
   "obiettivo": "bilanciato",
   "orizzonte_anni": 5,
   "rischio": "medio",
-  "max_peso_posizione": 0.10,
-  "max_peso_fondo_diversificato": 0.50,
-  "esclusioni": []
+  "max_peso_posizione": 0.1,
+  "max_peso_fondo_diversificato": 0.5,
+  "esclusioni": [],
+  "capitale_eur": null,
+  "numero_strumenti_max": null,
+  "importo_minimo_eur": 1000,
+  "quota_satellite": null,
+  "tattica_regime": true
 }

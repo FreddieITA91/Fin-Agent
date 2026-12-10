@@ -223,11 +223,12 @@ def macro_sensitivity(series, t, factors, market="SPY", days=252, impulse_days=2
 
 # ------------------------------------------------------------------ scanner
 
-def run(snap, meta, results, state, now, client=None, season_fetch=None):
+def run(snap, meta, state, now, client=None, season_fetch=None):
+    """Solo ricerca: nessun giudizio (i giudizi sono del motore decisionale)."""
     cfg = json.loads((ROOT / "fa_themes.json").read_text(encoding="utf-8"))
     series, quotes, funds = snap["serie"], snap.get("quote", {}), snap.get("fondamentali", {})
     news = snap.get("notizie", [])
-    judg = {r["t"]: r for r in results}
+    names = {t: m["nome"] for t, m in meta.items()}
     scan_names = cfg["lista_movimenti"]
     nidx, nre = name_index(meta, scan_names)
     theme_re = {th["id"]: words_re(th["parole"]) for th in cfg["temi"]}
@@ -310,11 +311,10 @@ def run(snap, meta, results, state, now, client=None, season_fetch=None):
         members = []
         for m in th["titoli"]:
             qq = quotes.get(m, {})
-            j = judg.get(m)
-            if qq or j:
-                members.append(dict(t=m, nome=(j or {}).get("nome") or pretty(scan_names.get(m) or qq.get("shortName") or m),
+            if qq or m in meta:
+                members.append(dict(t=m, nome=names.get(m) or pretty(scan_names.get(m) or qq.get("shortName") or m),
                                     var=(qq.get("regularMarketChangePercent") or 0) / 100 if qq else None,
-                                    giudizio=(j or {}).get("giudizio"), punteggio=(j or {}).get("punteggio"), universo=bool(j)))
+                                    universo=m in meta))
         row["titoli"] = sorted(members, key=lambda x: -(abs(x["var"]) if x["var"] is not None else 0))
         themes_out.append(row)
 
@@ -359,13 +359,12 @@ def run(snap, meta, results, state, now, client=None, season_fetch=None):
         avgv = q.get("averageDailyVolume3Month") or 0
         vol = q.get("regularMarketVolume") or 0
         hi, lo, px = q.get("fiftyTwoWeekHigh"), q.get("fiftyTwoWeekLow"), q.get("regularMarketPrice")
-        j = judg.get(t)
-        pool.append(dict(t=t, nome=(j or {}).get("nome") or pretty(scan_names.get(t) or q.get("shortName") or t),
+        pool.append(dict(t=t, nome=names.get(t) or pretty(scan_names.get(t) or q.get("shortName") or t),
                          var=q["regularMarketChangePercent"] / 100, prezzo=px, valuta=q.get("currency"),
                          volume_rel=round(vol / avgv, 2) if avgv else None, cap=q.get("marketCap"),
                          area="USA" if "." not in t else ("Italia" if t.endswith(".MI") else "Europa"),
                          massimo52=bool(hi and px and px >= hi * 0.995), minimo52=bool(lo and px and px <= lo * 1.005),
-                         giudizio=(j or {}).get("giudizio"), universo=bool(j), tipo=q.get("quoteType")))
+                         universo=t in meta, tipo=q.get("quoteType")))
     eq = [p for p in pool if p["tipo"] == "EQUITY"]
     movers = dict(
         rialzi=sorted(eq, key=lambda p: -p["var"])[:12], ribassi=sorted(eq, key=lambda p: p["var"])[:12],
@@ -382,7 +381,7 @@ def run(snap, meta, results, state, now, client=None, season_fetch=None):
             continue
         ev = (funds.get(t) or {}).get("eventi") or {}
         stamps = [x for x in (ev.get("trimestrale") or []) if x] + [x for x in (q.get("earningsTimestamp"), q.get("earningsTimestampStart")) if x]
-        name = (judg.get(t) or {}).get("nome") or pretty(scan_names.get(t) or q.get("shortName") or t)
+        name = names.get(t) or pretty(scan_names.get(t) or q.get("shortName") or t)
         for ts in sorted(set(stamps)):
             d = ts_day(ts)
             if not d:
@@ -392,7 +391,7 @@ def run(snap, meta, results, state, now, client=None, season_fetch=None):
                 upcoming.append(dict(t=t, nome=name, data=d.isoformat(), giorni=round(days, 1),
                                      stimata=bool(q.get("isEarningsDateEstimate") or ev.get("trimestrale_stimata")),
                                      eps_atteso=ev.get("eps_atteso"), ricavi_attesi=ev.get("ricavi_attesi"),
-                                     giudizio=(judg.get(t) or {}).get("giudizio"), universo=t in judg))
+                                     universo=t in meta))
                 break
             if -5 <= days < 0:
                 last = (ev.get("storico_utili") or [None])[-1]
@@ -406,7 +405,7 @@ def run(snap, meta, results, state, now, client=None, season_fetch=None):
                     react = (q.get("regularMarketChangePercent") or 0) / 100
                 recent.append(dict(t=t, nome=name, data=d.isoformat(), sorpresa=(last or {}).get("sorpresa"),
                                    eps=(last or {}).get("eps"), atteso=(last or {}).get("atteso"), reazione=react,
-                                   giudizio=(judg.get(t) or {}).get("giudizio"), universo=t in judg))
+                                   universo=t in meta))
     upcoming.sort(key=lambda x: x["data"])
     recent.sort(key=lambda x: x["data"], reverse=True)
 
@@ -421,11 +420,11 @@ def run(snap, meta, results, state, now, client=None, season_fetch=None):
             continue
         days = (ex - now).total_seconds() / 86400
         if -3 <= days <= 30:
-            divs.append(dict(t=t, nome=(judg.get(t) or {}).get("nome") or pretty(scan_names.get(t) or q.get("shortName") or t),
+            divs.append(dict(t=t, nome=names.get(t) or pretty(scan_names.get(t) or q.get("shortName") or t),
                              stacco=ex.date().isoformat(), giorni=round(days, 1), pagamento=pay.date().isoformat() if pay else None,
                              rendimento=q.get("dividendYield"), importo_annuo=q.get("dividendRate") or q.get("trailingAnnualDividendRate"),
                              valuta=q.get("currency"), payout=(funds.get(t) or {}).get("payoutRatio"),
-                             giudizio=(judg.get(t) or {}).get("giudizio"), universo=t in judg))
+                             universo=t in meta))
     divs.sort(key=lambda x: x["stacco"])
     div_news = [n for n in tagged if "Dividendi e riacquisti" in n["eventi"] and n["ore"] <= 72][:15]
 
@@ -435,8 +434,7 @@ def run(snap, meta, results, state, now, client=None, season_fetch=None):
         for a in ((f.get("eventi") or {}).get("analisti") or []):
             d = ts_day(a.get("data"))
             if d and (now - d).days <= 5:
-                analysts.append(dict(a, t=t, nome=(judg.get(t) or {}).get("nome") or t, data=d.isoformat(),
-                                     giudizio=(judg.get(t) or {}).get("giudizio")))
+                analysts.append(dict(a, t=t, nome=names.get(t) or t, data=d.isoformat()))
     analysts.sort(key=lambda a: a["data"], reverse=True)
 
     # ---- notizie per evento

@@ -294,3 +294,57 @@ def label_health(x):
 def median_or(xs, default=None):
     xs = [x for x in xs if x is not None]
     return median(xs) if xs else default
+
+
+# ------------------------------------------------------------- motore di analisi
+
+def fund_view(q, f, fs):
+    keys = dict(pe=q.get("trailingPE"), pe_fwd=q.get("forwardPE"), pb=q.get("priceToBook"),
+                ev_ebitda=f.get("enterpriseToEbitda"), dividendo=q.get("dividendYield"), cap=q.get("marketCap"),
+                roe=f.get("returnOnEquity"), margine_op=f.get("operatingMargins"), margine_netto=f.get("profitMargins"),
+                cresc_ricavi=f.get("revenueGrowth"), cresc_utili=f.get("earningsGrowth"), debito_patrimonio=f.get("debtToEquity"),
+                consenso=f.get("recommendationKey"), consenso_medio=f.get("recommendationMean"),
+                analisti=f.get("numberOfAnalystOpinions"), target_medio=f.get("targetMeanPrice"),
+                target_min=f.get("targetLowPrice"), target_max=f.get("targetHighPrice"),
+                settore_yahoo=f.get("sector"), industria=f.get("industry"), descrizione=f.get("longBusinessSummary"),
+                costo_annuo=q.get("netExpenseRatio"), patrimonio=q.get("netAssets"), max52=q.get("fiftyTwoWeekHigh"),
+                min52=q.get("fiftyTwoWeekLow"), punteggi=fs or None)
+    return {k: v for k, v in keys.items() if v is not None}
+
+
+def run(snap, meta, bench_of, now):
+    """Misure per strumento: tecnica, rischio, confronto con il benchmark, fondamentali, rendimento, notizie.
+
+    Restituisce (schede, lacune). Nessun giudizio: le schede sono l'unico ingresso del motore decisionale.
+    """
+    series, quotes, funds, news = snap["serie"], snap["quote"], snap["fondamentali"], snap["notizie"]
+    equities = [t for t, m in meta.items() if m["classe"] == "Azione" and t in series]
+    fund_scores = fundamental_scores({t: meta[t].get("settore", "") for t in equities}, quotes, funds)
+    bonds = [t for t, m in meta.items() if m["classe"] in ("ETF obbligazionario", "Monetario") and t in series]
+    yields = {t: (quotes.get(t) or {}).get("dividendYield") for t in meta}
+    carry = percentile_scores({t: yields.get(t) for t in bonds}, True)
+    rows, gaps = {}, {}
+    for t, m in meta.items():
+        s = series.get(t)
+        if not s:
+            continue
+        tm = tech_metrics(s["c"])
+        if not tm:
+            gaps[f"analisi {t}"] = "storico troppo breve"
+            continue
+        b = series.get(bench_of(t))
+        rel3 = rel6 = beta = corr = None
+        if b and bench_of(t) != t:
+            rel3 = relative(s["c"], b["c"], s["d"], b["d"], 63)
+            rel6 = relative(s["c"], b["c"], s["d"], b["d"], 126)
+            beta, corr = beta_corr(*align_returns(s["d"], s["c"], b["d"], b["c"]))
+        items = news_for(t, m["nome"], news, now)
+        sent, npos, nneg = sentiment(items)
+        q = quotes.get(t) or {}
+        f = funds.get(t) or {}
+        fs = fund_scores.get(t) or {}
+        rows[t] = dict(tm=tm, rel3=rel3, rel6=rel6, beta=beta, corr=corr, news=items, sent=sent, npos=npos, nneg=nneg,
+                       q=q, f=f, fs=fs, carry=carry.get(t), yld=yields.get(t), earn=days_until(q.get("earningsTimestamp"), now),
+                       fondamentali=fund_view(q, f, fs), valuta=s.get("valuta"), prezzo=s["p"][-1], seduta=s["d"][-1],
+                       bench=bench_of(t))
+    return rows, gaps

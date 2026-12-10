@@ -1,18 +1,18 @@
 # FinAgent
 
-Cruscotto personale di supporto alle decisioni di investimento. Ogni mattina, prima dell'apertura delle borse europee, un ciclo su GitHub Actions esegue lo scanner e cinque motori e pubblica una pagina cifrata su GitHub Pages.
+Cruscotto personale di supporto alle decisioni di investimento. Ogni mattina, prima dell'apertura delle borse europee, un ciclo su GitHub Actions esegue in sequenza i motori di ricerca, analisi, confronto, decisione e consulenza (ognuno riceve solo l'uscita del precedente) e pubblica una pagina cifrata su GitHub Pages.
 
 | Motore | File | Cosa fa |
 |---|---|---|
 | Ricerca | `fa_research.py` | Prezzi giornalieri a 5 anni, multipli, bilanci e consenso degli analisti (Yahoo Finance), tassi, spread, VIX, BTP e Bund (FRED), notizie per titolo e di mercato. Ogni fonte che non risponde diventa una lacuna dichiarata. |
 | Scanner | `fa_scanner.py`, `fa_themes.json` | Rassegna del mattino: future USA, Asia, materie prime, valute e cripto; 31 temi di mercato con attenzione (volume di notizie rispetto alla propria media, movimento rispetto alla volatilità, volumi), stagionalità storica rispetto all'S&P 500 e sensibilità a tassi, dollaro e petrolio; maggiori movimenti su circa 270 titoli ed ETF più le liste Yahoo USA; trimestrali in arrivo e appena pubblicate con sorpresa sugli utili; stacchi di dividendo a 30 giorni; cambi di giudizio degli analisti; notizie da 16 fonti classificate per evento. |
-| Analisi | `fa_analysis.py` | Trend, momentum, volatilità, ribassi, RSI, beta, forza rispetto al benchmark; valutazione, qualità, crescita e consenso in percentili; tono delle notizie. |
-| Approfondimento | `fa_decision.py` | Quattro strategie a confronto per ogni strumento (scelta sul primo 60% dello storico, verifica sul resto), livelli di invalidazione e obiettivo, pro, contro e rischi. |
-| Confronto | `fa_decision.py` | Forza relativa in percentile dentro la famiglia, classifica nel gruppo, alternativa migliore, collaudo storico delle probabilità. |
-| Decisione | `fa_decision.py`, `fa_portfolio.py` | Giudizio per strumento (Compra/Osserva/Evita, oppure Accumula/Mantieni/Alleggerisci/Vendi se in portafoglio) da salute, opportunità, adeguatezza al profilo, regime di mercato e strategia; rischio del portafoglio e piano di ribilanciamento. |
+| Analisi | `fa_analysis.py` | Solo misure: trend, momentum, volatilità, ribassi, RSI, beta, forza rispetto al benchmark; valutazione, qualità, crescita e consenso in percentili; tono delle notizie. |
+| Confronto | `fa_compare.py` | Forza relativa in percentile dentro la famiglia, collaudo storico delle probabilità, quattro strategie messe alla prova su ogni strumento (scelta sul primo 60% dello storico, verifica sul resto), regime di mercato. |
+| Decisione | `fa_decision.py` | Giudizio per strumento (Compra/Osserva/Evita, oppure Accumula/Mantieni/Alleggerisci/Vendi se in portafoglio) da salute, opportunità, adeguatezza al profilo, regime e strategia; livelli di invalidazione e obiettivo; **fascia di acquisto**: sopra il limite superiore «Compra» diventa «Osserva» finché il prezzo non rientra. |
+| Consulente | `fa_advisor.py`, `fa_portfolio.py` | Dall'allocazione del profilo a un portafoglio modello di pochi strumenti (da 4 a 12 secondo il capitale): base azionaria mondiale, satelliti scelti tra i migliori «Compra» (uno per settore, poco correlati), una o due obbligazioni, oro o materie prime, monetario. Azioni per arrivarci dal portafoglio attuale, simulazione storica, strumenti scartati con il motivo. Il resto dell'universo resta in osservazione. |
 | Verifica | `fa_ledger.py` | Registro dei giudizi scritto prima dell'esito e confrontato con i prezzi a 5, 20 e 60 sedute. |
 
-L'universo (`fa_universe.json`) conta 144 strumenti: ETF azionari, settoriali, obbligazionari, monetari, materie prime, valute e cripto, più azioni USA, italiane ed europee. Gli strumenti in portafoglio fuori universo vengono aggiunti in automatico.
+L'universo (`fa_universe.json`) conta 173 strumenti: ETF azionari, settoriali e tematici (anche UCITS acquistabili in Italia), obbligazionari, monetari, materie prime, valute e cripto, più azioni USA, italiane ed europee. Gli strumenti in portafoglio fuori universo vengono aggiunti in automatico.
 
 ## Privacy
 
@@ -44,7 +44,7 @@ Il codice è pubblico, i dati no:
 
 Il ticker è quello di Yahoo Finance (`.MI` Borsa Italiana, `.DE` Xetra, `.PA` Parigi, nessun suffisso per gli USA). Il prezzo medio va espresso nella valuta di quotazione.
 
-`config/profilo.json`: `obiettivo` (crescita, reddito, bilanciato, preservazione), `orizzonte_anni`, `rischio` (basso, medio, alto), `max_peso_posizione`, `max_peso_fondo_diversificato`, `esclusioni` (ticker o classi) e, facoltativa, `allocazione_obiettivo` (es. `{"Azioni": 60, "Obbligazioni": 30, "Liquidità e monetario": 5, "Materie prime e oro": 5}`).
+`config/profilo.json`: `obiettivo` (crescita, reddito, bilanciato, preservazione), `orizzonte_anni`, `rischio` (basso, medio, alto), `max_peso_posizione`, `max_peso_fondo_diversificato`, `esclusioni` (ticker o classi); per il consulente `capitale_eur` (altrimenti il valore del portafoglio, o 10.000 € di esempio), `numero_strumenti_max`, `importo_minimo_eur` (1000), `quota_satellite` (parte dell'azionario per titoli e temi: 10/20/30% secondo il rischio), `tattica_regime` (true/false); facoltativa, `allocazione_obiettivo` (es. `{"Azioni": 60, "Obbligazioni": 30, "Liquidità e monetario": 5, "Materie prime e oro": 5}`).
 
 ## Uso locale
 

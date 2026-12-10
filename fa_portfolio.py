@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from bisect import bisect_right
 
-from fa_decision import FAMILY, MACRO, POSITIVE
+from fa_compare import FAMILY, MACRO  # noqa: F401
 
 FX = {"USD": "EURUSD=X", "CHF": "EURCHF=X", "DKK": "EURDKK=X", "SEK": "EURSEK=X", "GBP": "EURGBP=X",
       "GBp": "EURGBP=X"}
@@ -135,30 +135,3 @@ def portfolio_risk(positions, series, total):
     return dict(volatilita=round(sd, 4), dd_max_1a=round(mdd, 4), rendimento_1a=round(eq - 1, 4),
                 var95_giornaliero=round(var95, 4), var95_eur=round(var95 * total, 2),
                 coppie_correlate=sorted(pairs, key=lambda p: -p["correlazione"])[:8], sedute=len(days))
-
-
-def rebalance_plan(port, ranked, profile, meta):
-    """Proposte per riportare l'allocazione verso l'obiettivo usando gli strumenti meglio giudicati e acquistabili."""
-    if not port or not port["totale"]:
-        return []
-    plan = []
-    held = {p["t"] for p in port["posizioni"]}
-    for row in port["allocazione"]:
-        amount = row["importo"]
-        if abs(row["scarto"]) < 3 or abs(amount) < 50:
-            continue
-        if amount > 0:
-            cands = [r for r in ranked if MACRO.get(r["classe"]) == row["classe"] and r["giudizio"] in POSITIVE
-                     and meta[r["t"]].get("ue", True)]
-            if not cands:
-                cands = [r for r in ranked if MACRO.get(r["classe"]) == row["classe"] and r["giudizio"] in ("Osserva", "Mantieni")
-                         and meta[r["t"]].get("ue", True)]
-            picks = sorted(cands, key=lambda r: (r["t"] in held, -r["punteggio"]))[:3]
-            plan.append(dict(classe=row["classe"], azione="aumentare", importo=round(amount, 2),
-                             strumenti=[dict(t=r["t"], nome=r["nome"], giudizio=r["giudizio"], punteggio=r["punteggio"]) for r in picks]))
-        else:
-            sells = sorted((p for p in port["posizioni"] if p["macro"] == row["classe"]),
-                           key=lambda p: (p.get("punteggio") or 50))[:3]
-            plan.append(dict(classe=row["classe"], azione="ridurre", importo=round(amount, 2),
-                             strumenti=[dict(t=p["t"], nome=p["nome"], giudizio=p.get("giudizio"), punteggio=p.get("punteggio")) for p in sells]))
-    return plan

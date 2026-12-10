@@ -218,5 +218,58 @@ class Scanner(unittest.TestCase):
         self.assertGreater(r2, 0.99)
 
 
+class Advisor(unittest.TestCase):
+    def setUp(self):
+        import fa_advisor
+        self.adv = fa_advisor
+        specs = [("CORE1", "ETF azionario", "Mondo", True, "", 80, "Compra"), ("CORE2", "ETF azionario", "Mondo", True, "", 78, "Compra"),
+                 ("TECH1", "Azione", "USA", False, "Tecnologia", 90, "Compra"), ("TECH2", "Azione", "USA", False, "Tecnologia", 88, "Compra"),
+                 ("HLTH", "Azione", "USA", False, "Salute", 85, "Compra"), ("FIN", "Azione", "Europa", False, "Finanza", 70, "Compra"),
+                 ("WEAK", "Azione", "USA", False, "Energia", 40, "Evita"), ("BOND1", "ETF obbligazionario", "Eurozona", True, "", 75, "Compra"),
+                 ("BOND2", "ETF obbligazionario", "Mondo", True, "", 70, "Compra"), ("MM", "Monetario", "Eurozona", True, "", 70, "Compra"),
+                 ("GOLD", "Materie prime", "Globale", False, "", 70, "Compra")]
+        self.series, self.results, self.meta = {}, [], {}
+        for k, (t, cl, area, div, sett, sc, g) in enumerate(specs):
+            c = walk(400, 0.0003, 0.01, seed=k + 10)
+            self.series[t] = dict(series(c), valuta="EUR")
+            self.meta[t] = dict(t=t, nome=t, classe=cl, gruppo=cl + area, area=area, settore=sett, ue=True, diversificato=div)
+            tm = dict(prezzo=c[-1], vol1a=0.15 if cl != "Monetario" else 0.005, vol60=0.15, sma50=c[-1], sma200=c[-1] * 0.9)
+            self.results.append(dict(t=t, nome=t, classe=cl, gruppo=cl + area, area=area, settore=sett, ue=True, diversificato=div,
+                                     adeguatezza=90, punteggio=sc, giudizio=g, valuta="EUR", prezzo=c[-1], fondamentali={},
+                                     tecnico=tm, fascia_acquisto=None))
+
+    def build(self, **prof):
+        profile = dict(self.adv.DEFAULT_PROFILE, **prof)
+        target = self.adv.target_allocation(profile)
+        return self.adv.build(self.results, self.series, self.meta, profile, target, dict(etichetta="Neutrale"))
+
+    def test_few_instruments_weights_sum_to_one(self):
+        out = self.build(capitale_eur=20000)
+        ts = [p["t"] for p in out["portafoglio"]]
+        self.assertLessEqual(len(ts), out["numero_max"])
+        self.assertAlmostEqual(sum(p["peso"] for p in out["portafoglio"]), 1.0, places=2)
+        self.assertNotIn("WEAK", ts)
+        sats = [p for p in out["portafoglio"] if p["ruolo"] == "Satellite"]
+        self.assertEqual(len({p["settore"] for p in sats}), len(sats), "un satellite per settore")
+        self.assertTrue(any(p["ruolo"] == "Base azionaria" for p in out["portafoglio"]))
+        self.assertGreater(out["osservati"], 0)
+
+    def test_small_capital_means_fewer_instruments(self):
+        small = self.build(capitale_eur=4000)
+        big = self.build(capitale_eur=60000)
+        self.assertLess(len(small["portafoglio"]), len(big["portafoglio"]))
+
+    def test_buy_range(self):
+        tm = dict(prezzo=100.0, vol60=0.2, vol1a=0.2, sma50=95.0)
+        lv = dict(invalidazione=92.0, obiettivo=115.0, obiettivo_analisti=None)
+        f = D.buy_range(tm, lv)
+        self.assertLess(f["da"], 100)
+        self.assertGreater(f["a"], 100)
+        self.assertTrue(f["dentro"])
+        stretched = D.buy_range(dict(tm, sma50=80.0), lv)  # prezzo molto sopra la media a 50 sedute
+        self.assertLess(stretched["a"], 100)
+        self.assertFalse(stretched["dentro"])
+
+
 if __name__ == "__main__":
     unittest.main()

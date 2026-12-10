@@ -4,7 +4,7 @@
    "id": "ai",
    "nome": "Intelligenza artificiale e semiconduttori",
    "etf": "SMH",
-   "etf_ue": "CSNDX.MI",
+   "etf_ue": "VVSM.DE",
    "parole": [
     "AI",
     "IA",
@@ -48,7 +48,7 @@
    "id": "software",
    "nome": "Software e cloud",
    "etf": "IGV",
-   "etf_ue": null,
+   "etf_ue": "XDWT.DE",
    "parole": [
     "software",
     "cloud",
@@ -94,7 +94,7 @@
    "id": "difesa",
    "nome": "Difesa e aerospazio",
    "etf": "ITA",
-   "etf_ue": null,
+   "etf_ue": "DFEN.DE",
    "parole": [
     "defense",
     "defence",
@@ -169,7 +169,7 @@
    "id": "assicurazioni",
    "nome": "Assicurazioni",
    "etf": "KIE",
-   "etf_ue": null,
+   "etf_ue": "XDWF.DE",
    "parole": [
     "insurance",
     "insurer",
@@ -190,7 +190,7 @@
    "id": "petrolio",
    "nome": "Petrolio e gas",
    "etf": "XLE",
-   "etf_ue": null,
+   "etf_ue": "EXH1.DE",
    "parole": [
     "oil",
     "crude",
@@ -221,7 +221,7 @@
    "id": "rinnovabili",
    "nome": "Energia pulita",
    "etf": "ICLN",
-   "etf_ue": null,
+   "etf_ue": "INRG.MI",
    "parole": [
     "solar",
     "solare",
@@ -246,7 +246,7 @@
    "id": "nucleare",
    "nome": "Nucleare e uranio",
    "etf": "NLR",
-   "etf_ue": null,
+   "etf_ue": "URNU.DE",
    "parole": [
     "nuclear",
     "nucleare",
@@ -262,7 +262,7 @@
    "id": "oro",
    "nome": "Oro e metalli preziosi",
    "etf": "GDX",
-   "etf_ue": "SGLD.MI",
+   "etf_ue": "GDX.MI",
    "parole": [
     "gold",
     "oro",
@@ -278,7 +278,7 @@
    "id": "metalli",
    "nome": "Metalli industriali",
    "etf": "COPX",
-   "etf_ue": null,
+   "etf_ue": "XDWM.DE",
    "parole": [
     "copper",
     "rame",
@@ -315,7 +315,7 @@
    "id": "farma",
    "nome": "Farmaceutica e biotecnologie",
    "etf": "XBI",
-   "etf_ue": null,
+   "etf_ue": "XDWH.DE",
    "parole": [
     "biotech",
     "biotechnology",
@@ -374,7 +374,7 @@
    "id": "utility",
    "nome": "Utility e reti",
    "etf": "XLU",
-   "etf_ue": null,
+   "etf_ue": "XDWU.DE",
    "parole": [
     "utility",
     "utilities",
@@ -401,7 +401,7 @@
    "id": "lusso",
    "nome": "Lusso e consumi",
    "etf": "XLY",
-   "etf_ue": null,
+   "etf_ue": "XDWC.DE",
    "parole": [
     "luxury",
     "lusso",
@@ -503,7 +503,7 @@
    "id": "infrastrutture",
    "nome": "Infrastrutture e costruzioni",
    "etf": "PAVE",
-   "etf_ue": null,
+   "etf_ue": "XDWI.DE",
    "parole": [
     "infrastructure",
     "infrastrutture",
@@ -525,7 +525,7 @@
    "id": "cina",
    "nome": "Cina",
    "etf": "MCHI",
-   "etf_ue": null,
+   "etf_ue": "XCHA.DE",
    "parole": [
     "china",
     "chinese",
@@ -592,7 +592,7 @@
    "id": "smallcap",
    "nome": "Piccole società USA",
    "etf": "IWM",
-   "etf_ue": null,
+   "etf_ue": "IUSN.DE",
    "parole": [
     "small caps",
     "small-cap",
@@ -624,7 +624,7 @@
    "id": "robotica",
    "nome": "Robotica e automazione",
    "etf": "BOTZ",
-   "etf_ue": null,
+   "etf_ue": "RBOT.MI",
    "parole": [
     "robot",
     "robots",
@@ -655,7 +655,7 @@
    "id": "agricoltura",
    "nome": "Agricoltura e alimentari",
    "etf": "MOO",
-   "etf_ue": null,
+   "etf_ue": "XDWS.DE",
    "parole": [
     "agriculture",
     "agricoltura",
@@ -674,7 +674,7 @@
    "id": "pagamenti",
    "nome": "Pagamenti e fintech",
    "etf": "FINX",
-   "etf_ue": null,
+   "etf_ue": "XDWF.DE",
    "parole": [
     "payments",
     "pagamenti",
@@ -694,7 +694,7 @@
    "id": "dettaglio",
    "nome": "Commercio al dettaglio USA",
    "etf": "XRT",
-   "etf_ue": null,
+   "etf_ue": "XDWC.DE",
    "parole": [
     "retailer",
     "retailers",
@@ -715,7 +715,7 @@
    "id": "medtech",
    "nome": "Dispositivi medici e sanità",
    "etf": "IHI",
-   "etf_ue": null,
+   "etf_ue": "HEAL.MI",
    "parole": [
     "medical device",
     "medical devices",

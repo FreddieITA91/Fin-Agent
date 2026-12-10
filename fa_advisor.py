@@ -1,0 +1,375 @@
+"""Motore consulente: dal profilo e dai giudizi a un portafoglio modello con un numero contenuto di strumenti.
+
+Vedi build() per le regole. Gli strumenti non scelti restano in osservazione (watchlist) per ricerca e studio.
+"""
+from __future__ import annotations
+
+import math
+
+from fa_compare import MACRO
+from fa_portfolio import FX
+
+DEFAULT_PROFILE = {
+    "obiettivo": "bilanciato",          # crescita | reddito | bilanciato | preservazione
+    "orizzonte_anni": 5,
+    "rischio": "medio",                 # basso | medio | alto
+    "max_peso_posizione": 0.10,
+    "max_peso_fondo_diversificato": 0.50,  # ETF ampi (mondo, S&P 500, aggregati obbligazionari, monetari)
+    "valuta": "EUR",
+    "esclusioni": [],                   # ticker o classi da non proporre
+    "allocazione_obiettivo": None,      # es. {"Azioni":60,"Obbligazioni":30,...}; se assente si deriva
+    "capitale_eur": None,               # capitale da investire; se assente: valore del portafoglio o 10.000 € di esempio
+    "numero_strumenti_max": None,       # se assente dipende dal capitale (da 4 a 12)
+    "importo_minimo_eur": 1000,         # sotto questo importo una posizione costa più di quanto diversifica
+    "quota_satellite": None,            # parte dell'azionario per satelliti (titoli, settori, temi); se assente dal rischio
+    "tattica_regime": True,             # sposta 5 punti tra azioni e liquidità secondo il regime di mercato
+}
+
+
+
+def target_allocation(profile):
+    if profile.get("allocazione_obiettivo"):
+        a = {k: float(v) for k, v in profile["allocazione_obiettivo"].items()}
+    else:
+        base = {"preservazione": (20, 60, 15, 5), "reddito": (40, 45, 10, 5),
+                "bilanciato": (60, 30, 5, 5), "crescita": (80, 10, 5, 5)}[profile.get("obiettivo", "bilanciato")]
+        a = dict(zip(["Azioni", "Obbligazioni", "Liquidità e monetario", "Materie prime e oro"], map(float, base)))
+        shift = {"basso": -10, "medio": 0, "alto": 10}.get(profile.get("rischio"), 0)
+        move = min(a["Obbligazioni"], shift) if shift > 0 else max(-a["Azioni"], shift)
+        a["Azioni"] += move
+        a["Obbligazioni"] -= move
+        if profile.get("orizzonte_anni", 5) < 3:
+            m = min(15, a["Azioni"])
+            a["Azioni"] -= m
+            a["Liquidità e monetario"] += m
+    tot = sum(a.values()) or 1
+    return {k: round(100 * v / tot, 1) for k, v in a.items()}
+
+
+
+
+# ------------------------------------------------------------- motore consulente
+
+ROLES = ["Base azionaria", "Satellite", "Obbligazioni", "Oro e materie prime", "Liquidità"]
+SAT_SHARE = {"basso": 0.10, "medio": 0.20, "alto": 0.30}
+
+
+def auto_slots(capital):
+    for limit, n in ((5000, 4), (15000, 6), (50000, 8), (150000, 10)):
+        if capital < limit:
+            return n
+    return 12
+
+
+def eur_prices(series, t, n=800):
+    """Prezzi rettificati convertiti in euro (cambio dell'ultima seduta disponibile), ultime n sedute."""
+    s = series[t]
+    ccy = s.get("valuta") or "EUR"
+    d, c = s["d"][-n:], s["c"][-n:]
+    if ccy == "EUR":
+        return dict(zip(d, c))
+    fxs = series.get(FX.get(ccy, ""))
+    if not fxs:
+        return {}
+    fx = dict(zip(fxs["d"], fxs["p"]))
+    out, last = {}, None
+    allfx = sorted(fx)
+    j = 0
+    for day, v in zip(d, c):
+        while j < len(allfx) and allfx[j] <= day:
+            last = fx[allfx[j]]
+            j += 1
+        if last:
+            out[day] = v / (last * (100 if ccy == "GBp" else 1))
+    return out
+
+
+class Returns:
+    def __init__(self, series):
+        self.series, self.cache = series, {}
+
+    def prices(self, t):
+        if t not in self.cache:
+            self.cache[t] = eur_prices(self.series, t)
+        return self.cache[t]
+
+    def corr(self, a, b, n=252):
+        pa, pb = self.prices(a), self.prices(b)
+        days = sorted(set(pa) & set(pb))[-(n + 1):]
+        if len(days) < 60:
+            return 0.0
+        ra = [pa[y] / pa[x] - 1 for x, y in zip(days, days[1:])]
+        rb = [pb[y] / pb[x] - 1 for x, y in zip(days, days[1:])]
+        ma, mb = sum(ra) / len(ra), sum(rb) / len(rb)
+        cov = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+        va = sum((x - ma) ** 2 for x in ra)
+        vb = sum((y - mb) ** 2 for y in rb)
+        return cov / math.sqrt(va * vb) if va > 0 and vb > 0 else 0.0
+
+
+def simulate(rets, weights, n=756, rebalance=21):
+    """Portafoglio a pesi fissi ribilanciato ogni mese sulle sedute comuni; restituisce statistiche ed equity."""
+    ts = [t for t, w in weights.items() if w > 0]
+    if not ts:
+        return None
+    prices = {t: rets.prices(t) for t in ts}
+    days = sorted(set.intersection(*(set(p) for p in prices.values())))[-(n + 1):]
+    if len(days) < 120:
+        return None
+    tot = sum(weights[t] for t in ts)
+    hold = {t: weights[t] / tot for t in ts}
+    eq, curve, daily = 1.0, [(days[0], 1.0)], []
+    for i, (a, b) in enumerate(zip(days, days[1:])):
+        vals = {t: hold[t] * prices[t][b] / prices[t][a] for t in ts}
+        new = sum(vals.values())
+        daily.append(new / sum(hold.values()) - 1)
+        eq *= daily[-1] + 1
+        hold = vals
+        if (i + 1) % rebalance == 0:
+            hold = {t: new * weights[t] / tot for t in ts}
+        curve.append((b, eq))
+    years = len(daily) / 252
+    mu = sum(daily) / len(daily)
+    sd = math.sqrt(sum((x - mu) ** 2 for x in daily) / len(daily)) * math.sqrt(252)
+    peak, mdd = 1.0, 0.0
+    for _, v in curve:
+        peak = max(peak, v)
+        mdd = min(mdd, v / peak - 1)
+    last1 = curve[-1][1] / curve[max(0, len(curve) - 253)][1] - 1
+    step = max(1, len(curve) // 150)
+    return dict(dal=days[0], al=days[-1], anni=round(years, 2), cagr=round(eq ** (1 / years) - 1, 4) if years > 0.5 else None,
+                volatilita=round(sd, 4), dd_max=round(mdd, 4), rendimento_1a=round(last1, 4), totale=round(eq - 1, 4),
+                curva=[[d, round(v, 4)] for d, v in curve[::step]] + ([[curve[-1][0], round(curve[-1][1], 4)]] if (len(curve) - 1) % step else []))
+
+
+def build(results, series, meta, profile, target, regime, port=None):
+    """Portafoglio modello: pochi strumenti, ciascuno con un ruolo, pesi coerenti con l'allocazione del profilo.
+
+    Regole (dichiarate anche nella pagina):
+    1. allocazione strategica dal profilo; con la tattica attiva, 5 punti si spostano tra azioni e liquidità
+       secondo il regime di mercato;
+    2. numero di strumenti limitato dal capitale (importo minimo per posizione) e dal profilo;
+    3. ogni classe ha un ruolo: un ETF monetario per la liquidità, un ETC sull'oro o un paniere di materie prime,
+       uno o due ETF obbligazionari poco correlati tra loro, una base azionaria globale scelta per costo e
+       dimensione, e una quota satellite (10-30% dell'azionario secondo il rischio) affidata ai migliori giudizi
+       «Compra» del motore decisionale, con prezzo nella fascia di acquisto, al massimo uno per settore e poco
+       correlati tra loro e con la base;
+    4. gli strumenti già in portafoglio hanno la precedenza a parità di merito (meno costi e meno tasse);
+    5. tutto il resto rimane in osservazione: serve per ricerca, confronto e verifica storica.
+    """
+    held = {p["t"]: p for p in (port or {}).get("posizioni", [])}
+    capital = profile.get("capitale_eur") or (port or {}).get("totale") or 10000.0
+    source = "profilo" if profile.get("capitale_eur") else "portafoglio attuale" if (port or {}).get("totale") else "esempio"
+    min_amt = float(profile.get("importo_minimo_eur") or 1000)
+    n_max = int(profile.get("numero_strumenti_max") or auto_slots(capital))
+    n_max = max(3, min(n_max, int(capital // min_amt) or 3))
+    excl = set(profile.get("esclusioni") or [])
+
+    # 1. allocazione tattica
+    tgt = {k: v for k, v in target.items()}
+    tattica = None
+    if profile.get("tattica_regime", True):
+        lab = regime["etichetta"]
+        liq = "Liquidità e monetario"
+        if lab.startswith("Avverso") and tgt.get("Azioni", 0) > 5:
+            tgt["Azioni"] -= 5
+            tgt[liq] = tgt.get(liq, 0) + 5
+            tattica = "regime avverso al rischio: 5 punti dalle azioni alla liquidità"
+        elif lab.startswith("Propenso"):
+            src = liq if tgt.get(liq, 0) >= 5 else "Obbligazioni" if tgt.get("Obbligazioni", 0) >= 5 else None
+            if src:
+                tgt[src] -= 5
+                tgt["Azioni"] = tgt.get("Azioni", 0) + 5
+                tattica = f"regime propenso al rischio: 5 punti da {src.lower()} alle azioni"
+
+    rets = Returns(series)
+    cands = [x for x in results if x["ue"] and x["adeguatezza"] >= 35 and x["t"] not in excl and x["classe"] not in excl]
+    by_macro = {}
+    for x in cands:
+        by_macro.setdefault(MACRO.get(x["classe"], "Alternativi"), []).append(x)
+    def rank(x):
+        """Merito per la scelta: punteggio, con una precedenza per ciò che è già in portafoglio e non ha giudizio
+        negativo (cambiare strumento costa commissioni e tasse sulle plusvalenze)."""
+        bonus = 0
+        if x["t"] in held:
+            bonus = 12 if x["giudizio"] in ("Accumula", "Mantieni", "Alleggerisci") else 0
+        return x["punteggio"] + bonus
+    picks, discarded = [], []
+
+    def pick(x, role, weight, why):
+        picks.append(dict(t=x["t"], nome=x["nome"], ruolo=role, macro=MACRO.get(x["classe"]), peso=weight, motivo=why,
+                          giudizio=x["giudizio"], punteggio=x["punteggio"], classe=x["classe"], area=x["area"],
+                          settore=x["settore"], valuta=x["valuta"], prezzo=x["prezzo"], fascia=x.get("fascia_acquisto"),
+                          ter=(x["fondamentali"] or {}).get("costo_annuo"), volatilita=x["tecnico"]["vol1a"],
+                          in_portafoglio=x["t"] in held))
+
+    used = 0
+    liq_w = tgt.get("Liquidità e monetario", 0) / 100
+    gold_w = tgt.get("Materie prime e oro", 0) / 100
+    bond_w = tgt.get("Obbligazioni", 0) / 100
+    eq_w = tgt.get("Azioni", 0) / 100
+    cash_left = 0.0
+    # liquidità
+    if liq_w >= 0.03 and by_macro.get("Liquidità e monetario"):
+        x = max(by_macro["Liquidità e monetario"], key=rank)
+        pick(x, "Liquidità", liq_w, "rende il tasso a breve dell'euro con rischio minimo; riserva per gli acquisti a rate")
+        used += 1
+    else:
+        cash_left += liq_w
+    # oro e materie prime
+    if gold_w >= 0.03 and by_macro.get("Materie prime e oro") and used < n_max - 2:
+        x = max(by_macro["Materie prime e oro"], key=rank)
+        pick(x, "Oro e materie prime", gold_w, "diversifica rispetto ad azioni e obbligazioni nelle fasi di stress")
+        used += 1
+    else:
+        eq_w += gold_w if gold_w and not by_macro.get("Materie prime e oro") else 0
+        cash_left += gold_w if by_macro.get("Materie prime e oro") else 0
+    # obbligazioni
+    if bond_w > 0 and by_macro.get("Obbligazioni"):
+        bs = sorted(by_macro["Obbligazioni"], key=lambda x: -(rank(x) + (5 if x["giudizio"] in ("Compra", "Accumula") else 0)))
+        k = 2 if bond_w >= 0.15 and n_max - used >= 4 else 1
+        first = bs[0]
+        chosen = [first]
+        if k == 2:
+            second = next((y for y in bs[1:] if y["gruppo"] != first["gruppo"] and y["giudizio"] not in ("Evita", "Vendi")
+                           and rets.corr(first["t"], y["t"]) < 0.8), None)
+            if second:
+                chosen.append(second)
+        for x in chosen:
+            pick(x, "Obbligazioni", bond_w / len(chosen),
+                 f"miglior punteggio tra le obbligazioni acquistabili ({x['gruppo'].lower()})" if x is first else
+                 f"seconda componente poco correlata con {first['t']} ({x['gruppo'].lower()})")
+        used += len(chosen)
+        for y in bs[len(chosen):len(chosen) + 3]:
+            discarded.append(dict(t=y["t"], nome=y["nome"], punteggio=y["punteggio"], giudizio=y["giudizio"], motivo="una o due obbligazioni bastano alla quota del profilo"))
+    else:
+        cash_left += bond_w
+    # azioni: base + satelliti
+    eq_slots = max(1, n_max - used)
+    eq = by_macro.get("Azioni", [])
+    core_c = [x for x in eq if x["diversificato"] and x["area"] == "Mondo"]
+    sat_share = profile.get("quota_satellite")
+    if sat_share is None:
+        sat_share = SAT_SHARE.get(profile.get("rischio"), 0.2) + (0.05 if profile.get("obiettivo") == "crescita" else 0)
+    sats = []
+    if core_c and eq_w > 0:
+        best = max(x["punteggio"] for x in core_c)
+        cost = lambda x: ((x["fondamentali"] or {}).get("costo_annuo") or 0.5, -((x["fondamentali"] or {}).get("patrimonio") or 0))
+        pool = sorted([x for x in core_c if x["punteggio"] >= best - 8], key=lambda x: (x["t"] not in held, cost(x)))
+        core = [pool[0]]
+        max_div = profile.get("max_peso_fondo_diversificato", 0.5)
+        # satelliti
+        sleeve = eq_w * sat_share
+        n_sat = min(eq_slots - 1, int(sleeve * capital // min_amt))
+        sat_pool = sorted([x for x in eq if x not in core_c and (x["giudizio"] in ("Compra", "Accumula")
+                           or (x["t"] in held and x["giudizio"] in ("Mantieni", "Alleggerisci") and x["punteggio"] >= 54))],
+                          key=lambda x: -rank(x))
+        sectors = set()
+        for x in sat_pool:
+            if len(sats) >= n_sat:
+                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo="posti satellite esauriti"))
+                continue
+            if x["settore"] and x["settore"] in sectors:
+                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=f"settore {x['settore'].lower()} già rappresentato"))
+                continue
+            rc = rets.corr(core[0]["t"], x["t"])
+            if rc > 0.92:
+                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=f"quasi identico alla base azionaria (correlazione {rc:.2f})".replace(".", ",")))
+                continue
+            twin = next((s for s in sats if rets.corr(s["t"], x["t"]) > 0.8), None)
+            if twin:
+                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=f"troppo correlato con {twin['t']}"))
+                continue
+            sats.append(x)
+            if x["settore"]:
+                sectors.add(x["settore"])
+        sat_w = {}
+        if sats:
+            raw = {x["t"]: max(1.0, x["punteggio"] - 50) for x in sats}
+            tot = sum(raw.values())
+            for x in sats:
+                cap = profile.get("max_peso_posizione", 0.1) * (1.5 if x["classe"] != "Azione" else 1)
+                sat_w[x["t"]] = min(cap, sleeve * raw[x["t"]] / tot)
+        core_w = eq_w - sum(sat_w.values())
+        if core_w > max_div and eq_slots - len(sats) >= 2:
+            issuer = core[0]["nome"].split()[0]
+            other = next((x for x in pool[1:] + sorted(core_c, key=cost) if x["nome"].split()[0] != issuer), None)
+            if other:
+                core.append(other)
+        for i, x in enumerate(core):
+            why = ("ETF azionario mondiale a costo più basso tra quelli con punteggio vicino al migliore" if i == 0 else
+                   f"seconda base di un altro emittente: nessun fondo oltre il {max_div * 100:.0f}% del portafoglio")
+            if x["t"] in held and i == 0:
+                why = "ETF azionario mondiale già in portafoglio: resta la base"
+            pick(x, "Base azionaria", core_w / len(core), why)
+        for x in sats:
+            pick(x, "Satellite", sat_w[x["t"]], f"giudizio {x['giudizio']} con punteggio {x['punteggio']:.0f}, {x['gruppo'].lower()}")
+    elif eq_w > 0:
+        cash_left += eq_w
+
+    # importi, quantità e azioni rispetto al portafoglio attuale
+    total_w = sum(p["peso"] for p in picks) + cash_left
+    for p in picks:
+        p["peso"] = round(p["peso"] / total_w, 4) if total_w else 0
+        p["importo"] = round(p["peso"] * capital, 2)
+        eur_px = next(iter(eur_prices(series, p["t"], 1).values()), None)
+        p["prezzo_eur"] = eur_px
+        p["quote"] = math.floor(p["importo"] / eur_px) if eur_px else None
+        cur = held.get(p["t"], {}).get("valore", 0.0)
+        p["attuale"] = round(cur, 2)
+        diff = p["importo"] - cur
+        p["differenza"] = round(diff, 2)
+        if abs(diff) < max(min_amt * 0.25, 0.02 * p["importo"]):
+            p["azione"] = "Mantenere"
+        elif diff > 0:
+            f = p["fascia"]
+            p["azione"] = "Acquistare" if not cur else "Aumentare"
+            if f and not f["dentro"] and p["ruolo"] == "Satellite":
+                p["azione"] += " (attendere la fascia)"
+            elif p["ruolo"] in ("Base azionaria", "Obbligazioni") and diff > 0.1 * capital:
+                p["azione"] += " in 3 tranche mensili"
+        else:
+            p["azione"] = "Ridurre"
+    out_model = []
+    for t, h in held.items():
+        if any(p["t"] == t for p in picks):
+            continue
+        x = next((r for r in results if r["t"] == t), None)
+        g = (x or {}).get("giudizio")
+        same = next((p for p in picks if p["macro"] == h.get("macro") and p["ruolo"] != "Base azionaria"), None) \
+            or next((p for p in picks if p["macro"] == h.get("macro")), None)
+        if g == "Vendi":
+            act = "Vendere"
+        elif same:
+            act = f"Sostituire gradualmente con {same['t']}"
+        elif g in ("Alleggerisci", "Evita", "Non adatto"):
+            act = "Ridurre gradualmente"
+        else:
+            act = "Tenere senza aumentare"
+        out_model.append(dict(t=t, nome=h["nome"], valore=h["valore"], peso=h["peso"], giudizio=g, azione=act,
+                              sostituto=same["t"] if same else None, punteggio=(x or {}).get("punteggio"),
+                              punteggio_sostituto=same["punteggio"] if same else None,
+                              motivo=(x or {}).get("motivo") or "strumento non analizzato"))
+    buys = sum(p["differenza"] for p in picks if p["differenza"] > 0)
+    sells = -sum(p["differenza"] for p in picks if p["differenza"] < 0) + sum(o["valore"] for o in out_model)
+    movimenti = dict(acquisti=round(buys, 2), vendite=round(sells, 2), liquidita=(port or {}).get("liquidita", 0.0),
+                     operazioni=sum(1 for p in picks if p["azione"] != "Mantenere") + len(out_model))
+    model_w = {p["t"]: p["peso"] for p in picks}
+    stats = simulate(rets, model_w)
+    ref = {}
+    for p in picks:
+        key = p["ruolo"] if p["ruolo"] != "Satellite" else "Base azionaria"
+        first = next(q for q in picks if q["ruolo"] == key)
+        ref[first["t"]] = ref.get(first["t"], 0) + p["peso"]
+    ref_stats = simulate(rets, ref) if ref and ref != model_w else None
+    ter = sum((p["ter"] or 0) * p["peso"] for p in picks if p["classe"] != "Azione")
+    areas = {}
+    for p in picks:
+        areas[p["area"] or "n.d."] = round(areas.get(p["area"] or "n.d.", 0) + p["peso"], 4)
+    return dict(capitale=round(capital, 2), fonte_capitale=source, numero_max=n_max, importo_minimo=min_amt,
+                quota_satellite=round(sat_share, 3), allocazione_strategica=target, allocazione_tattica={k: round(v, 1) for k, v in tgt.items()},
+                tattica=tattica, liquidita_conto=round(cash_left / total_w * capital, 2) if total_w else 0,
+                portafoglio=sorted(picks, key=lambda p: (ROLES.index(p["ruolo"]), -p["peso"])), fuori_modello=out_model,
+                scartati=discarded[:15], statistiche=stats, riferimento=ref_stats, costo_annuo_etf=round(ter, 3),
+                per_area=dict(sorted(areas.items(), key=lambda kv: -kv[1])),
+                osservati=len(results) - len(picks), movimenti=movimenti)

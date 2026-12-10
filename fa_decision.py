@@ -1,312 +1,21 @@
-"""Motori di confronto e decisione: regime di mercato, adeguatezza al profilo, strategie, collaudo storico, giudizio.
+"""Motore decisionale: giudizio per singolo strumento.
 
-Il giudizio è l'esito di regole fisse e dichiarate, non una consulenza: la pagina lo mostra con le
-motivazioni, le probabilità misurate sul passato e il registro di verifica.
+Riceve solo le misure del motore di analisi (fa_analysis) e del motore di confronto (fa_compare) e le
+combina con il profilo dell'investitore secondo regole fisse e dichiarate: punteggio, giudizio, motivazioni,
+livelli di invalidazione e obiettivo, fascia di prezzo entro cui l'acquisto resta coerente.
+Non sceglie quanti e quali strumenti tenere: quello spetta al consulente (fa_advisor).
+Non è una consulenza finanziaria personalizzata.
 """
 from __future__ import annotations
 
 import math
-from bisect import bisect_left
-from statistics import median
 
-from fa_analysis import clamp, rsi, tech_metrics
-
-FAMILY = {"ETF azionario": "azionario", "Azione": "azionario", "ETF obbligazionario": "obbligazionario",
-          "Monetario": "monetario", "Materie prime": "altro", "Valute": "altro", "Cripto": "altro"}
-MACRO = {"ETF azionario": "Azioni", "Azione": "Azioni", "ETF obbligazionario": "Obbligazioni",
-         "Monetario": "Liquidità e monetario", "Materie prime": "Materie prime e oro",
-         "Valute": "Alternativi", "Cripto": "Alternativi"}
-
-BUCKETS = [(0, 20), (20, 40), (40, 60), (60, 80), (80, 101)]
+from fa_analysis import clamp, label_health
+from fa_compare import FAMILY, MACRO, BUCKETS, percentiles, calibrate, lookup, backtest, choose_strategy, regime, STRATEGIES  # noqa: F401
+from fa_advisor import DEFAULT_PROFILE, target_allocation  # noqa: F401
 
 POSITIVE = {"Compra", "Accumula"}
 NEGATIVE = {"Evita", "Vendi", "Alleggerisci"}
-
-DEFAULT_PROFILE = {
-    "obiettivo": "bilanciato",          # crescita | reddito | bilanciato | preservazione
-    "orizzonte_anni": 5,
-    "rischio": "medio",                 # basso | medio | alto
-    "max_peso_posizione": 0.10,
-    "max_peso_fondo_diversificato": 0.50,  # ETF ampi (mondo, S&P 500, aggregati obbligazionari, monetari)
-    "valuta": "EUR",
-    "esclusioni": [],                   # ticker o classi da non proporre
-    "allocazione_obiettivo": None,      # es. {"Azioni":60,"Obbligazioni":30,...}; se assente si deriva
-}
-
-
-def bucket_of(x):
-    for lo, hi in BUCKETS:
-        if lo <= x < hi:
-            return f"{lo}-{min(hi, 100)}"
-    return f"{BUCKETS[-1][0]}-100"
-
-
-def _days_between(a, b):
-    from datetime import date
-    return abs((date.fromisoformat(b) - date.fromisoformat(a)).days)
-
-
-def percentiles(values):
-    """Percentile 0-100 di ciascun valore nel gruppo (media dei ranghi in caso di parità)."""
-    items = sorted(values.items(), key=lambda kv: kv[1])
-    n = len(items)
-    out = {}
-    for rank, (k, _) in enumerate(items):
-        out[k] = 100.0 * (rank + 0.5) / n
-    return out
-
-
-# ------------------------------------------------------------- collaudo storico
-
-def calibrate(series, meta, bench_of, calendar, step=5, min_group=8):
-    """Walk-forward sul passato con la stessa regola usata oggi.
-
-    A ogni data del calendario (una ogni `step` sedute) calcola il composito di forza di ogni strumento
-    usando solo i prezzi fino a quella data, lo trasforma in percentile dentro la famiglia e misura
-    cosa è successo dopo: rendimento a 20 e 60 sedute e sovraperformance del benchmark a 60 sedute.
-    """
-    from bisect import bisect_right
-    idx_cache = {t: s["d"] for t, s in series.items()}
-    acc = {}
-    dates = calendar[260::step]
-    for day in dates:
-        groups = {}
-        for t, s in series.items():
-            m = meta.get(t)
-            if not m:
-                continue
-            i = bisect_right(idx_cache[t], day) - 1
-            if i < 260 or i + 20 >= len(s["c"]) or _days_between(s["d"][i], day) > 7:
-                continue
-            tm = tech_metrics(s["c"][:i + 1])
-            if tm:
-                groups.setdefault(FAMILY.get(m["classe"], "altro"), {})[t] = (tm["composito"], i)
-        for fam, members in groups.items():
-            if len(members) < min_group:
-                continue
-            pct = percentiles({t: v for t, (v, _) in members.items()})
-            for t, (_, i) in members.items():
-                s = series[t]
-                c, d = s["c"], s["d"]
-                slot = acc.setdefault((fam, bucket_of(pct[t])), {"r20": [], "r60": [], "x60": []})
-                slot["r20"].append(c[i + 20] / c[i] - 1)
-                if i + 60 < len(c):
-                    slot["r60"].append(c[i + 60] / c[i] - 1)
-                    b = series.get(bench_of(t))
-                    if b and b is not s:
-                        j0 = bisect_right(b["d"], d[i]) - 1
-                        j1 = bisect_right(b["d"], d[i + 60]) - 1
-                        if j0 >= 0 and j1 > j0:
-                            slot["x60"].append((c[i + 60] / c[i]) / (b["c"][j1] / b["c"][j0]) - 1)
-    table = {}
-    for (fam, bk), slot in acc.items():
-        row = {}
-        for key in ("r20", "r60", "x60"):
-            xs = sorted(slot[key])
-            if len(xs) < 30:
-                continue
-            row[f"n_{key}"] = len(xs)
-            row[f"p_{key}"] = round(sum(1 for x in xs if x > 0) / len(xs), 4)
-            row[f"med_{key}"] = round(median(xs), 5)
-            row[f"p10_{key}"] = round(xs[int(0.1 * (len(xs) - 1))], 5)
-            row[f"p90_{key}"] = round(xs[int(0.9 * (len(xs) - 1))], 5)
-        if row:
-            table.setdefault(fam, {})[bk] = row
-    for fam, rows in table.items():
-        base = {}
-        for key in ("r20", "r60", "x60"):
-            n = sum(r.get(f"n_{key}", 0) for r in rows.values())
-            if n:
-                base[f"p_{key}"] = round(sum(r.get(f"p_{key}", 0) * r.get(f"n_{key}", 0) for r in rows.values()) / n, 4)
-                base[f"n_{key}"] = n
-        rows["_base"] = base
-        top, bot = rows.get("80-100", {}), rows.get("0-20", {})
-        if top.get("med_x60") is not None and bot.get("med_x60") is not None:
-            rows["_scarto"] = dict(med_x60=round(top["med_x60"] - bot["med_x60"], 5),
-                                   p_x60=round(top["p_x60"] - bot["p_x60"], 4))
-    return dict(tabella=table, date=len(dates), dal=dates[0] if dates else None, al=dates[-1] if dates else None)
-
-
-def lookup(cal, fam, pct):
-    rows = (cal.get("tabella") or {}).get(fam) or {}
-    row = rows.get(bucket_of(pct))
-    if not row:
-        return None
-    base = rows.get("_base") or {}
-    return dict(row, fascia=bucket_of(pct), base_x60=base.get("p_x60"), base_r60=base.get("p_r60"))
-
-
-# ------------------------------------------------------------- strategie
-
-def _rolling_sma(c, n):
-    out, s = [None] * len(c), 0.0
-    for i, x in enumerate(c):
-        s += x
-        if i >= n:
-            s -= c[i - n]
-        if i >= n - 1:
-            out[i] = s / n
-    return out
-
-
-def _rolling_rsi(c, n=14):
-    out = [None] * len(c)
-    if len(c) < n + 1:
-        return out
-    g = l_ = 0.0
-    for i in range(1, n + 1):
-        dlt = c[i] - c[i - 1]
-        g += max(dlt, 0)
-        l_ += max(-dlt, 0)
-    g, l_ = g / n, l_ / n
-    for i in range(n + 1, len(c)):
-        dlt = c[i] - c[i - 1]
-        g = (g * (n - 1) + max(dlt, 0)) / n
-        l_ = (l_ * (n - 1) + max(-dlt, 0)) / n
-        out[i] = 100.0 if l_ == 0 else 100 - 100 / (1 + g / l_)
-    return out
-
-
-def _stats(eq, expo):
-    if len(eq) < 40:
-        return None
-    years = (len(eq) - 1) / 252
-    cagr = (eq[-1] / eq[0]) ** (1 / years) - 1 if eq[0] > 0 and years > 0 else 0
-    rets = [b / a - 1 for a, b in zip(eq, eq[1:])]
-    mu = sum(rets) / len(rets)
-    sd = math.sqrt(sum((r - mu) ** 2 for r in rets) / len(rets)) * math.sqrt(252)
-    peak, mdd = eq[0], 0.0
-    for x in eq:
-        peak = max(peak, x)
-        mdd = min(mdd, x / peak - 1)
-    return dict(cagr=round(cagr, 4), vol=round(sd, 4), dd_max=round(mdd, 4),
-                sharpe=round(mu * 252 / sd, 2) if sd > 0 else 0.0,
-                calmar=round(cagr / abs(mdd), 2) if mdd < 0 else 0.0,
-                esposizione=round(sum(expo) / len(expo), 2))
-
-
-def positions(c, name):
-    """Esposizione 0/1 decisa a fine seduta i e applicata dalla seduta successiva."""
-    n = len(c)
-    pos = [0] * n
-    if name == "Acquista e mantieni":
-        return [1] * n
-    s200 = _rolling_sma(c, 200)
-    if name == "Trend (sopra la media a 200 sedute)":
-        for i in range(n):
-            pos[i] = 1 if s200[i] and c[i] > s200[i] else 0
-        return pos
-    if name == "Momentum 12-1 mesi":
-        cur = 0
-        for i in range(n):
-            if i >= 253 and i % 21 == 0:
-                cur = 1 if c[i - 21] / c[i - 252] - 1 > 0 else 0
-            pos[i] = cur
-        return pos
-    if name == "Acquisto sui ribassi in trend":
-        r = _rolling_rsi(c)
-        cur, since, entry = 0, 0, 0.0
-        for i in range(n):
-            if cur == 0 and r[i] is not None and s200[i] and r[i] < 38 and c[i] > s200[i]:
-                cur, since, entry = 1, i, c[i]
-            elif cur == 1 and ((r[i] or 0) > 65 or i - since > 40 or c[i] < entry * 0.92):
-                cur = 0
-            pos[i] = cur
-        return pos
-    raise ValueError(name)
-
-
-STRATEGIES = ["Acquista e mantieni", "Trend (sopra la media a 200 sedute)", "Momentum 12-1 mesi",
-              "Acquisto sui ribassi in trend"]
-
-
-def backtest(c, name, start, end, cost=0.001):
-    pos = positions(c, name)
-    eq, expo = [1.0], []
-    for i in range(max(start, 1), end):
-        p = pos[i - 1]
-        r = c[i] / c[i - 1] - 1
-        switch = cost if i >= 2 and pos[i - 1] != pos[i - 2] else 0.0
-        eq.append(eq[-1] * (1 + p * r) * (1 - switch))
-        expo.append(p)
-    return _stats(eq, expo), pos
-
-
-def choose_strategy(c, risk):
-    """Sceglie la strategia sul primo 60% dello storico e ne misura la tenuta sul restante 40%."""
-    if len(c) < 600:
-        return None
-    split = int(len(c) * 0.6)
-    key = {"basso": "calmar", "medio": "sharpe", "alto": "cagr"}.get(risk, "sharpe")
-    rows = []
-    for name in STRATEGIES:
-        ins, pos = backtest(c, name, 260, split)
-        oos, _ = backtest(c, name, split, len(c))
-        full, _ = backtest(c, name, 260, len(c))
-        if not (ins and oos and full):
-            continue
-        rows.append(dict(nome=name, in_campione=ins, fuori_campione=oos, intero=full, investita_ora=bool(pos[-1])))
-    if not rows:
-        return None
-
-    def merit(r):
-        s = r["in_campione"]
-        if key == "cagr" and s["dd_max"] < -0.55:
-            return -9
-        return s[key]
-    best = max(rows, key=merit)
-    bh = next(r for r in rows if r["nome"] == "Acquista e mantieni")
-    return dict(criterio=key, scelta=best["nome"], investita_ora=best["investita_ora"], strategie=rows,
-                tenuta=round(best["fuori_campione"]["cagr"] - bh["fuori_campione"]["cagr"], 4),
-                tenuta_rischio=round(best["fuori_campione"]["dd_max"] - bh["fuori_campione"]["dd_max"], 4))
-
-
-# ------------------------------------------------------------- regime
-
-def regime(series, macro, equity_tickers):
-    signals, score = [], 0.0
-
-    def last(sid):
-        pts = macro.get(sid) or []
-        return pts[-1][1] if pts else None
-
-    for t, label in (("SPY", "S&P 500"), ("ACWI", "Azionario mondiale")):
-        s = series.get(t)
-        if s and len(s["c"]) > 200:
-            above = s["c"][-1] > sum(s["c"][-200:]) / 200
-            score += 1 if above else -1
-            signals.append((f"{label} {'sopra' if above else 'sotto'} la media a 200 sedute", 1 if above else -1))
-    vix = last("VIXCLS")
-    if vix is not None:
-        v = 1 if vix < 17 else 0 if vix < 24 else -1 if vix < 32 else -2
-        score += v
-        signals.append((f"VIX a {vix:.1f}", v))
-    hy = macro.get("BAMLH0A0HYM2") or []
-    if len(hy) > 200:
-        med = median(x for _, x in hy[-252:])
-        diff = hy[-1][1] - med
-        v = 1 if diff < -0.25 else -1 if diff > 0.6 else 0
-        score += v
-        signals.append((f"Spread high yield {hy[-1][1]:.2f} pp ({diff:+.2f} rispetto alla mediana annua)", v))
-    curve = last("T10Y2Y")
-    if curve is not None:
-        v = -0.5 if curve < 0 else 0
-        score += v
-        signals.append((f"Curva USA 10a-2a {curve:+.2f} pp", v))
-    above = total = 0
-    for t in equity_tickers:
-        s = series.get(t)
-        if s and len(s["c"]) > 200:
-            total += 1
-            above += s["c"][-1] > sum(s["c"][-200:]) / 200
-    breadth = above / total if total else None
-    if breadth is not None:
-        v = 1 if breadth > 0.6 else -1 if breadth < 0.4 else 0
-        score += v
-        signals.append((f"{100 * breadth:.0f}% delle azioni e degli ETF azionari sopra la media a 200 sedute", v))
-    label = "Propenso al rischio" if score >= 2 else "Avverso al rischio" if score <= -1 else "Neutrale"
-    return dict(etichetta=label, punteggio=round(score, 2), segnali=signals, ampiezza=breadth)
-
 
 def regime_adjustment(label, family):
     table = {"Propenso al rischio": {"azionario": 5, "obbligazionario": -2, "monetario": -4, "altro": 1},
@@ -314,26 +23,6 @@ def regime_adjustment(label, family):
              "Avverso al rischio": {"azionario": -7, "obbligazionario": 3, "monetario": 5, "altro": 1}}
     return table.get(label, {}).get(family, 0)
 
-
-# ------------------------------------------------------------- profilo
-
-def target_allocation(profile):
-    if profile.get("allocazione_obiettivo"):
-        a = {k: float(v) for k, v in profile["allocazione_obiettivo"].items()}
-    else:
-        base = {"preservazione": (20, 60, 15, 5), "reddito": (40, 45, 10, 5),
-                "bilanciato": (60, 30, 5, 5), "crescita": (80, 10, 5, 5)}[profile.get("obiettivo", "bilanciato")]
-        a = dict(zip(["Azioni", "Obbligazioni", "Liquidità e monetario", "Materie prime e oro"], map(float, base)))
-        shift = {"basso": -10, "medio": 0, "alto": 10}.get(profile.get("rischio"), 0)
-        move = min(a["Obbligazioni"], shift) if shift > 0 else max(-a["Azioni"], shift)
-        a["Azioni"] += move
-        a["Obbligazioni"] -= move
-        if profile.get("orizzonte_anni", 5) < 3:
-            m = min(15, a["Azioni"])
-            a["Azioni"] -= m
-            a["Liquidità e monetario"] += m
-    tot = sum(a.values()) or 1
-    return {k: round(100 * v / tot, 1) for k, v in a.items()}
 
 
 def profile_fit(profile, inst, tm, yld):
@@ -431,3 +120,184 @@ def levels(tm, analyst_target, cal):
         target = px * (1 + max(cal["p90_r60"] * 0.8, sigma20))
     return dict(invalidazione=round(stop, 4), obiettivo=round(target, 4) if target else None,
                 rischio_pct=round(stop / px - 1, 4), potenziale_pct=round(target / px - 1, 4) if target else None)
+
+
+def buy_range(tm, lv):
+    """Fascia di prezzo entro cui l'acquisto resta coerente con il giudizio.
+
+    - limite superiore: non inseguire il prezzo oltre mezza oscillazione mensile tipica sopra l'ultima chiusura,
+      né oltre 1,5 oscillazioni mensili sopra la media a 50 sedute (prezzo troppo esteso); per i titoli con un
+      prezzo obiettivo degli analisti, anche il prezzo oltre il quale il potenziale scende sotto il rischio
+      fino al livello di invalidazione (rapporto 1:1);
+    - limite inferiore: sotto, il prezzo si avvicina al livello di invalidazione e il quadro va rivisto.
+    """
+    px, stop = tm["prezzo"], lv["invalidazione"]
+    s20 = tm["vol60"] * math.sqrt(20 / 252)
+    hi = px * (1 + max(0.5 * s20, 0.003))
+    vincolo = "mezza oscillazione mensile sopra l'ultima chiusura"
+    if tm.get("sma50") and tm["vol1a"] > 0.08:  # per strumenti quasi privi di oscillazioni l'estensione non conta
+        ext = tm["sma50"] * (1 + 1.5 * s20)
+        if ext < hi:
+            hi, vincolo = ext, "prezzo troppo esteso sopra la media a 50 sedute"
+    if lv.get("obiettivo_analisti") and lv["obiettivo_analisti"] > stop:
+        rr = (lv["obiettivo_analisti"] + stop) / 2
+        if rr < hi:
+            hi, vincolo = rr, "oltre, il potenziale fino al prezzo obiettivo degli analisti è inferiore al rischio"
+    lo = min(max(stop + 0.35 * (px - stop), px * (1 - 1.5 * s20)), px * 0.995)
+    return dict(da=round(lo, 4), a=round(hi, 4), prezzo=px, vincolo=vincolo, dentro=lo <= px <= hi * 1.002,
+                invalidazione=stop)
+
+
+def reasons(m, tm, r, fs, strat, reg, radj, lv):
+    pro, contro = [], []
+
+    def add(cond, good, bad):
+        if cond is None:
+            return
+        (pro if cond else contro).append(good if cond else bad)
+    dev = tm["prezzo"] / tm["sma200"] - 1 if tm["sma200"] else None
+    if dev is not None:
+        add(dev > 0, f"Trend positivo: {pct(dev)} sopra la media a 200 sedute",
+            f"Trend negativo: {pct(dev)} rispetto alla media a 200 sedute")
+    if tm["r12m"] is not None and abs(tm["r12m"]) > 0.03:
+        add(tm["r12m"] > 0, f"Rendimento a 12 mesi {pct(tm['r12m'])}", f"Rendimento a 12 mesi {pct(tm['r12m'])}")
+    if r["rel6"] is not None and abs(r["rel6"]) > 0.03:
+        add(r["rel6"] > 0, f"Batte il suo benchmark di {pct(r['rel6'])} in 6 mesi",
+            f"Resta indietro rispetto al benchmark di {pct(r['rel6'])} in 6 mesi")
+    if fs.get("valutazione") is not None:
+        v = fs["valutazione"]
+        if v >= 65:
+            pro.append(f"Multipli più bassi del {v:.0f}% dei confronti (settore o universo)")
+        elif v <= 30:
+            contro.append(f"Multipli più alti del {100 - v:.0f}% dei confronti: valutazione impegnativa")
+    if fs.get("qualita") is not None:
+        if fs["qualita"] >= 65:
+            pro.append("Redditività e solidità di bilancio sopra la media")
+        elif fs["qualita"] <= 30:
+            contro.append("Redditività o solidità di bilancio sotto la media")
+    if fs.get("crescita") is not None:
+        if fs["crescita"] >= 65:
+            pro.append("Ricavi e utili in crescita più della media")
+        elif fs["crescita"] <= 30:
+            contro.append("Crescita di ricavi e utili debole")
+    up = fs.get("potenziale_analisti")
+    if up is not None:
+        add(up > 0.08, f"Prezzo obiettivo medio degli analisti {pct(up)} sopra il prezzo",
+            f"Prezzo obiettivo medio degli analisti {pct(up)} rispetto al prezzo")
+    if r["carry"] is not None and r["carry"] >= 65:
+        pro.append(f"Rendimento distribuito tra i più alti della categoria ({r['q'].get('dividendYield', 0):.1f}%)")
+    if len(r["news"]) >= 3 and abs(r["sent"] - 50) >= 10:
+        add(r["sent"] > 50, f"Tono delle notizie recenti favorevole ({len(r['news'])} titoli)",
+            f"Tono delle notizie recenti sfavorevole ({len(r['news'])} titoli)")
+    if strat:
+        add(strat["investita_ora"], f"La strategia più adatta ({strat['scelta']}) è investita",
+            f"La strategia più adatta ({strat['scelta']}) è fuori dal mercato")
+    if radj:
+        add(radj > 0, f"Il regime di mercato ({reg['etichetta'].lower()}) favorisce questa classe",
+            f"Il regime di mercato ({reg['etichetta'].lower()}) penalizza questa classe")
+    return pro, contro
+
+
+def risk_flags(tm, r, fs, q):
+    out = []
+    if tm["vol1a"] > 0.35:
+        out.append(f"Volatilità elevata: {tm['vol1a'] * 100:.0f}% annuo")
+    if tm["dd_max_1a"] < -0.25:
+        out.append(f"Ribasso massimo nell'ultimo anno {pct(tm['dd_max_1a'], 0)}")
+    if tm["rsi14"] is not None and tm["rsi14"] > 75:
+        out.append(f"Ipercomprato nel breve (RSI {tm['rsi14']:.0f})")
+    if tm["rsi14"] is not None and tm["rsi14"] < 25:
+        out.append(f"Ipervenduto nel breve (RSI {tm['rsi14']:.0f}): possibili movimenti bruschi")
+    if r["earn"] is not None and 0 <= r["earn"] <= 10:
+        out.append(f"Trimestrale tra {r['earn']:.0f} giorni")
+    if (r["f"].get("debtToEquity") or 0) > 200:
+        out.append(f"Debito elevato (debito/patrimonio {r['f']['debtToEquity']:.0f}%)")
+    if r["nneg"] >= 3:
+        out.append(f"{r['nneg']} segnali negativi nei titoli delle notizie recenti")
+    return out
+
+
+
+
+def pct(x, d=1):
+    return f"{x * 100:+.{d}f}%".replace(".", ",") if x is not None else "n.d."
+
+
+def run(rows, comp, meta, profile, held, port_weights):
+    """Giudizio per strumento a partire dalle schede di analisi e dalle misure di confronto."""
+    reg = comp["regime"]
+    results = []
+    for t, r in rows.items():
+        m, tm, fs, q, f = meta[t], r["tm"], r["fs"], r["q"], r["f"]
+        c = comp["strumenti"][t]
+        fam, forza, strat, cal = c["famiglia"], c["forza"], c["strategia"], c["probabilita"]
+        # opportunità
+        parts = [(forza, 0.55)]
+        if fs.get("fondamentale") is not None:
+            parts.append((fs["fondamentale"], 0.30))
+        elif r["carry"] is not None:
+            parts.append((r["carry"], 0.25))
+        if r["news"]:
+            parts.append((r["sent"], 0.15 if len(r["news"]) >= 3 else 0.07))
+        opp = sum(v * w for v, w in parts) / sum(w for _, w in parts)
+        setup = 0
+        if tm["rsi14"] is not None:
+            if tm["rsi14"] < 40 and tm["prezzo"] > (tm["sma200"] or 1e18):
+                setup = 6
+            elif tm["rsi14"] > 76:
+                setup = -6
+        opp = clamp(opp + setup)
+        # salute
+        hp = [(tm["trend"], 0.35), (tm["stabilita"], 0.25), (tm["momentum"], 0.2)]
+        if fs.get("qualita") is not None:
+            hp.append((fs["qualita"], 0.2))
+        health = sum(v * w for v, w in hp) / sum(w for _, w in hp)
+        fit, fit_notes = profile_fit(profile, m, tm, r["yld"])
+        radj = regime_adjustment(reg["etichetta"], fam)
+        sadj = (5 if strat["investita_ora"] else -5) if strat else 0
+        score = clamp(0.42 * opp + 0.30 * health + 0.28 * fit + radj + sadj)
+        w = port_weights.get(t)
+        max_w = profile.get("max_peso_fondo_diversificato", 0.5) if m.get("diversificato") else profile.get("max_peso_posizione", 0.1)
+        dec, why = decide(score, t in held, w, max_w, fit, bool(strat and not strat["investita_ora"]),
+                          m.get("ue", True), m.get("equivalente_ue"))
+        analyst = f.get("targetMeanPrice") if (f.get("numberOfAnalystOpinions") or 0) >= 3 else None
+        lv = levels(tm, analyst, cal)
+        lv["obiettivo_analisti"] = analyst
+        fascia = buy_range(tm, lv) if score >= 54 and fit >= 35 and m["classe"] != "Monetario" else None
+        if fascia and not fascia["dentro"] and tm["prezzo"] > fascia["a"]:
+            if dec == "Compra":
+                dec, why = "Osserva", f"punteggio {score:.0f}, ma il prezzo è sopra la fascia di acquisto: attendere un ritorno sotto {fascia['a']:.2f}".replace(".", ",")
+            elif dec == "Accumula":
+                dec, why = "Mantieni", f"punteggio {score:.0f}; aumentare solo sotto {fascia['a']:.2f}".replace(".", ",")
+        comps = [forza, health, fit] + ([fs["fondamentale"]] if fs.get("fondamentale") is not None else [])
+        spread = max(comps) - min(comps)
+        completeness = (1 if fs.get("fondamentale") is not None or fam != "azionario" else 0.6) * (1 if cal else 0.7)
+        conf = "alta" if spread < 30 and completeness >= 1 else "media" if spread < 50 and completeness >= 0.6 else "bassa"
+        pro, contro = reasons(m, tm, r, fs, strat, reg, radj, lv)
+        results.append(dict(
+            t=t, nome=m["nome"], classe=m["classe"], gruppo=m["gruppo"], area=m.get("area", ""), settore=m.get("settore", ""),
+            ue=m.get("ue", True), equivalente_ue=m.get("equivalente_ue"), diversificato=bool(m.get("diversificato")),
+            in_portafoglio=t in held, peso=w, valuta=r["valuta"], prezzo=r["prezzo"], seduta=r["seduta"],
+            giudizio=dec, motivo=why, punteggio=round(score, 1), forza_relativa=round(forza, 1), rango_forza=c.get("rango_forza"),
+            opportunita=round(opp, 1), salute=round(health, 1), salute_etichetta=label_health(health),
+            adeguatezza=round(fit, 1), note_profilo=fit_notes, confidenza=conf, aggiustamento_regime=radj, aggiustamento_strategia=sadj,
+            tecnico={k: (round(v, 5) if isinstance(v, float) else v) for k, v in tm.items()},
+            relativo_3m=r["rel3"], relativo_6m=r["rel6"], beta=r["beta"], correlazione=r["corr"],
+            fondamentali=r["fondamentali"], rendimento_cedola=r["yld"], carry=r["carry"],
+            notizie=[dict(titolo=n["titolo"], url=n["url"], fonte=n["fonte"], data=n["data"]) for n in r["news"][:8]],
+            sentiment=r["sent"], notizie_pos=r["npos"], notizie_neg=r["nneg"], giorni_trimestrale=r["earn"],
+            strategia=strat, probabilita=cal, livelli=lv, fascia_acquisto=fascia, ingresso=entry_plan(dec, tm, strat),
+            pro=pro, contro=contro, rischi=risk_flags(tm, r, fs, q), bench=r["bench"]))
+    # posizione nel gruppo per punteggio e alternativa migliore acquistabile
+    by_group = {}
+    for x in results:
+        by_group.setdefault(x["gruppo"], []).append(x)
+    for xs in by_group.values():
+        xs.sort(key=lambda x: -x["punteggio"])
+        for i, x in enumerate(xs):
+            x["rango_gruppo"] = f"{i + 1}/{len(xs)}"
+            alt = next((y for y in xs if y["t"] != x["t"] and y["ue"] and y["punteggio"] > x["punteggio"] + 5
+                        and y["adeguatezza"] >= 50), None)
+            x["alternativa"] = dict(t=alt["t"], nome=alt["nome"], punteggio=alt["punteggio"], giudizio=alt["giudizio"]) if alt else None
+    results.sort(key=lambda x: -x["punteggio"])
+    return results

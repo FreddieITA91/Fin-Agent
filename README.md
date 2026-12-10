@@ -30,7 +30,7 @@ Il codice è pubblico, i dati no:
    - `FA_STATE_REPOSITORY`: `proprietario/fin-agent-state`;
    - `FA_PAGE_KEY`: una frase segreta di almeno 12 caratteri (è quella da digitare nella pagina).
 4. In *Settings → Pages* scegli **Source: GitHub Actions**.
-5. Avvia il workflow *FinAgent - ciclo e cruscotto* con **Run workflow**. Poi parte da solo alle 22:40 (ora di Roma), dal lunedì al venerdì.
+5. Avvia il workflow *FinAgent - ciclo e cruscotto* con **Run workflow**. Poi parte da solo alle 21:40 UTC (22:40 a Roma d'inverno, 23:40 d'estate), dal lunedì al venerdì.
 
 ## Portafoglio e profilo
 

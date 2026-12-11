@@ -14,6 +14,7 @@ header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px 
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0 0}
 h1{font-size:18px;margin:0}h2{font-size:17px;margin:22px 0 10px}h3{font-size:15px;margin:14px 0 8px}
 .upd{color:var(--mute);font-size:13px;margin-left:auto}
+.runlink{font-size:13px;margin-left:12px;white-space:nowrap;color:var(--acc);text-decoration:none}
 nav{display:flex;gap:4px;overflow-x:auto}nav button{border:0;background:none;color:var(--mute);padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
 nav button.on{color:var(--acc);border-bottom-color:var(--acc)}
 main{padding:16px 0 60px}section{display:none}section.on{display:block}
@@ -100,7 +101,7 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 </div>
 <div id="app" hidden>
 <header><div class="wrap">
-  <div class="top"><h1>💹 FinAgent</h1><span id="regchip"></span><span class="upd" id="upd"></span></div>
+  <div class="top"><h1>💹 FinAgent</h1><span id="regchip"></span><span class="upd" id="upd"></span><a class="runlink" href="https://github.com/FreddieITA91/Fin-Agent/actions/workflows/finagent.yml" target="_blank" rel="noopener" title="Apre la pagina GitHub da cui avviare il ciclo a mano (pulsante Run workflow)">↻ Avvia ciclo</a></div>
   <nav id="nav">
     <button data-s="scanner" class="on">Scanner</button>
     <button data-s="strumenti">Analisi</button>
@@ -530,6 +531,7 @@ function stressHTML(){
       return `<tr><td>${esc(n)}</td><td class="small">${dday(c.dal)} – ${dday(c.al)}</td>${Object.keys(lab).filter(k=>F[k]).map(k => `<td class="n">${pc((F[k].crisi[n]||{}).rendimento)}</td>`).join("")}${C&&C.crisi_oggi&&C.crisi_oggi.length?`<td class="n">${today?pc(today.rendimento):'<span class="small">storico breve</span>'}</td>`:""}</tr>`; }).join("")}</table></div>
     <p class="small">L'ultima colonna applica i pesi del portafoglio consigliato oggi ai prezzi di quei periodi (solo dove lo storico giornaliero dei suoi strumenti li copre).</p>`;
   h += `<h3>Sensibilità: cosa cambia muovendo un parametro alla volta</h3><div class="grid">${Object.entries(T.sensibilita).filter(([k,r]) => r.length>1).map(([k,r]) => `<div class="card"><b class="small">${PNAME[k]}</b><table class="small"><tr><th>Valore</th><th class="n">Rend.</th><th class="n">Ribasso</th><th class="n">3a peggiori</th></tr>${r.map(x => `<tr${JSON.stringify(x.valore)===JSON.stringify(F.tarati.parametri[k])?' style="font-weight:700"':""}><td>${pval(k,x.valore)}</td><td class="n">${pct(x.cagr)}</td><td class="n">${pct(x.dd,0)}</td><td class="n">${pct(x.w3_p10)}</td></tr>`).join("")}</table></div>`).join("")}</div>
+    <p class="small">Per ripetere ora la taratura: <a href="https://github.com/FreddieITA91/Fin-Agent/actions/workflows/finagent.yml" target="_blank" rel="noopener">pagina del ciclo su GitHub</a> → <b>Run workflow</b> → spunta «taratura» → <b>Run workflow</b>. Circa 15 minuti in più; al termine la pagina si aggiorna da sola.</p>
     <p class="note">Limiti dello stress test: usa l'universo di oggi (le azioni fallite o uscite dagli indici mancano, quindi i satelliti azionari sono un po' favoriti); il giudizio storico è approssimato dalla sola forza tecnica, perché fondamentali e notizie del passato non sono disponibili; molti ETF UCITS tematici esistono solo da pochi anni. I risultati passati non garantiscono quelli futuri.</p>`;
   return h;
 }

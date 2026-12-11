@@ -28,7 +28,7 @@ DEFAULT_PROFILE = {
 }
 
 # Valori usati se manca fa_tuning.json (le regole della versione 4.2)
-UNTUNED = dict(satelliti=0.2, n=5, ingresso=0, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=[2, "forza"])
+UNTUNED = dict(satelliti=0.2, n=5, ingresso=0, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=[2, "forza"], banda=0)
 BONDS_FIXED = ["SEGA.MI", "IEAC.MI"]
 TUNING_PATH = None  # impostato dal ciclo (fa_run.tuning_path); se assente, fa_tuning.json accanto al codice
 
@@ -201,7 +201,136 @@ def crisis_replay(rets, weights):
     return out
 
 
-def build(results, series, meta, profile, target, regime, port=None):
+CLOSED = {"01-01", "05-01", "08-15", "12-24", "12-25", "12-26", "12-31"}  # chiusure fisse di Borsa Italiana
+
+
+def next_quarter(day, min_days=42):
+    """Primo giorno di borsa del prossimo trimestre (gennaio, aprile, luglio, ottobre) ad almeno min_days di distanza,
+    così la fase 3 viene sempre dopo la fase 2."""
+    from datetime import date, timedelta
+    m = ((day.month - 1) // 3 + 1) * 3 + 1
+    y = day.year
+    while True:
+        if m > 12:
+            m, y = m - 12, y + 1
+        d = date(y, m, 1)
+        while d.weekday() >= 5 or d.strftime("%m-%d") in CLOSED:
+            d += timedelta(days=1)
+        if (d - day).days >= min_days:
+            return d
+        m += 3
+
+
+def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
+    """Piano di passaggio dal portafoglio attuale al modello, come lo imposterebbe un consulente:
+    - fase 1 (subito): si esce da ciò che il motore boccia o che ha perso la tendenza; si compra con la liquidità
+      disponibile partendo dai ruoli che riducono il rischio e dalla prima tranche della base;
+    - fase 2 (entro 4-6 settimane): si chiudono le posizioni deboli ma non negative e si compra la seconda tranche;
+    - fase 3 (al ribilanciamento trimestrale): le posizioni con giudizio positivo fuori modello si rivalutano allora,
+      invece di venderle subito (meno tasse e commissioni, e il loro giudizio può ancora confermarsi);
+    - si stimano commissioni e imposte; nessun ordine sotto l'importo minimo di intervento."""
+    fee = float(profile.get("commissione_eur", 1.0))
+    floor = max(150.0, 0.25 * float(profile.get("importo_minimo_eur") or 1000))
+    q_date = next_quarter(today)
+    orders = []
+
+    def tax_of(t, amount):
+        h = held.get(t) or {}
+        if not h.get("costo") or not h.get("valore"):
+            return None, None
+        gain = amount * (1 - h["costo"] / h["valore"])
+        rate = 0.125 if (meta.get(t) or {}).get("gruppo") == "Obbligazioni governative" else 0.26
+        return round(gain, 2), round(max(0.0, gain) * rate, 2)
+
+    for o in out_model:
+        if o["azione"].startswith("Tenere"):
+            continue
+        g = o["giudizio"]
+        if g in ("Vendi", "Evita", "Non adatto", "Alleggerisci") or "media a 200" in (o["motivo"] or ""):
+            ph = 1
+        elif g in ("Compra", "Accumula"):
+            ph = 3
+        else:
+            ph = 2
+        gain, tax = tax_of(o["t"], o["valore"])
+        orders.append(dict(fase=ph, tipo="vendita", t=o["t"], nome=o["nome"], importo=round(o["valore"], 2),
+                           motivo=o["azione"], plusvalenza=gain, imposta=tax,
+                           compensabile=(meta.get(o["t"]) or {}).get("classe") == "Azione"))
+    for p in picks:
+        d = p["differenza"]
+        if abs(d) < floor or p["azione"] == "Mantenere":
+            continue
+        if d < 0:
+            gain, tax = tax_of(p["t"], -d)
+            orders.append(dict(fase=2, tipo="vendita", t=p["t"], nome=p["nome"], importo=round(-d, 2), motivo="riduzione al peso del modello",
+                               plusvalenza=gain, imposta=tax, compensabile=p["classe"] == "Azione"))
+            continue
+        tranches = 3 if "tranche" in p["azione"] else 1
+        wait = "attendere" in p["azione"]
+        part = d / tranches
+        for k in range(tranches):
+            orders.append(dict(fase=min(3, k + 1) if tranches > 1 else (2 if wait else 1), tipo="acquisto", t=p["t"], nome=p["nome"],
+                               importo=round(part, 2), motivo=("tranche %d di %d" % (k + 1, tranches)) if tranches > 1 else
+                               ("solo con prezzo nella fascia di acquisto" if wait else p["ruolo"].lower()),
+                               fascia=p.get("fascia"), ruolo=p["ruolo"]))
+    # finanziamento: in ogni fase gli acquisti non superano la liquidità disponibile (conto + vendite fino a quella fase)
+    # la liquidità del conto è già «liquidità»: il monetario si compra per ultimo, con ciò che avanza
+    prio = {"Obbligazioni": 0, "Base azionaria": 1, "Oro e materie prime": 2, "Satellite": 3, "Liquidità": 4}
+    avail = float(cash or 0)
+    for ph in (1, 2, 3):
+        avail += sum(o["importo"] - (o["imposta"] or 0) - fee for o in orders if o["fase"] == ph and o["tipo"] == "vendita")
+        buys = sorted([o for o in orders if o["fase"] == ph and o["tipo"] == "acquisto"], key=lambda o: prio.get(o.get("ruolo"), 9))
+        for o in buys:
+            if o["importo"] + fee <= avail + 1:
+                avail -= o["importo"] + fee
+            else:
+                if ph < 3:
+                    o["fase"] = ph + 1
+                    if "dopo le vendite" not in o["motivo"]:
+                        o["motivo"] += " (dopo le vendite che lo finanziano)"
+                    continue
+                avail -= o["importo"] + fee
+    if avail < -1:  # le posizioni tenute fuori modello non liberano liquidità: si riduce l'ultimo acquisto sulla base
+        short = -avail
+        for o in sorted([o for o in orders if o["tipo"] == "acquisto"], key=lambda o: (-o["fase"], o.get("ruolo") != "Base azionaria")):
+            cut = min(short, o["importo"])
+            o["importo"] = round(o["importo"] - cut, 2)
+            o["motivo"] += " (ridotto: restano in portafoglio posizioni da tenere)"
+            short -= cut
+            if short <= 1:
+                break
+        orders = [o for o in orders if o["importo"] >= 1]
+        avail = -short
+    orders.sort(key=lambda o: (o["fase"], o["tipo"] != "vendita", -o["importo"]))
+    labels = {1: "Subito", 2: "Entro 4-6 settimane", 3: f"Al ribilanciamento del {q_date.strftime('%d/%m/%Y')}"}
+    fasi = []
+    for ph in (1, 2, 3):
+        os_ = [o for o in orders if o["fase"] == ph]
+        if os_:
+            fasi.append(dict(fase=ph, quando=labels[ph], ordini=os_,
+                             vendite=round(sum(o["importo"] for o in os_ if o["tipo"] == "vendita"), 2),
+                             acquisti=round(sum(o["importo"] for o in os_ if o["tipo"] == "acquisto"), 2)))
+    taxes = [o["imposta"] for o in orders if o["tipo"] == "vendita"]
+    known = [t for t in taxes if t is not None]
+    return dict(fasi=fasi, ordini=len(orders), commissioni=round(fee * len(orders), 2), commissione_ordine=fee,
+                imposte_stimate=round(sum(known), 2) if known else None,
+                imposte_complete=len(known) == len(taxes), soglia_intervento=round(floor, 2),
+                prossimo_ribilanciamento=q_date.isoformat(), liquidita_residua=round(avail, 2))
+
+
+def risk_check(stats, port, limits):
+    """Il modello rispetta i limiti di rischio del profilo usati nella taratura? E il portafoglio attuale?"""
+    if not stats or not limits:
+        return None
+    cur = (port or {}).get("rischio") or {}
+    out = dict(limite_vol=limits["vol"], limite_dd=limits["dd"], modello_vol=stats.get("volatilita"), modello_dd=stats.get("dd_max"),
+               attuale_vol=cur.get("volatilita"), attuale_dd=cur.get("dd_max_1a"))
+    ok = (out["modello_vol"] or 0) <= limits["vol"] * 1.1 and abs(out["modello_dd"] or 0) <= limits["dd"]
+    out["esito"] = "entro i limiti del profilo" if ok else "oltre i limiti del profilo: ridurre la quota satellite o la tattica"
+    return out
+
+
+def build(results, series, meta, profile, target, regime, port=None, today=None):
     """Portafoglio modello: pochi strumenti, ciascuno con un ruolo, pesi coerenti con l'allocazione del profilo.
 
     Regole (dichiarate anche nella pagina):
@@ -299,6 +428,11 @@ def build(results, series, meta, profile, target, regime, port=None):
         bs = sorted(by_macro["Obbligazioni"], key=lambda x: -(rank(x) + (5 if x["giudizio"] in ("Compra", "Accumula") else 0)))
         if mode == "fisso":  # la taratura preferisce obbligazioni ampie e stabili alla scelta per forza
             fixed = [x for t in BONDS_FIXED for x in bs if x["t"] == t]
+            groups = {x["gruppo"] for x in fixed}
+            # un ETF obbligazionario già in portafoglio dello stesso tipo e con giudizio non negativo resta al suo posto:
+            # cambiarlo con uno simile costerebbe commissioni e imposte senza un vantaggio chiaro
+            kept = [x for x in bs if x["t"] in held and x["gruppo"] in groups and x["giudizio"] in ("Compra", "Accumula", "Mantieni")]
+            fixed = kept + [x for x in fixed if x["gruppo"] not in {k["gruppo"] for k in kept}]
             bs = fixed + [x for x in bs if x not in fixed] if fixed else bs
         k = 2 if k_t == 2 and bond_w >= 0.15 and n_max - used >= 4 else 1
         first = bs[0]
@@ -416,7 +550,7 @@ def build(results, series, meta, profile, target, regime, port=None):
         p["attuale"] = round(cur, 2)
         diff = p["importo"] - cur
         p["differenza"] = round(diff, 2)
-        if abs(diff) < max(min_amt * 0.25, 0.02 * p["importo"]):
+        if abs(diff) < max(min_amt * 0.25, 0.02 * p["importo"]) or (cur and abs(diff) <= par.get("banda", 0) * p["importo"]):
             p["azione"] = "Mantenere"
         elif diff > 0:
             f = p["fascia"]
@@ -467,6 +601,17 @@ def build(results, series, meta, profile, target, regime, port=None):
     model_w = {p["t"]: p["peso"] for p in picks}
     stats = simulate(rets, model_w)
     crisi = crisis_replay(rets, model_w)
+    from datetime import date
+    piano = transition_plan(picks, out_model, held, meta, profile, par, (port or {}).get("liquidita", 0.0) if port else capital,
+                            today or date.today())
+    lim = None
+    try:
+        import json
+        from pathlib import Path
+        tun = json.loads(Path(TUNING_PATH or Path(__file__).resolve().parent / "fa_tuning.json").read_text(encoding="utf-8"))
+        lim = tun["profili"][profile.get("rischio", "medio")]["limiti"]
+    except (FileNotFoundError, KeyError, ValueError):
+        pass
     ref = {}
     for p in picks:
         key = p["ruolo"] if p["ruolo"] != "Satellite" else "Base azionaria"
@@ -483,4 +628,5 @@ def build(results, series, meta, profile, target, regime, port=None):
                 portafoglio=sorted(picks, key=lambda p: (ROLES.index(p["ruolo"]), -p["peso"])), fuori_modello=out_model,
                 scartati=discarded[:15], statistiche=stats, riferimento=ref_stats, costo_annuo_etf=round(ter, 3),
                 per_area=dict(sorted(areas.items(), key=lambda kv: -kv[1])),
-                osservati=len(results) - len(picks), movimenti=movimenti, crisi_oggi=crisi)
+                osservati=len(results) - len(picks), movimenti=movimenti, crisi_oggi=crisi, piano=piano,
+                controllo_rischio=risk_check(stats, port, lim))

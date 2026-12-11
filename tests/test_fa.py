@@ -273,6 +273,23 @@ class Advisor(unittest.TestCase):
             par = self.adv.tuned_params(dict(rischio="medio"), Path(tmp) / "manca.json")
             self.assertIn("predefinite", par["fonte"])
 
+    def test_transition_plan_phases_and_funding(self):
+        from datetime import date
+        self.assertEqual(self.adv.next_quarter(date(2026, 12, 11)).isoformat(), "2027-04-01")
+        self.assertEqual(self.adv.next_quarter(date(2026, 10, 2)).isoformat(), "2027-01-04")
+        picks = [dict(t="CORE", nome="c", ruolo="Base azionaria", classe="ETF azionario", differenza=3000.0, azione="Aumentare in 3 tranche mensili", fascia=None),
+                 dict(t="BOND", nome="b", ruolo="Obbligazioni", classe="ETF obbligazionario", differenza=1000.0, azione="Acquistare", fascia=None)]
+        out = [dict(t="BAD", nome="x", valore=1500.0, giudizio="Vendi", azione="Vendere", motivo="giudizio Vendi"),
+               dict(t="GOOD", nome="y", valore=1000.0, giudizio="Accumula", azione="Spostare gradualmente su CORE", motivo="posti esauriti"),
+               dict(t="NEW", nome="z", valore=300.0, giudizio=None, azione="Tenere senza aumentare", motivo="storico breve")]
+        held = {"BAD": dict(valore=1500.0, costo=1000.0), "GOOD": dict(valore=1000.0)}
+        plan = self.adv.transition_plan(picks, out, held, {"BAD": dict(classe="Azione")}, dict(importo_minimo_eur=1000), {}, 1500.0, date(2026, 12, 11))
+        ph = {o["t"]: o["fase"] for f in plan["fasi"] for o in f["ordini"] if o["tipo"] == "vendita"}
+        self.assertEqual(ph, {"BAD": 1, "GOOD": 3})                     # la posizione buona si rivaluta al trimestre
+        bad = next(o for f in plan["fasi"] for o in f["ordini"] if o["t"] == "BAD")
+        self.assertEqual(bad["imposta"], 130.0)                          # 26% di 500 di plusvalenza
+        self.assertGreaterEqual(plan["liquidita_residua"], -1)          # gli acquisti non superano le risorse
+
     def test_buy_range(self):
         tm = dict(prezzo=100.0, vol60=0.2, vol1a=0.2, sma50=95.0)
         lv = dict(invalidazione=92.0, obiettivo=115.0, obiettivo_analisti=None)

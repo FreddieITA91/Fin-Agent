@@ -120,7 +120,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                 p["alternativa"] = x["alternativa"]
                 p["livelli"] = x["livelli"]
     Adv.TUNING_PATH = tuning_path(state)
-    advice = Adv.build(results, series, meta, profile, target, reg, port)
+    advice = Adv.build(results, series, meta, profile, target, reg, port, now.date())
     roles = {p["t"]: p["ruolo"] for p in advice["portafoglio"]}
     for x in results:
         x["consulente"] = roles.get(x["t"])

@@ -288,8 +288,20 @@ def weights_at(pp: Prepared, i, P, tgt, held_sats):
     return {t: v / tot for t, v in w.items() if v > 1e-6}, sats, reg
 
 
-def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False):
-    """Valore giornaliero del portafoglio in euro, ribilanciato ogni P['ribilancia'] sedute."""
+TAX = 0.26        # plusvalenze (redditi diversi e di capitale)
+TAX_GOV = 0.125   # ETF di titoli di Stato (approssimazione: tutta la quota governativa)
+
+
+def tax_rate(mk, t):
+    m = mk.meta.get(t, {})
+    return TAX_GOV if m.get("gruppo") == "Obbligazioni governative" else TAX
+
+
+def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, taxes=True):
+    """Valore giornaliero del portafoglio in euro, ribilanciato ogni P['ribilancia'] sedute.
+    Con taxes=True ogni vendita in guadagno paga l'imposta italiana alla data (costo medio di carico);
+    le minusvalenze sulle azioni compensano le plusvalenze azionarie della stessa operazione, quelle sugli
+    ETF no (redditi di capitale contro redditi diversi). Le plusvalenze non realizzate restano differite."""
     mk = pp.mk
     step = P["ribilancia"] // 21
     dates = [d for d in pp.dates if (start is None or d >= start) and (end is None or d < end)][::step]
@@ -299,10 +311,37 @@ def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False):
     vals = [1.0]
     days = [dates[0]]
     held, cur_w, value, turnover, history = [], {}, 1.0, 0.0, []
+    basis, tax_paid = {}, 0.0  # costo di carico in euro (stessa scala di value)
     for a, b in zip(dates, dates[1:] + [last]):
         w, held, reg = weights_at(pp, a, P, tgt, held)
+        band = P.get("banda", 0)
+        if band and cur_w:  # banda di tolleranza: chi è vicino al suo peso non si tocca (meno costi e tasse)
+            keep = {t: cur_w[t] for t in w if t in cur_w and abs(cur_w[t] - w[t]) <= band * w[t]}
+            rest = {t: v for t, v in w.items() if t not in keep}
+            free, tot = 1 - sum(keep.values()), sum(rest.values())
+            if keep and rest and tot > 0 and free > 0:
+                w = dict(keep, **{t: v * free / tot for t, v in rest.items()})
         trade = sum(abs(w.get(t, 0) - cur_w.get(t, 0)) for t in set(w) | set(cur_w))
         turnover += trade / 2
+        if taxes:
+            stock_net, tax = 0.0, 0.0
+            for t in set(w) | set(cur_w):
+                pos, new = value * cur_w.get(t, 0), value * w.get(t, 0)
+                if new < pos - 1e-12 and pos > 0:
+                    gain = (pos - new) * (1 - basis.get(t, pos) / pos)
+                    basis[t] = basis.get(t, pos) * new / pos
+                    if mk.meta.get(t, {}).get("classe") == "Azione":
+                        stock_net += gain
+                    elif gain > 0:
+                        tax += gain * tax_rate(mk, t)
+                elif new > pos:
+                    basis[t] = basis.get(t, 0.0) + (new - pos)
+            tax += max(0.0, stock_net) * TAX
+            if tax:
+                tax_paid += tax / value
+                for t in basis:
+                    basis[t] *= 1 - tax / value
+                value -= tax
         value *= 1 - cost * trade
         ts = list(w)
         cols = [mk.col[t] for t in ts]
@@ -319,7 +358,8 @@ def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False):
         if log:
             history.append(dict(data=mk.days[a], regime=reg, satelliti=list(held), pesi={t: round(v, 4) for t, v in w.items()}))
     years = (len(vals) - 1) / 252
-    return dict(v=np.array(vals), i=np.array(days), turnover=turnover / years if years else 0, storia=history)
+    return dict(v=np.array(vals), i=np.array(days), turnover=turnover / years if years else 0, storia=history,
+                tasse=tax_paid / years if years else 0)
 
 
 def metrics(sim, mk: Market):
@@ -341,7 +381,7 @@ def metrics(sim, mk: Market):
                 sharpe=float(r.mean() / r.std() * math.sqrt(252)) if r.std() > 0 else None,
                 w3_med=float(np.median([x[0] for x in w3])) if w3 else None, w3_p10=float(np.percentile([x[0] for x in w3], 10)) if w3 else None,
                 w3_dd_med=float(np.median([x[1] for x in w3])) if w3 else None, peggior_anno=float(worst12) if worst12 is not None else None,
-                rotazione=float(sim["turnover"]), dal=mk.days[int(sim["i"][0])], al=mk.days[int(sim["i"][-1])])
+                rotazione=float(sim["turnover"]), tasse_annue=float(sim.get("tasse", 0)), dal=mk.days[int(sim["i"][0])], al=mk.days[int(sim["i"][-1])])
 
 
 def crisis_returns(sim, mk: Market):
@@ -359,10 +399,10 @@ def crisis_returns(sim, mk: Market):
 # ------------------------------------------------------------------ taratura
 
 LIMITS = {"basso": dict(dd=0.18, vol=0.08), "medio": dict(dd=0.25, vol=0.11), "alto": dict(dd=0.33, vol=0.15)}
-GRID = dict(satelliti=[0.0, 0.1, 0.2, 0.3, 0.4], n=[3, 5, 8], ingresso=[60, 75, 90], uscita=[None, 40, 60], trend=[False, True],
+GRID = dict(satelliti=[0.0, 0.1, 0.2, 0.3, 0.4], n=[3, 5, 8], ingresso=[60, 75, 90], uscita=[None, 40, 60], banda=[0, 0.25, 0.5], trend=[False, True],
             ribilancia=[21, 63], tattica=[0, 5, 10], obbligazioni=[(1, "forza"), (2, "forza"), (2, "fisso")])
-BASELINE = dict(satelliti=0.2, n=5, ingresso=75, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=(2, "forza"))
-PASSIVE = dict(satelliti=0.0, n=3, ingresso=90, uscita=None, trend=False, ribilancia=21, tattica=0, obbligazioni=(2, "fisso"))
+BASELINE = dict(satelliti=0.2, n=5, ingresso=75, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=(2, "forza"), banda=0)
+PASSIVE = dict(satelliti=0.0, n=3, ingresso=90, uscita=None, trend=False, ribilancia=21, tattica=0, obbligazioni=(2, "fisso"), banda=0)
 
 
 def canon(P):

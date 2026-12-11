@@ -53,7 +53,8 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         if p["ticker"] not in meta:
             meta[p["ticker"]] = dict(t=p["ticker"], nome=p.get("nome", p["ticker"]), classe=p.get("classe", "Azione"),
                                      gruppo=p.get("gruppo", "Altri in portafoglio"), area=p.get("area", ""),
-                                     settore=p.get("settore", ""), bench=p.get("bench", "ACWI"), ue=True, extra=True)
+                                     settore=p.get("settore", ""), bench=p.get("bench", "ACWI"), ue=p.get("ue", True), extra=True,
+                                     diversificato=bool(p.get("diversificato")))
     held = {p["ticker"] for p in portfolio.get("posizioni", [])}
     tickers = list(meta)
     themes_cfg = load_json(ROOT / "fa_themes.json", {})
@@ -103,7 +104,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     # ------------------------------------------------ 4. decisione: giudizio per strumento
     tc = time.time()
     target = Adv.target_allocation(profile)
-    pre = P.analyze(portfolio, series, meta, {}, profile, target) if held else None
+    pre = P.analyze(portfolio, series, meta, {}, profile, target, quotes) if held else None
     port_weights = {p["t"]: p["peso"] for p in pre["posizioni"]} if pre else {}
     results = D.run(rows, comp, meta, profile, held, port_weights)
     judg = {x["t"]: dict(giudizio=x["giudizio"], punteggio=x["punteggio"], salute=x["salute"]) for x in results}
@@ -111,7 +112,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
 
     # ------------------------------------------------ 5. consulente: portafoglio modello
     tc = time.time()
-    port = P.analyze(portfolio, series, meta, judg, profile, target) if (held or portfolio.get("liquidita_eur")) else None
+    port = P.analyze(portfolio, series, meta, judg, profile, target, quotes) if (held or portfolio.get("liquidita_eur")) else None
     if port:
         for p in port["posizioni"]:
             x = next((r for r in results if r["t"] == p["t"]), None)

@@ -29,7 +29,7 @@ def to_eur(value, ccy, series, day=None):
     return value / r if r else None
 
 
-def analyze(portfolio, series, meta, judgments, profile, target):
+def analyze(portfolio, series, meta, judgments, profile, target, quotes=None):
     positions = []
     total = cash = float(portfolio.get("liquidita_eur") or 0)
     gaps = []
@@ -37,6 +37,12 @@ def analyze(portfolio, series, meta, judgments, profile, target):
         t = p["ticker"]
         s = series.get(t)
         m = meta.get(t, {})
+        qt = (quotes or {}).get(t) or {}
+        if not s and qt.get("regularMarketPrice"):  # quotazione recente (es. IPO): storico troppo breve per l'analisi
+            px0 = float(qt["regularMarketPrice"])
+            prev0 = qt.get("regularMarketPreviousClose") or px0
+            s = {"p": [float(prev0), px0], "d": [None, None], "valuta": qt.get("currency")}
+            gaps.append(f"{t}: storico troppo breve, valutato all'ultimo prezzo senza analisi")
         if not s:
             gaps.append(f"{t}: prezzo non disponibile")
             continue
@@ -101,7 +107,9 @@ def portfolio_risk(positions, series, total):
         return None
     rets = {}
     for p in positions:
-        s = series[p["t"]]
+        s = series.get(p["t"])
+        if not s or len(s["d"]) < 60:  # quotazione troppo recente: esclusa dalla stima del rischio
+            continue
         d, c = s["d"][-253:], s["c"][-253:]
         rets[p["t"]] = {d[i]: c[i] / c[i - 1] - 1 for i in range(1, len(c))}
     days = sorted(set.intersection(*(set(r) for r in rets.values()))) if rets else []

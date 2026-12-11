@@ -264,6 +264,12 @@ def build(results, series, meta, profile, target, regime, port=None):
                           ter=(x["fondamentali"] or {}).get("costo_annuo"), volatilita=x["tecnico"]["vol1a"],
                           in_portafoglio=x["t"] in held))
 
+    def drop_held(group, chosen, why):
+        for y in group:
+            if y["t"] in held and y is not chosen:
+                discarded.append(dict(t=y["t"], nome=y["nome"], punteggio=y["punteggio"], giudizio=y["giudizio"],
+                                      motivo=f"{why}: {chosen['t']} ha merito maggiore ({chosen['punteggio']:.0f} contro {y['punteggio']:.0f})"))
+
     used = 0
     liq_w = tgt.get("Liquidità e monetario", 0) / 100
     gold_w = tgt.get("Materie prime e oro", 0) / 100
@@ -275,6 +281,7 @@ def build(results, series, meta, profile, target, regime, port=None):
         x = max(by_macro["Liquidità e monetario"], key=rank)
         pick(x, "Liquidità", liq_w, "rende il tasso a breve dell'euro con rischio minimo; riserva per gli acquisti a rate")
         used += 1
+        drop_held(by_macro["Liquidità e monetario"], x, "per la liquidità basta un solo strumento")
     else:
         cash_left += liq_w
     # oro e materie prime
@@ -282,6 +289,7 @@ def build(results, series, meta, profile, target, regime, port=None):
         x = max(by_macro["Materie prime e oro"], key=rank)
         pick(x, "Oro e materie prime", gold_w, "diversifica rispetto ad azioni e obbligazioni nelle fasi di stress")
         used += 1
+        drop_held(by_macro["Materie prime e oro"], x, "per oro e materie prime il modello tiene un solo strumento")
     else:
         eq_w += gold_w if gold_w and not by_macro.get("Materie prime e oro") else 0
         cash_left += gold_w if by_macro.get("Materie prime e oro") else 0
@@ -338,13 +346,28 @@ def build(results, series, meta, profile, target, regime, port=None):
                 return x["giudizio"] not in ("Vendi", "Evita", "Non adatto") and (x.get("forza_relativa") or 0) >= exit_at and x["punteggio"] >= 54
             return x["giudizio"] in ("Compra", "Accumula") and (x.get("forza_relativa") or 0) >= par["ingresso"]
         sat_pool = sorted([x for x in eq if eligible(x)], key=lambda x: -rank(x))
+        for x in eq:  # per le posizioni attuali escluse, il motivo esplicito
+            if x["t"] not in held or x in sat_pool or x in core_c:
+                continue
+            fr = x.get("forza_relativa") or 0
+            if not trend_ok(x):
+                why = "prezzo sotto la media a 200 sedute: il modello tiene satelliti solo in tendenza positiva"
+            elif x["giudizio"] in ("Vendi", "Evita", "Non adatto"):
+                why = f"giudizio {x['giudizio']}"
+            elif fr < exit_at:
+                why = f"forza relativa al {fr:.0f}° percentile, sotto la soglia di permanenza ({exit_at}°)"
+            else:
+                why = f"punteggio {x['punteggio']:.0f}, sotto il minimo di 54 per restare satellite"
+            discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=why))
         sectors = set()
         for x in sat_pool:
             if len(sats) >= n_sat:
-                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo="posti satellite esauriti"))
+                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=f"posti satellite esauriti: {', '.join(y['t'] for y in sats)} hanno merito maggiore"))
                 continue
             if x["settore"] and x["settore"] in sectors:
-                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=f"settore {x['settore'].lower()} già rappresentato"))
+                holder = next(y for y in sats if y["settore"] == x["settore"])
+                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"],
+                                      motivo=f"settore {x['settore'].lower()} già rappresentato da {holder['t']} (merito {rank(holder):.0f} contro {rank(x):.0f}; il modello tiene un satellite per settore)"))
                 continue
             rc = rets.corr(core[0]["t"], x["t"])
             if rc > 0.92:
@@ -410,24 +433,37 @@ def build(results, series, meta, profile, target, regime, port=None):
             continue
         x = next((r for r in results if r["t"] == t), None)
         g = (x or {}).get("giudizio")
-        same = next((p for p in picks if p["macro"] == h.get("macro") and p["ruolo"] != "Base azionaria"), None) \
-            or next((p for p in picks if p["macro"] == h.get("macro")), None)
+        # sostituto: stesso settore tra i satelliti, altrimenti lo strumento del modello con lo stesso ruolo
+        # (per le azioni la base azionaria, che assorbe il peso liberato)
+        same = (next((p for p in picks if p["ruolo"] == "Satellite" and h.get("settore") and p["settore"] == h.get("settore")), None)
+                or next((p for p in picks if p["macro"] == h.get("macro") and p["ruolo"] != "Satellite"), None)
+                or next((p for p in picks if p["macro"] == h.get("macro")), None))
+        why = next((d["motivo"] for d in discarded if d["t"] == t), None)
+        if why is None:
+            why = ("storico troppo breve per l'analisi: decidere quando avrà almeno qualche mese di quotazioni" if x is None
+                   else (x.get("motivo") or "non adatto al profilo") if (not x["ue"] or x["adeguatezza"] < 35) else "escluso dal profilo")
         if g == "Vendi":
             act = "Vendere"
+        elif x is None:
+            act = "Tenere senza aumentare"
         elif same:
-            act = f"Sostituire gradualmente con {same['t']}"
+            act = f"Spostare gradualmente su {same['t']}"
         elif g in ("Alleggerisci", "Evita", "Non adatto"):
             act = "Ridurre gradualmente"
         else:
             act = "Tenere senza aumentare"
+        good = g in ("Compra", "Accumula", "Mantieni")
+        spiegazione = (f"Giudizio del singolo strumento «{g}» ({(x or {}).get('punteggio', 0):.0f}), ma il consulente non lo tiene nel modello: {why}."
+                       if good else f"{why[0].upper()}{why[1:]}." if why else "")
         out_model.append(dict(t=t, nome=h["nome"], valore=h["valore"], peso=h["peso"], giudizio=g, azione=act,
                               sostituto=same["t"] if same else None, punteggio=(x or {}).get("punteggio"),
                               punteggio_sostituto=same["punteggio"] if same else None,
-                              motivo=(x or {}).get("motivo") or "strumento non analizzato"))
+                              ruolo_sostituto=same["ruolo"] if same else None, motivo=spiegazione,
+                              motivo_strumento=(x or {}).get("motivo") or "strumento non analizzato"))
     buys = sum(p["differenza"] for p in picks if p["differenza"] > 0)
-    sells = -sum(p["differenza"] for p in picks if p["differenza"] < 0) + sum(o["valore"] for o in out_model)
+    sells = -sum(p["differenza"] for p in picks if p["differenza"] < 0) + sum(o["valore"] for o in out_model if not o["azione"].startswith("Tenere"))
     movimenti = dict(acquisti=round(buys, 2), vendite=round(sells, 2), liquidita=(port or {}).get("liquidita", 0.0),
-                     operazioni=sum(1 for p in picks if p["azione"] != "Mantenere") + len(out_model))
+                     operazioni=sum(1 for p in picks if p["azione"] != "Mantenere") + sum(1 for o in out_model if not o["azione"].startswith("Tenere")))
     model_w = {p["t"]: p["peso"] for p in picks}
     stats = simulate(rets, model_w)
     crisi = crisis_replay(rets, model_w)

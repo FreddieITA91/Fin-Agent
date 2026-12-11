@@ -9,6 +9,7 @@ Cruscotto personale di supporto alle decisioni di investimento. Ogni mattina, pr
 | Analisi | `fa_analysis.py` | Solo misure: trend, momentum, volatilità, ribassi, RSI, beta, forza rispetto al benchmark; valutazione, qualità, crescita e consenso in percentili; tono delle notizie. |
 | Confronto | `fa_compare.py` | Forza relativa in percentile dentro la famiglia, collaudo storico delle probabilità, quattro strategie messe alla prova su ogni strumento (scelta sul primo 60% dello storico, verifica sul resto), regime di mercato. |
 | Decisione | `fa_decision.py` | Giudizio per strumento (Compra/Osserva/Evita, oppure Accumula/Mantieni/Alleggerisci/Vendi se in portafoglio) da salute, opportunità, adeguatezza al profilo, regime e strategia; livelli di invalidazione e obiettivo; **fascia di acquisto**: sopra il limite superiore «Compra» diventa «Osserva» finché il prezzo non rientra. |
+| Importazione | `fa_import.py` | Legge l'estratto PDF «Patrimonio netto» di Trade Republic caricato in `estratti/` del repository privato: quantità, ISIN, liquidità; aggiorna `config/portafoglio.json` conservando prezzi di carico e note, registra le variazioni (operazioni manuali), segnala gli abbinamenti ISIN→ticker nuovi da verificare e cancella il PDF. |
 | Consulente | `fa_advisor.py`, `fa_portfolio.py` | Dall'allocazione del profilo a un portafoglio modello di pochi strumenti (da 4 a 12 secondo il capitale): base azionaria mondiale, satelliti scelti tra i migliori «Compra» (uno per settore, poco correlati), una o due obbligazioni, oro o materie prime, monetario. Piano di transizione in tre fasi (subito; entro 4-6 settimane; al ribilanciamento trimestrale per le posizioni buone fuori modello) finanziato dalle vendite, con commissioni e imposte stimate e soglia minima di intervento; controllo del rischio rispetto ai limiti del profilo; simulazione storica e prova nelle crisi; motivo esplicito per ogni strumento scartato o posizione fuori modello. Il resto dell'universo resta in osservazione. |
 | Stress test e taratura | `fa_backtest.py` → `fa_tuning.json` | Riapplica le regole del consulente mese per mese dal 2011 (solo prezzi noti a ogni data, costi e imposte italiane sulle plusvalenze realizzate inclusi, banda di tolleranza sui pesi) su migliaia di combinazioni di parametri per ciascun livello di rischio; sceglie la combinazione più robusta (rendimento tipico e peggiore su 3 anni, limiti di ribasso e volatilità, altopiano stabile, verifica anche con soli ETF), con verifica in avanti, crisi e sensibilità. Gira in automatico il primo lunedì del mese (risultato nello stato privato) o dal pulsante *Run workflow* con «taratura». Richiede numpy. |
 | Verifica | `fa_ledger.py` | Registro dei giudizi scritto prima dell'esito e confrontato con i prezzi a 5, 20 e 60 sedute. |
@@ -63,3 +64,11 @@ python -m http.server --directory site
 Dati gratuiti, possibili ritardi o errori. La componente fondamentale non è collaudata sul passato (lo storico dei bilanci non è gratuito). Le probabilità sono frequenze osservate sul passato, non previsioni garantite. Non è consulenza finanziaria: i giudizi sono l'esito automatico di regole dichiarate.
 
 La versione precedente del cruscotto è in `legacy/`.
+
+## Aggiornare il portafoglio dopo operazioni manuali
+
+1. Scarica dall'app Trade Republic il PDF *Estratto del patrimonio netto*.
+2. Caricalo in `estratti/` nel repository privato dello stato (GitHub: *Add file → Upload files → Commit changes*).
+3. Avvia il ciclo (*Actions → FinAgent → Run workflow*). La scheda «Portafoglio» mostra le variazioni rilevate; la scheda «Consulente» ricalcola il piano.
+
+Il prezzo medio di carico non è nell'estratto: si aggiunge a mano in `config/portafoglio.json` (`"prezzo_medio"`) e viene conservato alle importazioni successive.

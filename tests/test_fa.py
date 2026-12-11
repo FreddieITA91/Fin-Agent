@@ -302,5 +302,53 @@ class Advisor(unittest.TestCase):
         self.assertFalse(stretched["dentro"])
 
 
+class ImportTest(unittest.TestCase):
+    TEXT = """ESTRATTO DEL PATRIMONIO NETTO
+al giorno 15.01.2027
+PORTAFOGLIO VALORE IN EUR
+Conto titoli 1.500,00
+Liquidità 250,50
+CONTO TITOLI
+10,5 pezzi FTSE Developed World USD (Acc)
+ISIN: IE00BK5BQV03
+Conto titoli in Germania
+100,00
+15.01.2027
+1.050,00
+3 pezzi Nuova Spa
+Azioni nom. o.N.
+ISIN: IT0000000001
+150,00
+15.01.2027
+450,00
+NUMERO DI POSIZIONI: 2 1.500,00 EUR
+LIQUIDITÀ
+PRODOTTO SALDO
+Conto corrente 250,50 EUR
+"""
+
+    def test_parse_and_merge(self):
+        import fa_import as I
+        parsed = I.parse(self.TEXT)
+        self.assertEqual(parsed["data"], "2027-01-15")
+        self.assertEqual(parsed["liquidita"], 250.5)
+        self.assertEqual([p["quantita"] for p in parsed["posizioni"]], [10.5, 3.0])
+        prev = dict(aggiornato="2026-12-11", liquidita_eur=1000, posizioni=[
+            dict(ticker="VHVE.MI", isin="IE00BK5BQV03", quantita=8.0, prezzo_medio=90.0),
+            dict(ticker="ENI.MI", isin="IT0003132476", quantita=5.0)])
+        new = I.merge(parsed, prev, [], resolver=lambda isin, name: "NEW.MI")
+        rows = {r["isin"]: r for r in new["posizioni"]}
+        self.assertEqual(rows["IE00BK5BQV03"]["prezzo_medio"], 90.0)    # il prezzo di carico si conserva
+        self.assertEqual(rows["IT0000000001"]["ticker"], "NEW.MI")
+        kinds = {m["isin"]: m["tipo"] for m in new["variazioni"]["movimenti"]}
+        self.assertEqual(kinds, {"IE00BK5BQV03": "aumentata", "IT0000000001": "nuova", "IT0003132476": "chiusa"})
+        self.assertEqual(len(new["da_verificare"]), 1)
+
+    def test_parse_rejects_incomplete(self):
+        import fa_import as I
+        with self.assertRaises(ValueError):
+            I.parse(self.TEXT.replace("NUMERO DI POSIZIONI: 2", "NUMERO DI POSIZIONI: 3"))
+
+
 if __name__ == "__main__":
     unittest.main()

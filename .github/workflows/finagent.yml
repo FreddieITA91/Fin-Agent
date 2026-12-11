@@ -59,11 +59,18 @@ jobs:
 
       - name: Install dependencies
         if: steps.check.outputs.ready == 'true'
-        run: python3 -m pip install --quiet "cryptography>=42"
+        run: python3 -m pip install --quiet "cryptography>=42" "pypdf>=4"
 
       - name: Offline tests
         if: steps.check.outputs.ready == 'true'
         run: python3 -m unittest discover -s tests
+
+      - name: Import Trade Republic statement
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          # se in state/estratti/ c'è un nuovo PDF «Patrimonio netto», aggiorna config/portafoglio.json
+          python3 fa_import.py --state state | tee import.json
+          echo "Importazione estratto: $(cat import.json)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Monthly stress test and tuning
         if: steps.check.outputs.ready == 'true'
@@ -85,6 +92,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         env:
           FA_PAGE_KEY: ${{ secrets.FA_PAGE_KEY }}
+          FA_STATE_REPOSITORY: ${{ secrets.FA_STATE_REPOSITORY }}
         run: |
           python3 fa_run.py --state state --site site | tee run.json
           test -s site/data.enc
@@ -97,9 +105,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add storico $( [ -d scanner ] && echo scanner ) $( [ -d taratura ] && echo taratura )
+          git add -A   # .gitignore esclude la cache; include portafoglio aggiornato e PDF importati (cancellati)
           if git diff --cached --quiet; then echo "registro invariato"; exit 0; fi
-          git commit -q -m "Registro giudizi e scanner $(date -u +%F)"
+          git commit -q -m "Registro giudizi, scanner e portafoglio $(date -u +%F)"
           for i in 1 2 3 4; do git push -q && exit 0; sleep $((i*5)); git pull -q --rebase; done
           exit 1
 

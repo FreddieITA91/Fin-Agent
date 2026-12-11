@@ -20,7 +20,8 @@
    "bench": "ACWI",
    "ue": false,
    "equivalente_ue": "ISAC.MI",
-   "diversificato": true
+   "diversificato": true,
+   "isin": "US4642882579"
   },
   {
    "t": "SWDA.MI",
@@ -31,7 +32,8 @@
    "settore": "",
    "bench": "ACWI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00B4L5Y983"
   },
   {
    "t": "VWCE.DE",
@@ -42,7 +44,8 @@
    "settore": "",
    "bench": "ACWI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00BK5BQT80"
   },
   {
    "t": "ISAC.MI",
@@ -53,7 +56,8 @@
    "settore": "",
    "bench": "ACWI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00B6R52259"
   },
   {
    "t": "SPY",
@@ -65,7 +69,8 @@
    "bench": "SPY",
    "ue": false,
    "equivalente_ue": "CSSPX.MI",
-   "diversificato": true
+   "diversificato": true,
+   "isin": "US78462F1030"
   },
   {
    "t": "QQQ",
@@ -76,7 +81,8 @@
    "settore": "",
    "bench": "SPY",
    "ue": false,
-   "equivalente_ue": "CSNDX.MI"
+   "equivalente_ue": "CSNDX.MI",
+   "isin": "US46090E1038"
   },
   {
    "t": "IWM",
@@ -86,7 +92,8 @@
    "area": "USA",
    "settore": "",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US4642876555"
   },
   {
    "t": "CSSPX.MI",
@@ -97,7 +104,8 @@
    "settore": "",
    "bench": "SPY",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00B5BMR087"
   },
   {
    "t": "CSNDX.MI",
@@ -107,7 +115,8 @@
    "area": "USA",
    "settore": "",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "IE00B53SZB19"
   },
   {
    "t": "VGK",
@@ -119,7 +128,8 @@
    "bench": "VGK",
    "ue": false,
    "equivalente_ue": "MEUD.PA",
-   "diversificato": true
+   "diversificato": true,
+   "isin": "US9220428745"
   },
   {
    "t": "FEZ",
@@ -130,7 +140,8 @@
    "settore": "",
    "bench": "VGK",
    "ue": false,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "US78463X2027"
   },
   {
    "t": "MEUD.PA",
@@ -141,7 +152,8 @@
    "settore": "",
    "bench": "VGK",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "LU0908500753"
   },
   {
    "t": "EXV1.DE",
@@ -151,7 +163,8 @@
    "area": "Europa",
    "settore": "Finanza",
    "bench": "VGK",
-   "ue": true
+   "ue": true,
+   "isin": "DE000A0F5UJ7"
   },
   {
    "t": "EEM",
@@ -163,7 +176,8 @@
    "bench": "EEM",
    "ue": false,
    "equivalente_ue": "EIMI.MI",
-   "diversificato": true
+   "diversificato": true,
+   "isin": "US4642872349"
   },
   {
    "t": "EIMI.MI",
@@ -174,7 +188,8 @@
    "settore": "",
    "bench": "EEM",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00BKM4GZ66"
   },
   {
    "t": "EWJ",
@@ -184,7 +199,8 @@
    "area": "Asia/Emergenti",
    "settore": "",
    "bench": "EEM",
-   "ue": false
+   "ue": false,
+   "isin": "US4642868487"
   },
   {
    "t": "MCHI",
@@ -194,7 +210,8 @@
    "area": "Asia/Emergenti",
    "settore": "",
    "bench": "EEM",
-   "ue": false
+   "ue": false,
+   "isin": "US46429B6719"
   },
   {
    "t": "INDA",
@@ -204,7 +221,8 @@
    "area": "Asia/Emergenti",
    "settore": "",
    "bench": "EEM",
-   "ue": false
+   "ue": false,
+   "isin": "US46429B5984"
   },
   {
    "t": "EWZ",
@@ -214,7 +232,8 @@
    "area": "Asia/Emergenti",
    "settore": "",
    "bench": "EEM",
-   "ue": false
+   "ue": false,
+   "isin": "US4642864007"
   },
   {
    "t": "XLK",
@@ -224,7 +243,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y8030"
   },
   {
    "t": "SMH",
@@ -234,7 +254,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US92189F6768"
   },
   {
    "t": "XLF",
@@ -244,7 +265,8 @@
    "area": "USA",
    "settore": "Finanza",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y6059"
   },
   {
    "t": "XLE",
@@ -254,7 +276,8 @@
    "area": "USA",
    "settore": "Energia",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y5069"
   },
   {
    "t": "XLV",
@@ -264,7 +287,8 @@
    "area": "USA",
    "settore": "Salute",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y2090"
   },
   {
    "t": "XLI",
@@ -274,7 +298,8 @@
    "area": "USA",
    "settore": "Industria",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y7040"
   },
   {
    "t": "XLY",
@@ -284,7 +309,8 @@
    "area": "USA",
    "settore": "Consumi discrezionali",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y4070"
   },
   {
    "t": "XLP",
@@ -294,7 +320,8 @@
    "area": "USA",
    "settore": "Consumi di base",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y3080"
   },
   {
    "t": "XLU",
@@ -304,7 +331,8 @@
    "area": "USA",
    "settore": "Utility",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y8865"
   },
   {
    "t": "XLB",
@@ -314,7 +342,8 @@
    "area": "USA",
    "settore": "Materiali",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y1001"
   },
   {
    "t": "XLRE",
@@ -324,7 +353,8 @@
    "area": "USA",
    "settore": "Immobiliare",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y8600"
   },
   {
    "t": "XLC",
@@ -334,7 +364,8 @@
    "area": "USA",
    "settore": "Comunicazioni",
    "bench": "SPY",
-   "ue": false
+   "ue": false,
+   "isin": "US81369Y8527"
   },
   {
    "t": "REMX",
@@ -355,7 +386,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": false,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "US4642874576"
   },
   {
    "t": "IEF",
@@ -366,7 +398,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": false,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "US4642874402"
   },
   {
    "t": "TLT",
@@ -376,7 +409,8 @@
    "area": "USA",
    "settore": "",
    "bench": "AGGH.MI",
-   "ue": false
+   "ue": false,
+   "isin": "US4642874329"
   },
   {
    "t": "SEGA.MI",
@@ -387,7 +421,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00B4WXJJ64"
   },
   {
    "t": "IBGS.MI",
@@ -398,7 +433,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00B14X4Q57"
   },
   {
    "t": "IBGM.MI",
@@ -409,7 +445,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00B1FZS806"
   },
   {
    "t": "IBGL.MI",
@@ -419,7 +456,8 @@
    "area": "Eurozona",
    "settore": "",
    "bench": "AGGH.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00B1FZS913"
   },
   {
    "t": "X13E.MI",
@@ -430,7 +468,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "LU0290356871"
   },
   {
    "t": "AGGH.MI",
@@ -441,7 +480,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00BDBRDM35"
   },
   {
    "t": "BNDX",
@@ -453,7 +493,8 @@
    "bench": "AGGH.MI",
    "ue": false,
    "equivalente_ue": "AGGH.MI",
-   "diversificato": true
+   "diversificato": true,
+   "isin": "US92203J4076"
   },
   {
    "t": "LQD",
@@ -464,7 +505,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": false,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "US4642872422"
   },
   {
    "t": "HYG",
@@ -474,7 +516,8 @@
    "area": "USA",
    "settore": "",
    "bench": "AGGH.MI",
-   "ue": false
+   "ue": false,
+   "isin": "US4642885135"
   },
   {
    "t": "IEAC.MI",
@@ -485,7 +528,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00B3F81R35"
   },
   {
    "t": "IHYG.MI",
@@ -495,7 +539,8 @@
    "area": "Eurozona",
    "settore": "",
    "bench": "AGGH.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00B66F4759"
   },
   {
    "t": "EMB",
@@ -506,7 +551,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": false,
-   "equivalente_ue": "EMBE.MI"
+   "equivalente_ue": "EMBE.MI",
+   "isin": "US4642882819"
   },
   {
    "t": "EMBE.MI",
@@ -516,7 +562,8 @@
    "area": "Emergenti",
    "settore": "",
    "bench": "AGGH.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00B9M6RS56"
   },
   {
    "t": "TIP",
@@ -527,7 +574,8 @@
    "settore": "",
    "bench": "AGGH.MI",
    "ue": false,
-   "equivalente_ue": "ITPS.MI"
+   "equivalente_ue": "ITPS.MI",
+   "isin": "US4642871762"
   },
   {
    "t": "IBCI.MI",
@@ -537,7 +585,8 @@
    "area": "Eurozona",
    "settore": "",
    "bench": "AGGH.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00B0M62X26"
   },
   {
    "t": "ITPS.MI",
@@ -547,7 +596,8 @@
    "area": "USA",
    "settore": "",
    "bench": "AGGH.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00B1FZSC47"
   },
   {
    "t": "XEON.MI",
@@ -558,7 +608,8 @@
    "settore": "",
    "bench": "XEON.MI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "LU0290358497"
   },
   {
    "t": "GLD",
@@ -569,7 +620,8 @@
    "settore": "",
    "bench": "DBC",
    "ue": false,
-   "equivalente_ue": "SGLD.MI"
+   "equivalente_ue": "SGLD.MI",
+   "isin": "US78463V1070"
   },
   {
    "t": "SGLD.MI",
@@ -579,7 +631,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "DBC",
-   "ue": true
+   "ue": true,
+   "isin": "IE00B579F325"
   },
   {
    "t": "SLV",
@@ -589,7 +642,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "DBC",
-   "ue": false
+   "ue": false,
+   "isin": "US46428Q1094"
   },
   {
    "t": "USO",
@@ -599,7 +653,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "DBC",
-   "ue": false
+   "ue": false,
+   "isin": "US91232N2071"
   },
   {
    "t": "CPER",
@@ -619,7 +674,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "DBC",
-   "ue": false
+   "ue": false,
+   "isin": "US73936B4086"
   },
   {
    "t": "DBC",
@@ -629,7 +685,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "DBC",
-   "ue": false
+   "ue": false,
+   "isin": "US73935S1050"
   },
   {
    "t": "UUP",
@@ -639,7 +696,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "UUP",
-   "ue": false
+   "ue": false,
+   "isin": "US46141D2036"
   },
   {
    "t": "FXE",
@@ -649,7 +707,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "UUP",
-   "ue": false
+   "ue": false,
+   "isin": "US46138K1034"
   },
   {
    "t": "FXY",
@@ -659,7 +718,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "UUP",
-   "ue": false
+   "ue": false,
+   "isin": "US46138W1071"
   },
   {
    "t": "IBIT",
@@ -669,7 +729,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "IBIT",
-   "ue": false
+   "ue": false,
+   "isin": "US46438F1012"
   },
   {
    "t": "AAPL",
@@ -679,7 +740,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US0378331005"
   },
   {
    "t": "MSFT",
@@ -689,7 +751,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US5949181045"
   },
   {
    "t": "NVDA",
@@ -699,7 +762,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US67066G1040"
   },
   {
    "t": "AVGO",
@@ -709,7 +773,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US11135F1012"
   },
   {
    "t": "AMD",
@@ -719,7 +784,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US0079031078"
   },
   {
    "t": "ORCL",
@@ -729,7 +795,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US68389X1054"
   },
   {
    "t": "ADBE",
@@ -739,7 +806,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US00724F1012"
   },
   {
    "t": "CRM",
@@ -749,7 +817,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US79466L3024"
   },
   {
    "t": "CSCO",
@@ -759,7 +828,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US17275R1023"
   },
   {
    "t": "INTC",
@@ -769,7 +839,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US4581401001"
   },
   {
    "t": "QCOM",
@@ -779,7 +850,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US7475251036"
   },
   {
    "t": "IBM",
@@ -789,7 +861,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US4592001014"
   },
   {
    "t": "FTNT",
@@ -799,7 +872,8 @@
    "area": "USA",
    "settore": "Tecnologia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US34959E1091"
   },
   {
    "t": "GOOGL",
@@ -809,7 +883,8 @@
    "area": "USA",
    "settore": "Comunicazioni",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US02079K3059"
   },
   {
    "t": "META",
@@ -819,7 +894,8 @@
    "area": "USA",
    "settore": "Comunicazioni",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US30303M1027"
   },
   {
    "t": "NFLX",
@@ -829,7 +905,8 @@
    "area": "USA",
    "settore": "Comunicazioni",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US64110L1061"
   },
   {
    "t": "DIS",
@@ -839,7 +916,8 @@
    "area": "USA",
    "settore": "Comunicazioni",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US2546871060"
   },
   {
    "t": "AMZN",
@@ -849,7 +927,8 @@
    "area": "USA",
    "settore": "Consumi discrezionali",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US0231351067"
   },
   {
    "t": "TSLA",
@@ -859,7 +938,8 @@
    "area": "USA",
    "settore": "Consumi discrezionali",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US88160R1014"
   },
   {
    "t": "HD",
@@ -869,7 +949,8 @@
    "area": "USA",
    "settore": "Consumi discrezionali",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US4370761029"
   },
   {
    "t": "MCD",
@@ -879,7 +960,8 @@
    "area": "USA",
    "settore": "Consumi discrezionali",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US5801351017"
   },
   {
    "t": "NKE",
@@ -889,7 +971,8 @@
    "area": "USA",
    "settore": "Consumi discrezionali",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US6541061031"
   },
   {
    "t": "WMT",
@@ -899,7 +982,8 @@
    "area": "USA",
    "settore": "Consumi di base",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US9311421039"
   },
   {
    "t": "COST",
@@ -909,7 +993,8 @@
    "area": "USA",
    "settore": "Consumi di base",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US22160K1051"
   },
   {
    "t": "PG",
@@ -919,7 +1004,8 @@
    "area": "USA",
    "settore": "Consumi di base",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US7427181091"
   },
   {
    "t": "KO",
@@ -929,7 +1015,8 @@
    "area": "USA",
    "settore": "Consumi di base",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US1912161007"
   },
   {
    "t": "PEP",
@@ -939,7 +1026,8 @@
    "area": "USA",
    "settore": "Consumi di base",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US7134481081"
   },
   {
    "t": "BRK-B",
@@ -949,7 +1037,8 @@
    "area": "USA",
    "settore": "Finanza",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US0846707026"
   },
   {
    "t": "JPM",
@@ -959,7 +1048,8 @@
    "area": "USA",
    "settore": "Finanza",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US46625H1005"
   },
   {
    "t": "BAC",
@@ -969,7 +1059,8 @@
    "area": "USA",
    "settore": "Finanza",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US0605051046"
   },
   {
    "t": "GS",
@@ -979,7 +1070,8 @@
    "area": "USA",
    "settore": "Finanza",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US38141G1040"
   },
   {
    "t": "V",
@@ -989,7 +1081,8 @@
    "area": "USA",
    "settore": "Finanza",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US92826C8394"
   },
   {
    "t": "MA",
@@ -999,7 +1092,8 @@
    "area": "USA",
    "settore": "Finanza",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US57636Q1040"
   },
   {
    "t": "LLY",
@@ -1009,7 +1103,8 @@
    "area": "USA",
    "settore": "Salute",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US5324571083"
   },
   {
    "t": "UNH",
@@ -1019,7 +1114,8 @@
    "area": "USA",
    "settore": "Salute",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US91324P1021"
   },
   {
    "t": "JNJ",
@@ -1029,7 +1125,8 @@
    "area": "USA",
    "settore": "Salute",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US4781601046"
   },
   {
    "t": "ABBV",
@@ -1039,7 +1136,8 @@
    "area": "USA",
    "settore": "Salute",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US00287Y1091"
   },
   {
    "t": "MRK",
@@ -1049,7 +1147,8 @@
    "area": "USA",
    "settore": "Salute",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US58933Y1055"
   },
   {
    "t": "PFE",
@@ -1059,7 +1158,8 @@
    "area": "USA",
    "settore": "Salute",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US7170811035"
   },
   {
    "t": "TMO",
@@ -1069,7 +1169,8 @@
    "area": "USA",
    "settore": "Salute",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US8835561023"
   },
   {
    "t": "XOM",
@@ -1079,7 +1180,8 @@
    "area": "USA",
    "settore": "Energia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US30231G1022"
   },
   {
    "t": "CVX",
@@ -1089,7 +1191,8 @@
    "area": "USA",
    "settore": "Energia",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US1667641005"
   },
   {
    "t": "CAT",
@@ -1099,7 +1202,8 @@
    "area": "USA",
    "settore": "Industria",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US1491231015"
   },
   {
    "t": "BA",
@@ -1109,7 +1213,8 @@
    "area": "USA",
    "settore": "Industria",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US0970231058"
   },
   {
    "t": "GE",
@@ -1119,7 +1224,8 @@
    "area": "USA",
    "settore": "Industria",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "US3696043013"
   },
   {
    "t": "ENI.MI",
@@ -1129,7 +1235,8 @@
    "area": "Italia",
    "settore": "Energia",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0003132476"
   },
   {
    "t": "TEN.MI",
@@ -1139,7 +1246,8 @@
    "area": "Italia",
    "settore": "Energia",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "LU0156801721"
   },
   {
    "t": "ENEL.MI",
@@ -1149,7 +1257,8 @@
    "area": "Italia",
    "settore": "Utility",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0003128367"
   },
   {
    "t": "SRG.MI",
@@ -1159,7 +1268,8 @@
    "area": "Italia",
    "settore": "Utility",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0003153415"
   },
   {
    "t": "TRN.MI",
@@ -1169,7 +1279,8 @@
    "area": "Italia",
    "settore": "Utility",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0003242622"
   },
   {
    "t": "HER.MI",
@@ -1179,7 +1290,8 @@
    "area": "Italia",
    "settore": "Utility",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0001250932"
   },
   {
    "t": "A2A.MI",
@@ -1189,7 +1301,8 @@
    "area": "Italia",
    "settore": "Utility",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0001233417"
   },
   {
    "t": "ISP.MI",
@@ -1199,7 +1312,8 @@
    "area": "Italia",
    "settore": "Finanza",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0000072618"
   },
   {
    "t": "UCG.MI",
@@ -1209,7 +1323,8 @@
    "area": "Italia",
    "settore": "Finanza",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0005239360"
   },
   {
    "t": "BAMI.MI",
@@ -1219,7 +1334,8 @@
    "area": "Italia",
    "settore": "Finanza",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0005218380"
   },
   {
    "t": "BPE.MI",
@@ -1229,7 +1345,8 @@
    "area": "Italia",
    "settore": "Finanza",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0000066123"
   },
   {
    "t": "MB.MI",
@@ -1239,7 +1356,8 @@
    "area": "Italia",
    "settore": "Finanza",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0000062957"
   },
   {
    "t": "BMED.MI",
@@ -1249,7 +1367,8 @@
    "area": "Italia",
    "settore": "Finanza",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0004776628"
   },
   {
    "t": "G.MI",
@@ -1259,7 +1378,8 @@
    "area": "Italia",
    "settore": "Finanza",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0000062072"
   },
   {
    "t": "PST.MI",
@@ -1269,7 +1389,8 @@
    "area": "Italia",
    "settore": "Finanza",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0003796171"
   },
   {
    "t": "NEXI.MI",
@@ -1279,7 +1400,8 @@
    "area": "Italia",
    "settore": "Finanza",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0005366767"
   },
   {
    "t": "STLAM.MI",
@@ -1289,7 +1411,8 @@
    "area": "Italia",
    "settore": "Consumi discrezionali",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "NL00150001Q9"
   },
   {
    "t": "RACE.MI",
@@ -1299,7 +1422,8 @@
    "area": "Italia",
    "settore": "Consumi discrezionali",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "NL0011585146"
   },
   {
    "t": "MONC.MI",
@@ -1309,7 +1433,8 @@
    "area": "Italia",
    "settore": "Consumi discrezionali",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0004965148"
   },
   {
    "t": "CPR.MI",
@@ -1319,7 +1444,8 @@
    "area": "Italia",
    "settore": "Consumi di base",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "NL0015435975"
   },
   {
    "t": "STMMI.MI",
@@ -1329,7 +1455,8 @@
    "area": "Italia",
    "settore": "Tecnologia",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "NL0000226223"
   },
   {
    "t": "LDO.MI",
@@ -1339,7 +1466,8 @@
    "area": "Italia",
    "settore": "Industria",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0003856405"
   },
   {
    "t": "PRY.MI",
@@ -1349,7 +1477,8 @@
    "area": "Italia",
    "settore": "Industria",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0004176001"
   },
   {
    "t": "BZU.MI",
@@ -1359,7 +1488,8 @@
    "area": "Italia",
    "settore": "Materiali",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0001347308"
   },
   {
    "t": "AMP.MI",
@@ -1369,7 +1499,8 @@
    "area": "Italia",
    "settore": "Salute",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0004056880"
   },
   {
    "t": "TIT.MI",
@@ -1379,7 +1510,8 @@
    "area": "Italia",
    "settore": "Comunicazioni",
    "bench": "FTSEMIB.MI",
-   "ue": true
+   "ue": true,
+   "isin": "IT0003497168"
   },
   {
    "t": "ASML.AS",
@@ -1389,7 +1521,8 @@
    "area": "Europa",
    "settore": "Tecnologia",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "NL0010273215"
   },
   {
    "t": "SAP.DE",
@@ -1399,7 +1532,8 @@
    "area": "Europa",
    "settore": "Tecnologia",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "DE0007164600"
   },
   {
    "t": "MC.PA",
@@ -1409,7 +1543,8 @@
    "area": "Europa",
    "settore": "Consumi discrezionali",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "FR0000121014"
   },
   {
    "t": "NESN.SW",
@@ -1419,7 +1554,8 @@
    "area": "Europa",
    "settore": "Consumi di base",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "CH0038863350"
   },
   {
    "t": "SIE.DE",
@@ -1429,7 +1565,8 @@
    "area": "Europa",
    "settore": "Industria",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "DE0007236101"
   },
   {
    "t": "AIR.PA",
@@ -1439,7 +1576,8 @@
    "area": "Europa",
    "settore": "Industria",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "NL0000235190"
   },
   {
    "t": "SAAB-B.ST",
@@ -1449,7 +1587,8 @@
    "area": "Europa",
    "settore": "Industria",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "SE0021921269"
   },
   {
    "t": "TTE.PA",
@@ -1459,7 +1598,8 @@
    "area": "Europa",
    "settore": "Energia",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "FR0000120271"
   },
   {
    "t": "NOVO-B.CO",
@@ -1469,7 +1609,8 @@
    "area": "Europa",
    "settore": "Salute",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "DK0062498333"
   },
   {
    "t": "ALV.DE",
@@ -1479,7 +1620,8 @@
    "area": "Europa",
    "settore": "Finanza",
    "bench": "MEUD.PA",
-   "ue": true
+   "ue": true,
+   "isin": "DE0008404005"
   },
   {
    "t": "XDWT.DE",
@@ -1489,7 +1631,8 @@
    "area": "Mondo",
    "settore": "Tecnologia",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BM67HT60"
   },
   {
    "t": "XDWH.DE",
@@ -1499,7 +1642,8 @@
    "area": "Mondo",
    "settore": "Salute",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BM67HK77"
   },
   {
    "t": "XDWF.DE",
@@ -1509,7 +1653,8 @@
    "area": "Mondo",
    "settore": "Finanza",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BM67HL84"
   },
   {
    "t": "XDWI.DE",
@@ -1519,7 +1664,8 @@
    "area": "Mondo",
    "settore": "Industria",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BM67HV82"
   },
   {
    "t": "XDWC.DE",
@@ -1529,7 +1675,8 @@
    "area": "Mondo",
    "settore": "Consumi discrezionali",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BM67HP23"
   },
   {
    "t": "XDWS.DE",
@@ -1539,7 +1686,8 @@
    "area": "Mondo",
    "settore": "Beni di prima necessità",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BM67HN09"
   },
   {
    "t": "XDWM.DE",
@@ -1549,7 +1697,8 @@
    "area": "Mondo",
    "settore": "Materiali",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BM67HS53"
   },
   {
    "t": "XDWU.DE",
@@ -1559,7 +1708,8 @@
    "area": "Mondo",
    "settore": "Utility",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BM67HQ30"
   },
   {
    "t": "VVSM.DE",
@@ -1569,7 +1719,8 @@
    "area": "Mondo",
    "settore": "Tecnologia",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BMC38736"
   },
   {
    "t": "WTAI.MI",
@@ -1579,7 +1730,8 @@
    "area": "Mondo",
    "settore": "Tecnologia",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BDVPNG13"
   },
   {
    "t": "RBOT.MI",
@@ -1589,7 +1741,8 @@
    "area": "Mondo",
    "settore": "Industria",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BYZK4552"
   },
   {
    "t": "DFEN.DE",
@@ -1599,7 +1752,8 @@
    "area": "Mondo",
    "settore": "Industria",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE000YYE6WK5"
   },
   {
    "t": "INRG.MI",
@@ -1609,7 +1763,8 @@
    "area": "Mondo",
    "settore": "Utility",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00B1XNHC34"
   },
   {
    "t": "URNU.DE",
@@ -1619,7 +1774,8 @@
    "area": "Mondo",
    "settore": "Energia",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE000NDWFGA5"
   },
   {
    "t": "GDX.MI",
@@ -1629,7 +1785,8 @@
    "area": "Mondo",
    "settore": "Materiali",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BQQP9F84"
   },
   {
    "t": "HEAL.MI",
@@ -1639,7 +1796,8 @@
    "area": "Mondo",
    "settore": "Salute",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BYZK4776"
   },
   {
    "t": "EXH1.DE",
@@ -1649,7 +1807,8 @@
    "area": "Europa",
    "settore": "Energia",
    "bench": "VGK",
-   "ue": true
+   "ue": true,
+   "isin": "DE000A0H08M3"
   },
   {
    "t": "IWQU.MI",
@@ -1659,7 +1818,8 @@
    "area": "Mondo",
    "settore": "",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BP3QZ601"
   },
   {
    "t": "IWVL.MI",
@@ -1669,7 +1829,8 @@
    "area": "Mondo",
    "settore": "",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BP3QZB59"
   },
   {
    "t": "IWMO.MI",
@@ -1679,7 +1840,8 @@
    "area": "Mondo",
    "settore": "",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BP3QZ825"
   },
   {
    "t": "MVOL.MI",
@@ -1689,7 +1851,8 @@
    "area": "Mondo",
    "settore": "",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00B8FHGS14"
   },
   {
    "t": "IUSN.DE",
@@ -1699,7 +1862,8 @@
    "area": "Mondo",
    "settore": "",
    "bench": "ACWI",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BF4RFH31"
   },
   {
    "t": "XDEW.DE",
@@ -1709,7 +1873,8 @@
    "area": "USA",
    "settore": "",
    "bench": "SPY",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BLNMYC90"
   },
   {
    "t": "CSEMU.MI",
@@ -1720,7 +1885,8 @@
    "settore": "",
    "bench": "VGK",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00B53QG562"
   },
   {
    "t": "ETFMIB.MI",
@@ -1741,7 +1907,8 @@
    "settore": "",
    "bench": "ACWI",
    "ue": true,
-   "diversificato": true
+   "diversificato": true,
+   "isin": "IE00B4L5YX21"
   },
   {
    "t": "NDIA.MI",
@@ -1751,7 +1918,8 @@
    "area": "Asia/Emergenti",
    "settore": "",
    "bench": "EEM",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BZCQB185"
   },
   {
    "t": "XCHA.DE",
@@ -1761,7 +1929,8 @@
    "area": "Asia/Emergenti",
    "settore": "",
    "bench": "EEM",
-   "ue": true
+   "ue": true,
+   "isin": "LU0514695690"
   },
   {
    "t": "CMOD.MI",
@@ -1771,7 +1940,8 @@
    "area": "Globale",
    "settore": "",
    "bench": "DBC",
-   "ue": true
+   "ue": true,
+   "isin": "IE00BD6FTQ80"
   }
  ]
 }

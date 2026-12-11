@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 import math
 import time
 from datetime import datetime, timezone
@@ -55,6 +56,9 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                                      gruppo=p.get("gruppo", "Altri in portafoglio"), area=p.get("area", ""),
                                      settore=p.get("settore", ""), bench=p.get("bench", "ACWI"), ue=p.get("ue", True), extra=True,
                                      diversificato=bool(p.get("diversificato")))
+    for p in portfolio.get("posizioni", []):  # l'ISIN dell'estratto conto prevale
+        if p.get("isin"):
+            meta[p["ticker"]]["isin"] = p["isin"]
     held = {p["ticker"] for p in portfolio.get("posizioni", [])}
     tickers = list(meta)
     themes_cfg = load_json(ROOT / "fa_themes.json", {})
@@ -114,6 +118,8 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     tc = time.time()
     port = P.analyze(portfolio, series, meta, judg, profile, target, quotes) if (held or portfolio.get("liquidita_eur")) else None
     if port:
+        port["aggiornamento"] = dict(aggiornato=portfolio.get("aggiornato"), fonte=portfolio.get("fonte"),
+                                     variazioni=portfolio.get("variazioni"), da_verificare=portfolio.get("da_verificare") or [])
         for p in port["posizioni"]:
             x = next((r for r in results if r["t"] == p["t"]), None)
             if x:
@@ -124,6 +130,12 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     roles = {p["t"]: p["ruolo"] for p in advice["portafoglio"]}
     for x in results:
         x["consulente"] = roles.get(x["t"])
+    isin = lambda t: (meta.get(t) or {}).get("isin")
+    for coll in (results, advice["portafoglio"], advice["fuori_modello"], advice["scartati"],
+                 [o for f in (advice.get("piano") or {}).get("fasi", []) for o in f["ordini"]],
+                 (port or {}).get("posizioni", [])):
+        for x in coll:
+            x["isin"] = isin(x["t"])
     timing["consulente"] = time.time() - tc
 
     # ------------------------------------------------ 6. registro e verifica
@@ -173,7 +185,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     data = dict(
         versione=VERSION, generato=now.isoformat(), durata_s=round(time.time() - t0, 1),
         profilo=profile, allocazione_obiettivo=target, regime=reg, macro=macro_view, strumenti=results,
-        grafici=chart, portafoglio=port, scanner=scanner, consulente=advice, allerte=alerts,
+        grafici=chart, portafoglio=port, scanner=scanner, consulente=advice, allerte=alerts, repo_stato=os.environ.get("FA_STATE_REPOSITORY") or None,
         taratura=load_tuning(profile.get("rischio", "medio"), Adv.TUNING_PATH),
         motori={k: round(v, 1) for k, v in timing.items()},
         notizie=[dict(titolo=n["titolo"], url=n["url"], fonte=n["fonte"], data=n["data"], tickers=n.get("tickers", []))

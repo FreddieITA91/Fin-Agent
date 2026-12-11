@@ -1,0 +1,498 @@
+"""Stress test a ritroso e taratura robusta delle regole del consulente.
+
+Ricostruisce mese per mese, usando solo i prezzi disponibili a quella data, il portafoglio che le regole del
+consulente avrebbero costruito (base azionaria, satelliti scelti per forza relativa, obbligazioni, oro, monetario,
+correzione tattica per regime) e ne misura rendimento, rischio e comportamento nelle crisi.
+
+Taratura: griglia di parametri valutata
+  1. su finestre mobili di 3 anni (conta la mediana e la peggiore, non il solo totale);
+  2. con selezione «a plateau»: il punteggio di una combinazione è la media con le combinazioni vicine, per
+     non premiare un picco isolato frutto del caso;
+  3. in avanti (walk-forward): parametri scelti sul periodo iniziale e verificati su quello successivo.
+
+Limiti dichiarati: universo di oggi (bias di sopravvivenza sulle azioni), giudizio approssimato dalla sola forza
+tecnica (fondamentali e notizie storiche non sono disponibili), costi di transazione stimati, imposte escluse.
+
+Uso:
+  python fa_backtest.py --cache ../bt_cache.json.gz --out fa_tuning.json
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import math
+import time
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+
+from fa_advisor import CRISES
+
+ROOT = Path(__file__).resolve().parent
+EXTRA = ["SPY", "ACWI", "EEM", "VGK", "TLT", "IEF", "GLD", "DBC", "EURUSD=X", "EURGBP=X", "EURCHF=X", "EURDKK=X", "EURSEK=X"]
+FRED_IDS = ["VIXCLS", "BAMLH0A0HYM2"]
+
+
+# ------------------------------------------------------------------ dati
+
+def download(cache: Path):
+    from fa_research import Client, chart, fred
+    uni = json.loads((ROOT / "fa_universe.json").read_text(encoding="utf-8"))
+    tickers = [s["t"] for s in uni["strumenti"] if s.get("ue", True)] + EXTRA
+    client = Client(timeout=40)
+    series, gaps = {}, {}
+    for t in dict.fromkeys(tickers):
+        try:
+            series[t] = chart(client, t, "dal:2008-01-01")
+        except Exception as exc:
+            gaps[t] = str(exc)[:120]
+    fr = Client(timeout=40, ua="FinAgent-research/4.0")
+    macro = {}
+    for sid in FRED_IDS:
+        try:
+            macro[sid] = fred(fr, sid, days=9000)
+        except Exception as exc:
+            gaps[sid] = str(exc)[:120]
+    with gzip.open(cache, "wt", encoding="utf-8") as fh:
+        json.dump(dict(serie=series, macro=macro, gap=gaps, scaricato=date.today().isoformat()), fh)
+    return len(series), gaps
+
+
+
+def load(cache: Path):
+    with gzip.open(cache, "rt", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+# ------------------------------------------------------------------ preparazione
+
+class Market:
+    """Prezzi allineati al calendario di Borsa Italiana (SWDA.MI), in valuta locale e in euro."""
+
+    def __init__(self, data, start="2011-01-03"):
+        from fa_portfolio import FX
+        uni = json.loads((ROOT / "fa_universe.json").read_text(encoding="utf-8"))
+        self.meta = {m["t"]: m for m in uni["strumenti"]}
+        ser = data["serie"]
+        cal = ser["SWDA.MI"]["d"]
+        self.days = cal
+        self.idx = {d: i for i, d in enumerate(cal)}
+        self.start = next(i for i, d in enumerate(cal) if d >= start)
+        n = len(cal)
+        self.tickers = [t for t in ser if t in self.meta and self.meta[t].get("ue", True)] + [t for t in ("SPY", "ACWI") if t in ser]
+        self.tickers = list(dict.fromkeys(self.tickers))
+        k = len(self.tickers)
+        self.loc = np.full((n, k), np.nan)
+        self.eur = np.full((n, k), np.nan)
+
+        def ffill(s):
+            out = np.full(n, np.nan)
+            j, last = 0, np.nan
+            dd, cc = s["d"], s["c"]
+            for i, day in enumerate(cal):
+                while j < len(dd) and dd[j] <= day:
+                    last = cc[j]
+                    j += 1
+                out[i] = last
+            return out
+        fx = {}
+        for ccy, t in FX.items():
+            if t in ser:
+                fx[ccy] = ffill(dict(d=ser[t]["d"], c=ser[t]["p"])) * (100 if ccy == "GBp" else 1)
+        for j, t in enumerate(self.tickers):
+            col = ffill(ser[t])
+            self.loc[:, j] = col
+            ccy = ser[t].get("valuta") or "EUR"
+            self.eur[:, j] = col if ccy == "EUR" else col / fx.get(ccy, np.full(n, np.nan))
+        self.col = {t: j for j, t in enumerate(self.tickers)}
+        # primo giorno con dati
+        self.first = {t: int(np.argmax(~np.isnan(self.loc[:, j]))) if not np.isnan(self.loc[:, j]).all() else n
+                      for t, j in self.col.items()}
+        self.macro = {}
+        for sid, pts in (data.get("macro") or {}).items():
+            self.macro[sid] = ffill(dict(d=[p[0] for p in pts], c=[p[1] for p in pts]))
+
+    def fam(self, t):
+        cl = self.meta.get(t, {}).get("classe", "")
+        return {"Azione": "az", "ETF azionario": "az", "ETF obbligazionario": "ob", "Monetario": "mm"}.get(cl, "altro")
+
+
+def features(mk: Market, i):
+    """Forza (composito tecnico come nel motore di analisi) e trend alla seduta i, solo con dati fino a i."""
+    out = {}
+    for t, j in mk.col.items():
+        if mk.first[t] > i - 272:
+            continue
+        c = mk.loc[i - 272:i + 1, j]
+        if np.isnan(c).any():
+            continue
+        lr = np.diff(np.log(c[-253:]))
+        vol = max(float(lr.std() * math.sqrt(252)), 0.04)
+        sma200 = float(c[-200:].mean())
+        m12_1 = c[-22] / c[-253] - 1
+        dev = c[-1] / sma200 - 1
+        out[t] = dict(comp=0.6 * m12_1 / vol + 0.4 * dev / vol, sopra=c[-1] > sma200, vol=vol)
+    for fam in ("az", "ob", "altro", "mm"):
+        ts = [t for t in out if mk.fam(t) == fam]
+        vals = sorted(out[t]["comp"] for t in ts)
+        nn = len(vals)
+        for t in ts:
+            v = out[t]["comp"]
+            lo = np.searchsorted(vals, v, "left")
+            hi = np.searchsorted(vals, v, "right")
+            out[t]["pct"] = 100 * (lo + (hi - lo) / 2) / nn if nn >= 8 else 50.0
+    return out
+
+
+def regime_at(mk: Market, i, feats):
+    score = 0.0
+    for t in ("SPY", "ACWI"):
+        f = feats.get(t)
+        if f:
+            score += 1 if f["sopra"] else -1
+    vix = mk.macro.get("VIXCLS")
+    if vix is not None and not np.isnan(vix[i]):
+        v = vix[i]
+        score += 1 if v < 17 else 0 if v < 24 else -1 if v < 32 else -2
+    hy = mk.macro.get("BAMLH0A0HYM2")
+    if hy is not None and i > 260 and not np.isnan(hy[i]):
+        diff = hy[i] - np.nanmedian(hy[i - 252:i + 1])
+        score += 1 if diff < -0.25 else -1 if diff > 0.6 else 0
+    eq = [f for t, f in feats.items() if mk.fam(t) == "az"]
+    if eq:
+        b = sum(f["sopra"] for f in eq) / len(eq)
+        score += 1 if b > 0.6 else -1 if b < 0.4 else 0
+    return "propenso" if score >= 2 else "avverso" if score <= -1 else "neutrale"
+
+
+class Prepared:
+    """Tutto ciò che non dipende dai parametri, calcolato una volta per seduta di ribilanciamento mensile."""
+
+    def __init__(self, mk: Market, step=21, only_etf=False):
+        self.mk, self.only_etf = mk, only_etf
+        self.dates = list(range(mk.start, len(mk.days) - 1, step))
+        self.feats, self.reg, self.eqrank, self.corr = {}, {}, {}, {}
+        core = {"SWDA.MI", "VWCE.DE", "ISAC.MI", "SPY", "ACWI"}
+        self.core = core
+        for i in self.dates:
+            f = features(mk, i)
+            self.feats[i] = f
+            self.reg[i] = regime_at(mk, i, f)
+            self._rank(i, f, core)
+
+    def _rank(self, i, f, core):
+        mk, only_etf = self.mk, self.only_etf
+        cand = sorted([t for t in f if mk.fam(t) == "az" and t not in core and mk.meta.get(t, {}).get("ue", True)
+                       and not (mk.meta[t].get("diversificato") and mk.meta[t].get("area") == "Mondo")
+                       and not (only_etf and mk.meta[t]["classe"] == "Azione")],
+                      key=lambda t: -f[t]["pct"])[:40]
+        self.eqrank[i] = cand
+        cols = [mk.col[t] for t in cand + ["SWDA.MI"]]
+        r = np.diff(np.log(mk.eur[i - 252:i + 1, cols]), axis=0)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            cm = np.corrcoef(r.T)
+        self.corr[i] = ({t: k for k, t in enumerate(cand + ["SWDA.MI"])}, np.nan_to_num(cm))
+
+
+# ------------------------------------------------------------------ regole del consulente
+
+def target(risk, objective="bilanciato"):
+    from fa_advisor import target_allocation
+    a = target_allocation(dict(obiettivo=objective, rischio=risk, orizzonte_anni=5))
+    return dict(az=a.get("Azioni", 0) / 100, ob=a.get("Obbligazioni", 0) / 100,
+                mm=a.get("Liquidità e monetario", 0) / 100, oro=a.get("Materie prime e oro", 0) / 100)
+
+
+BONDS_FIXED = ["SEGA.MI", "IEAC.MI"]
+GOLD = ["SGLD.MI", "CMOD.MI", "PHAU.MI"]
+
+
+def weights_at(pp: Prepared, i, P, tgt, held_sats):
+    mk, f = pp.mk, pp.feats[i]
+    alloc = dict(tgt)
+    reg = pp.reg[i]
+    if P["tattica"]:
+        d = P["tattica"] / 100
+        if reg == "avverso":
+            d = min(d, alloc["az"])
+            alloc["az"] -= d
+            alloc["mm"] += d
+        elif reg == "propenso":
+            src = "mm" if alloc["mm"] >= d else "ob"
+            d = min(d, alloc[src])
+            alloc[src] -= d
+            alloc["az"] += d
+    w = {}
+    # liquidità
+    if "XEON.MI" in f or mk.first.get("XEON.MI", 10 ** 9) <= i:
+        w["XEON.MI"] = alloc["mm"]
+    # oro e materie prime: il più forte disponibile
+    golds = [t for t in GOLD if t in f]
+    if golds and alloc["oro"] > 0:
+        w[max(golds, key=lambda t: f[t]["pct"])] = alloc["oro"]
+    else:
+        w["XEON.MI"] = w.get("XEON.MI", 0) + alloc["oro"]
+    # obbligazioni
+    k, mode = P["obbligazioni"]
+    if mode == "fisso":
+        bs = [t for t in BONDS_FIXED[:k] if t in f] or [t for t in BONDS_FIXED if t in f][:1]
+    else:
+        cand = sorted([t for t in f if mk.fam(t) == "ob"], key=lambda t: -f[t]["pct"])
+        bs = cand[:1]
+        if k == 2 and cand:
+            g0 = mk.meta[cand[0]]["gruppo"]
+            nxt = next((t for t in cand[1:] if mk.meta[t]["gruppo"] != g0), None)
+            if nxt:
+                bs.append(nxt)
+    for t in bs:
+        w[t] = w.get(t, 0) + alloc["ob"] / len(bs)
+    # satelliti
+    sleeve = alloc["az"] * P["satelliti"]
+    sats = []
+    if sleeve > 0:
+        idx, cm = pp.corr[i]
+        ok = lambda t: (not P["trend"] or f[t]["sopra"])
+        sectors = set()
+
+        def sector(t):
+            return mk.meta[t].get("settore") or t
+
+        def can_add(t):
+            if sector(t) in sectors:
+                return False
+            if t in idx and cm[idx[t], idx["SWDA.MI"]] > 0.92:
+                return False
+            return all(not (t in idx and s in idx and cm[idx[t], idx[s]] > 0.8) for s in sats)
+        exit_at = P["ingresso"] if P["uscita"] is None else P["uscita"]
+        for t in held_sats:  # isteresi: chi è già dentro resta finché non scende sotto la soglia d'uscita
+            if t in f and f[t]["pct"] >= exit_at and ok(t) and can_add(t) and len(sats) < P["n"]:
+                sats.append(t)
+                sectors.add(sector(t))
+        for t in pp.eqrank[i]:
+            if len(sats) >= P["n"]:
+                break
+            if t in sats or f[t]["pct"] < P["ingresso"] or not ok(t) or not can_add(t):
+                continue
+            sats.append(t)
+            sectors.add(sector(t))
+    used = 0.0
+    for t in sats:
+        cap = 0.10 if mk.meta[t]["classe"] == "Azione" else 0.15
+        x = min(cap, sleeve / len(sats))
+        w[t] = x
+        used += x
+    w["SWDA.MI"] = alloc["az"] - used
+    tot = sum(w.values())
+    return {t: v / tot for t, v in w.items() if v > 1e-6}, sats, reg
+
+
+def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False):
+    """Valore giornaliero del portafoglio in euro, ribilanciato ogni P['ribilancia'] sedute."""
+    mk = pp.mk
+    step = P["ribilancia"] // 21
+    dates = [d for d in pp.dates if (start is None or d >= start) and (end is None or d < end)][::step]
+    if len(dates) < 4:
+        return None
+    last = end if end is not None else len(mk.days) - 1
+    vals = [1.0]
+    days = [dates[0]]
+    held, cur_w, value, turnover, history = [], {}, 1.0, 0.0, []
+    for a, b in zip(dates, dates[1:] + [last]):
+        w, held, reg = weights_at(pp, a, P, tgt, held)
+        trade = sum(abs(w.get(t, 0) - cur_w.get(t, 0)) for t in set(w) | set(cur_w))
+        turnover += trade / 2
+        value *= 1 - cost * trade
+        ts = list(w)
+        cols = [mk.col[t] for t in ts]
+        px = mk.eur[a:b + 1, cols]
+        rel = px / px[0]
+        rel = np.where(np.isnan(rel), 1.0, rel)
+        wv = np.array([w[t] for t in ts])
+        path = rel @ wv
+        vals.extend((value * path[1:]).tolist())
+        days.extend(range(a + 1, b + 1))
+        end_w = rel[-1] * wv
+        cur_w = {t: float(x) for t, x in zip(ts, end_w / end_w.sum())}
+        value *= float(path[-1])
+        if log:
+            history.append(dict(data=mk.days[a], regime=reg, satelliti=list(held), pesi={t: round(v, 4) for t, v in w.items()}))
+    years = (len(vals) - 1) / 252
+    return dict(v=np.array(vals), i=np.array(days), turnover=turnover / years if years else 0, storia=history)
+
+
+def metrics(sim, mk: Market):
+    v = sim["v"]
+    r = v[1:] / v[:-1] - 1
+    years = len(r) / 252
+    peak = np.maximum.accumulate(v)
+    dd = v / peak - 1
+    cagr = v[-1] ** (1 / years) - 1
+    vol = float(r.std() * math.sqrt(252))
+    # finestre mobili di 3 anni, passo trimestrale
+    w3 = []
+    for s in range(0, len(v) - 756, 63):
+        seg = v[s:s + 757]
+        pk = np.maximum.accumulate(seg)
+        w3.append(((seg[-1] / seg[0]) ** (1 / 3) - 1, float((seg / pk - 1).min())))
+    worst12 = min((v[s + 252] / v[s] - 1 for s in range(0, len(v) - 252, 21)), default=None)
+    return dict(cagr=float(cagr), vol=vol, dd=float(dd.min()), calmar=float(cagr / abs(dd.min())) if dd.min() < 0 else None,
+                sharpe=float(r.mean() / r.std() * math.sqrt(252)) if r.std() > 0 else None,
+                w3_med=float(np.median([x[0] for x in w3])) if w3 else None, w3_p10=float(np.percentile([x[0] for x in w3], 10)) if w3 else None,
+                w3_dd_med=float(np.median([x[1] for x in w3])) if w3 else None, peggior_anno=float(worst12) if worst12 is not None else None,
+                rotazione=float(sim["turnover"]), dal=mk.days[int(sim["i"][0])], al=mk.days[int(sim["i"][-1])])
+
+
+def crisis_returns(sim, mk: Market):
+    pos = {int(d): k for k, d in enumerate(sim["i"])}
+    out = {}
+    for name, a, b in CRISES:
+        ia = next((k for k, d in enumerate(mk.days) if d >= a), None)
+        ib = next((k for k, d in enumerate(mk.days) if d >= b), None)
+        if ia in pos and ib in pos:
+            seg = sim["v"][pos[ia]:pos[ib] + 1]
+            out[name] = dict(rendimento=float(seg[-1] / seg[0] - 1), ribasso=float((seg / np.maximum.accumulate(seg) - 1).min()))
+    return out
+
+
+# ------------------------------------------------------------------ taratura
+
+LIMITS = {"basso": dict(dd=0.18, vol=0.08), "medio": dict(dd=0.25, vol=0.11), "alto": dict(dd=0.33, vol=0.15)}
+GRID = dict(satelliti=[0.0, 0.1, 0.2, 0.3, 0.4], n=[3, 5, 8], ingresso=[60, 75, 90], uscita=[None, 40, 60], trend=[False, True],
+            ribilancia=[21, 63], tattica=[0, 5, 10], obbligazioni=[(1, "forza"), (2, "forza"), (2, "fisso")])
+BASELINE = dict(satelliti=0.2, n=5, ingresso=75, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=(2, "forza"))
+PASSIVE = dict(satelliti=0.0, n=3, ingresso=90, uscita=None, trend=False, ribilancia=21, tattica=0, obbligazioni=(2, "fisso"))
+
+
+def canon(P):
+    P = dict(P)
+    if P["satelliti"] == 0:
+        P.update(n=3, ingresso=90, uscita=None, trend=False)
+    if P["uscita"] is not None and P["uscita"] >= P["ingresso"]:
+        P["uscita"] = None  # una soglia d'uscita non inferiore a quella d'ingresso equivale a nessuna isteresi
+    return P
+
+
+def key(P):
+    return json.dumps(canon(P), sort_keys=True)
+
+
+def objective(m, risk):
+    """Più rendimento, ma misurato in modo robusto: mediana e 10° percentile dei rendimenti su 3 anni,
+    con penalità se ribasso massimo o volatilità superano quanto tollerato dal profilo e per la rotazione."""
+    lim = LIMITS[risk]
+    s = 0.5 * m["w3_med"] + 0.5 * m["w3_p10"]
+    s -= 2.0 * max(0.0, abs(m["dd"]) - lim["dd"])
+    s -= 1.0 * max(0.0, m["vol"] - lim["vol"])
+    s -= 0.002 * m["rotazione"]
+    return s
+
+
+def neighbours(P):
+    for k, vals in GRID.items():
+        i = vals.index(P[k])
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(vals):
+                yield canon(dict(P, **{k: vals[j]}))
+
+
+def tune(pp: Prepared, risk, start=None, end=None, pp_etf: Prepared | None = None):
+    """Valuta ogni combinazione sull'universo completo e, se fornito, su quello con soli ETF come satelliti:
+    il punteggio è la media dei due, così non vincono regole che funzionano solo grazie alle azioni
+    sopravvissute fino a oggi."""
+    import itertools
+    tgt = target(risk)
+    combos = {}
+    for vals in itertools.product(*GRID.values()):
+        P = canon(dict(zip(GRID, vals)))
+        combos.setdefault(key(P), P)
+    res, res_etf = {}, {}
+    for k, P in combos.items():
+        res[k] = (P, metrics(simulate(pp, P, tgt, start, end), pp.mk))
+        if pp_etf is not None:
+            res_etf[k] = (P, metrics(simulate(pp_etf, P, tgt, start, end), pp.mk))
+    raw = {k: objective(m, risk) for k, (P, m) in res.items()}
+    if res_etf:
+        raw = {k: 0.5 * raw[k] + 0.5 * objective(res_etf[k][1], risk) for k in raw}
+    plateau = {}
+    for k, (P, m) in res.items():
+        nb = [raw[key(q)] for q in neighbours(P) if key(q) in raw]
+        plateau[k] = 0.5 * raw[k] + 0.5 * (sum(nb) / len(nb) if nb else raw[k])
+    top = max(plateau.values())
+    # spareggio: tra le combinazioni praticamente equivalenti (entro 0,2 punti) vince il ribasso massimo minore
+    near = [k for k, v in plateau.items() if v >= top - 0.002]
+    best = max(near, key=lambda k: (round(res[k][1]["dd"], 3), plateau[k]))
+    return res[best][0], res, raw, plateau, res_etf
+
+
+def run(cache: Path, out: Path, split="2019-01-02"):
+    t0 = time.time()
+    data = load(cache)
+    mk = Market(data)
+    pp = Prepared(mk)
+    pp_etf = Prepared.__new__(Prepared)  # stesse caratteristiche, satelliti solo tra gli ETF
+    pp_etf.__dict__.update(pp.__dict__)
+    pp_etf.only_etf, pp_etf.eqrank, pp_etf.corr = True, {}, {}
+    for i in pp.dates:
+        pp_etf._rank(i, pp.feats[i], pp.core)
+    isplit = next(i for i, d in enumerate(mk.days) if d >= split)
+    report = dict(generato=date.today().isoformat(), dati_dal=mk.days[mk.start], dati_al=mk.days[-1], profili={},
+                  griglia={k: [list(v) if isinstance(v, tuple) else v for v in vals] for k, vals in GRID.items()},
+                  crisi=[dict(nome=n, dal=a, al=b) for n, a, b in CRISES], strumenti=len(mk.tickers))
+    for risk in ("basso", "medio", "alto"):
+        tgt = target(risk)
+        # 1. taratura sul periodo iniziale e verifica in avanti
+        p_is, _, _, _, _ = tune(pp, risk, end=isplit, pp_etf=pp_etf)
+        oos = {name: metrics(simulate(pp, P, tgt, start=isplit), mk)
+               for name, P in (("tarati", p_is), ("attuali", BASELINE), ("passivo", PASSIVE))}
+        # 2. taratura su tutto il periodo (parametri da usare oggi)
+        best, res, raw, plateau, res_etf = tune(pp, risk, pp_etf=pp_etf)
+        ranked = sorted(plateau, key=plateau.get, reverse=True)
+        full = {}
+        for name, P in (("tarati", best), ("attuali", BASELINE), ("passivo", PASSIVE)):
+            sim = simulate(pp, P, tgt, log=(name == "tarati"))
+            m = metrics(sim, mk)
+            step = max(1, len(sim["v"]) // 400)
+            full[name] = dict(parametri=canon(P), metriche=m, crisi=crisis_returns(sim, mk),
+                              curva=[[mk.days[int(d)], round(float(x), 4)] for d, x in zip(sim["i"][::step], sim["v"][::step])])
+            if name == "tarati":
+                full[name]["ultimi_ribilanciamenti"] = sim["storia"][-6:]
+        # sensibilità: effetto di ciascun parametro tenendo fermi gli altri ai valori scelti
+        sens = {}
+        for k, vals in GRID.items():
+            row = []
+            for v in vals:
+                P = canon(dict(best, **{k: v}))
+                kk = key(P)
+                if kk in res:
+                    m = res[kk][1]
+                    me = res_etf[kk][1] if kk in res_etf else None
+                    row.append(dict(valore=list(v) if isinstance(v, tuple) else v, cagr=m["cagr"], dd=m["dd"], w3_p10=m["w3_p10"], punteggio=raw[kk],
+                                    cagr_etf=me["cagr"] if me else None, dd_etf=me["dd"] if me else None))
+            sens[k] = row
+        report["profili"][risk] = dict(
+            allocazione=tgt, scelti=canon(best), limiti=LIMITS[risk],
+            solo_etf={name: metrics(simulate(pp_etf, P, tgt), mk) for name, P in (("tarati", best), ("attuali", BASELINE))},
+            verifica_in_avanti=dict(taratura_fino_al=split, parametri_tarati_prima=canon(p_is), fuori_campione=oos),
+            periodo_intero=full, sensibilita=sens, combinazioni=len(res),
+            prime=[dict(parametri=res[k][0], punteggio=round(plateau[k], 4), cagr=res[k][1]["cagr"], dd=res[k][1]["dd"]) for k in ranked[:10]])
+        print(risk, canon(best), {k: round(v, 3) for k, v in full["tarati"]["metriche"].items() if isinstance(v, float)}, f"{time.time() - t0:.0f}s", flush=True)
+    report["durata_s"] = round(time.time() - t0, 1)
+    out.write_text(json.dumps(report, ensure_ascii=False, default=lambda o: list(o) if isinstance(o, tuple) else str(o)), encoding="utf-8")
+    return report
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cache", type=Path, required=True)
+    ap.add_argument("--out", type=Path, default=ROOT / "fa_tuning.json")
+    ap.add_argument("--download", action="store_true")
+    args = ap.parse_args()
+    if args.download or not args.cache.exists():
+        print(download(args.cache))
+    run(args.cache, args.out)
+
+
+if __name__ == "__main__":
+    main()

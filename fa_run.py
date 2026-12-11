@@ -118,6 +118,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
             if x:
                 p["alternativa"] = x["alternativa"]
                 p["livelli"] = x["livelli"]
+    Adv.TUNING_PATH = tuning_path(state)
     advice = Adv.build(results, series, meta, profile, target, reg, port)
     roles = {p["t"]: p["ruolo"] for p in advice["portafoglio"]}
     for x in results:
@@ -172,6 +173,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         versione=VERSION, generato=now.isoformat(), durata_s=round(time.time() - t0, 1),
         profilo=profile, allocazione_obiettivo=target, regime=reg, macro=macro_view, strumenti=results,
         grafici=chart, portafoglio=port, scanner=scanner, consulente=advice, allerte=alerts,
+        taratura=load_tuning(profile.get("rischio", "medio"), Adv.TUNING_PATH),
         motori={k: round(v, 1) for k, v in timing.items()},
         notizie=[dict(titolo=n["titolo"], url=n["url"], fonte=n["fonte"], data=n["data"], tickers=n.get("tickers", []))
                  for n in news if not n.get("tickers")][:60],
@@ -180,6 +182,27 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     )
     site.mkdir(parents=True, exist_ok=True)
     return data
+
+
+def tuning_path(state):
+    """Taratura più recente: quella mensile nello stato privato, altrimenti quella pubblicata con il codice."""
+    cands = [p for p in (state / "taratura" / "fa_tuning.json", ROOT / "fa_tuning.json") if p.exists()]
+    if not cands:
+        return ROOT / "fa_tuning.json"
+    return max(cands, key=lambda p: (load_json(p, {}).get("generato", ""), p == cands[0]))
+
+
+def load_tuning(risk, path):
+    """Sintesi dello stress test per il livello di rischio del profilo (senza le curve degli altri profili)."""
+    tun = load_json(path, None)
+    if not tun or risk not in tun.get("profili", {}):
+        return None
+    out = {k: v for k, v in tun.items() if k != "profili"}
+    out["profilo"] = risk
+    out.update(tun["profili"][risk])
+    out["altri_profili"] = {r: dict(scelti=v["scelti"], metriche=v["periodo_intero"]["tarati"]["metriche"])
+                            for r, v in tun["profili"].items()}
+    return out
 
 
 def build_alerts(results, port):

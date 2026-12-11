@@ -494,6 +494,46 @@ function oggi(el){
   el.innerHTML = h;
 }
 
+
+// ---------------------------------------------------------------- Stress test e taratura
+const PNAME = {satelliti:"Quota satellite dell'azionario", n:"Numero massimo di satelliti", ingresso:"Forza minima per entrare (percentile)", uscita:"Forza sotto cui un satellite esce", trend:"Satelliti solo sopra la media a 200 sedute", ribilancia:"Ribilanciamento", tattica:"Correzione tattica per regime", obbligazioni:"Obbligazioni"};
+function pval(k, v){
+  if (k==="satelliti") return pct(v,0,false);
+  if (k==="uscita") return v==null ? "come l'ingresso (nessuna isteresi)" : v+"°";
+  if (k==="ingresso") return v+"°";
+  if (k==="trend") return v ? "sì" : "no";
+  if (k==="ribilancia") return v>=63 ? "trimestrale" : "mensile";
+  if (k==="tattica") return v ? v+" punti" : "nessuna";
+  if (k==="obbligazioni") return `${v[0]} ${v[1]==="fisso"?"ampie e stabili (governativi area euro + societarie)":"scelte per forza relativa"}`;
+  return esc(v);
+}
+function stressHTML(){
+  const T = D.taratura, C = D.consulente;
+  if (!T) return `<h2>Stress test</h2><p class="small">Taratura non disponibile: il consulente usa le regole predefinite.</p>`;
+  const F = T.periodo_intero, M = k => F[k].metriche, W = T.verifica_in_avanti;
+  const row = (lab, m) => `<tr><td>${lab}</td><td class="n">${pct(m.cagr)}</td><td class="n">${pct(m.vol,1,false)}</td><td class="n">${pct(m.dd)}</td><td class="n">${pct(m.w3_med)}</td><td class="n">${pct(m.w3_p10)}</td><td class="n">${pct(m.peggior_anno)}</td><td class="n">${nf(m.sharpe,2)}</td><td class="n">${nf(m.rotazione*100,0)}%</td></tr>`;
+  const head = `<tr><th></th><th class="n">Rendimento annuo</th><th class="n">Volatilità</th><th class="n">Ribasso massimo</th><th class="n">3 anni: mediana</th><th class="n">3 anni: peggior 10%</th><th class="n">Peggiori 12 mesi</th><th class="n">Sharpe</th><th class="n">Rotazione annua</th></tr>`;
+  const lab = {tarati:"Regole tarate (in uso)", attuali:"Regole precedenti (v4.2)", passivo:"Solo ETF di base, nessuna tattica"};
+  let h = `<h2>Stress test a ritroso e taratura</h2>
+  <p class="small">Le regole del consulente sono state riapplicate mese per mese dal ${dday(T.dati_dal)} al ${dday(T.dati_al)} sul profilo di rischio <b>${esc(T.profilo)}</b> (${Object.entries(T.allocazione).map(([k,v]) => ({az:"azioni",ob:"obbligazioni",mm:"liquidità",oro:"oro"}[k])+" "+pct(v,0,false)).join(", ")}), usando ogni volta solo i prezzi disponibili a quella data: ${T.combinazioni} combinazioni di parametri a confronto.</p>`;
+  const ln = Object.keys(lab).filter(k => F[k]).map((k,i) => ({x:F[k].curva.map(c=>c[0]), y:F[k].curva.map(c=>(c[1]-1)*100), color:["var(--c1)","var(--acc)","var(--mute)"][i], dash:i===2?"4 3":null, label:lab[k]}));
+  h += `<div class="card">${lineChart(ln, {pct:true, zero:0, h:240})}<div class="tbl"><table>${head}${Object.keys(lab).filter(k=>F[k]).map(k => row(lab[k], M(k))).join("")}${T.solo_etf?`<tr><td colspan="9" class="small" style="padding-top:10px">Controllo con satelliti scelti solo tra gli ETF (niente azioni singole, quindi nessun vantaggio dalle società sopravvissute fino a oggi):</td></tr>${row("Regole tarate, solo ETF", T.solo_etf.tarati)}${row("Regole precedenti, solo ETF", T.solo_etf.attuali)}`:""}</table></div>
+    <p class="small">Valori in euro, costi di transazione dello 0,1% inclusi, imposte escluse. «3 anni» = rendimento annuo su tutte le finestre di 3 anni, a passi di un trimestre: la mediana dice il risultato tipico, il peggior 10% quanto può andare male a chi entra nel momento sbagliato.</p></div>`;
+  h += `<div class="grid2"><div class="card"><h3 style="margin-top:0">Parametri scelti</h3><div class="tbl"><table><tr><th>Parametro</th><th>Tarato</th><th>Prima</th></tr>${Object.keys(PNAME).map(k => `<tr><td>${PNAME[k]}</td><td><b>${pval(k, F.tarati.parametri[k])}</b></td><td class="small">${pval(k, F.attuali.parametri[k])}</td></tr>`).join("")}</table></div>
+    <p class="small">Obiettivo della scelta: metà rendimento tipico su 3 anni, metà rendimento nel peggior 10% dei casi, con penalità se il ribasso massimo supera ${pct(T.limiti.dd,0,false)} o la volatilità ${pct(T.limiti.vol,0,false)} (limiti del profilo) e per la rotazione. Ogni combinazione è valutata anche con le vicine: vince un «altopiano» stabile, non un picco isolato.${C&&C.parametri?` In uso oggi: ${esc(C.parametri.fonte)}.`:""}</p></div>
+    <div class="card"><h3 style="margin-top:0">Verifica in avanti</h3><p class="small">Parametri scelti solo con i dati fino al ${dday(W.taratura_fino_al)}, poi applicati al periodo successivo che la taratura non aveva visto.</p>
+    <div class="tbl"><table><tr><th></th><th class="n">Rendimento annuo</th><th class="n">Ribasso massimo</th><th class="n">Volatilità</th></tr>${Object.keys(lab).filter(k=>W.fuori_campione[k]).map(k => { const m = W.fuori_campione[k]; return `<tr><td>${k==="tarati"?"Tarati prima del "+dday(W.taratura_fino_al):lab[k]}</td><td class="n">${pct(m.cagr)}</td><td class="n">${pct(m.dd)}</td><td class="n">${pct(m.vol,1,false)}</td></tr>`; }).join("")}</table></div>
+    <p class="small">Parametri tarati prima: ${Object.keys(PNAME).map(k => `${PNAME[k].toLowerCase()} ${pval(k, W.parametri_tarati_prima[k])}`).join("; ")}.</p></div></div>`;
+  const cr = Object.keys(F.tarati.crisi);
+  h += `<h3>Le crisi</h3><div class="tbl"><table><tr><th>Episodio</th><th>Periodo</th>${Object.keys(lab).filter(k=>F[k]).map(k => `<th class="n">${lab[k]}</th>`).join("")}${C&&C.crisi_oggi&&C.crisi_oggi.length?'<th class="n">Portafoglio di oggi, pesi fermi</th>':""}</tr>
+    ${cr.map(n => { const c = T.crisi.find(x => x.nome===n) || {}; const today = ((C&&C.crisi_oggi)||[]).find(x => x.nome===n);
+      return `<tr><td>${esc(n)}</td><td class="small">${dday(c.dal)} – ${dday(c.al)}</td>${Object.keys(lab).filter(k=>F[k]).map(k => `<td class="n">${pc((F[k].crisi[n]||{}).rendimento)}</td>`).join("")}${C&&C.crisi_oggi&&C.crisi_oggi.length?`<td class="n">${today?pc(today.rendimento):'<span class="small">storico breve</span>'}</td>`:""}</tr>`; }).join("")}</table></div>
+    <p class="small">L'ultima colonna applica i pesi del portafoglio consigliato oggi ai prezzi di quei periodi (solo dove lo storico giornaliero dei suoi strumenti li copre).</p>`;
+  h += `<h3>Sensibilità: cosa cambia muovendo un parametro alla volta</h3><div class="grid">${Object.entries(T.sensibilita).filter(([k,r]) => r.length>1).map(([k,r]) => `<div class="card"><b class="small">${PNAME[k]}</b><table class="small"><tr><th>Valore</th><th class="n">Rend.</th><th class="n">Ribasso</th><th class="n">3a peggiori</th></tr>${r.map(x => `<tr${JSON.stringify(x.valore)===JSON.stringify(F.tarati.parametri[k])?' style="font-weight:700"':""}><td>${pval(k,x.valore)}</td><td class="n">${pct(x.cagr)}</td><td class="n">${pct(x.dd,0)}</td><td class="n">${pct(x.w3_p10)}</td></tr>`).join("")}</table></div>`).join("")}</div>
+    <p class="note">Limiti dello stress test: usa l'universo di oggi (le azioni fallite o uscite dagli indici mancano, quindi i satelliti azionari sono un po' favoriti); il giudizio storico è approssimato dalla sola forza tecnica, perché fondamentali e notizie del passato non sono disponibili; molti ETF UCITS tematici esistono solo da pochi anni. I risultati passati non garantiscono quelli futuri.</p>`;
+  return h;
+}
+
 // ---------------------------------------------------------------- Consulente
 function consulente(el){
   const C = D.consulente;
@@ -530,12 +570,13 @@ function consulente(el){
       ${Rf?`<tr><td>Solo ETF di base</td><td class="n">${pct(Rf.cagr)}</td><td class="n">${pct(Rf.volatilita,1,false)}</td><td class="n">${pct(Rf.dd_max)}</td><td class="n">${pct(Rf.rendimento_1a)}</td></tr>`:""}</table></div>
       <p class="small">Simulazione in euro dal ${dday(S.dal)} al ${dday(S.al)} con i pesi di oggi, ribilanciati ogni mese, senza costi né imposte. È un controllo di coerenza, non una previsione: i satelliti sono scelti oggi anche per la loro forza recente, quindi il passato li favorisce.</p></div>`;
   }
+  h += stressHTML();
   if (C.scartati.length) h += `<h2>Considerati ma non inclusi</h2><div class="tbl"><table><tr><th>Strumento</th><th>Giudizio</th><th class="n">Punteggio</th><th>Perché no</th></tr>${C.scartati.map(x => `<tr><td><a href="#" data-open="${esc(x.t)}"><b>${esc(x.t)}</b></a> ${esc(x.nome)}</td><td>${dec(x.giudizio)}</td><td class="n">${nf(x.punteggio,0)}</td><td class="small">${esc(x.motivo)}</td></tr>`).join("")}</table></div>`;
   h += `<h2>Regole del consulente</h2><div class="card"><ol class="small" style="padding-left:18px">
-    <li>Parte dall'allocazione strategica del profilo; con la tattica attiva sposta 5 punti tra azioni e liquidità secondo il regime di mercato.</li>
+    <li>Parte dall'allocazione strategica del profilo; con la tattica attiva sposta ${C.parametri&&C.parametri.tattica?C.parametri.tattica:0} punti tra azioni e liquidità secondo il regime di mercato (valore tarato dallo stress test).</li>
     <li>Il numero di strumenti dipende dal capitale (da 4 sotto 5.000 € a 12 oltre 150.000 €) e dall'importo minimo per posizione; si può fissare con <code>numero_strumenti_max</code>.</li>
     <li>Ogni classe ha un ruolo: un ETF monetario per la liquidità, uno per oro o materie prime, una o due obbligazioni poco correlate, una base azionaria mondiale scelta per costo e dimensione tra quelle con punteggio vicino al migliore (due di emittenti diversi se supererebbe il ${pct(D.profilo.max_peso_fondo_diversificato,0,false)}).</li>
-    <li>La quota satellite (${pct(C.quota_satellite,0,false)} dell'azionario) va ai migliori giudizi «Compra» con prezzo nella fascia di acquisto: al massimo uno per settore, correlazione sotto 0,8 tra loro e sotto 0,92 con la base, peso proporzionale al punteggio e non oltre il limite per posizione.</li>
+    <li>La quota satellite (${pct(C.quota_satellite,0,false)} dell'azionario, fino a ${C.parametri?C.parametri.n:"–"} strumenti) va ai migliori giudizi «Compra» con prezzo nella fascia di acquisto e forza relativa almeno al ${C.parametri?C.parametri.ingresso:"–"}° percentile${C.parametri&&C.parametri.trend?", sopra la media a 200 sedute":""}; chi è già dentro resta finché la forza non scende sotto ${C.parametri&&C.parametri.uscita!=null?C.parametri.uscita+"°":"la soglia d'ingresso"}. Al massimo uno per settore, correlazione sotto 0,8 tra loro e sotto 0,92 con la base, peso proporzionale al punteggio e non oltre il limite per posizione. Ribilanciamento consigliato: ${C.parametri&&C.parametri.ribilancia>=63?"trimestrale":"mensile"}.</li>
     <li>Gli strumenti già posseduti con giudizio non negativo hanno la precedenza (+12 punti) per evitare costi e imposte inutili.</li>
     <li>Solo strumenti acquistabili da un investitore retail nell'UE e adeguati al profilo (adeguatezza ≥ 35).</li></ol></div>`;
   if (D.portafoglio) h += `<h2>Il tuo portafoglio attuale</h2>` + portafoglioHTML(D.portafoglio);

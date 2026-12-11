@@ -235,11 +235,11 @@ class Advisor(unittest.TestCase):
             self.meta[t] = dict(t=t, nome=t, classe=cl, gruppo=cl + area, area=area, settore=sett, ue=True, diversificato=div)
             tm = dict(prezzo=c[-1], vol1a=0.15 if cl != "Monetario" else 0.005, vol60=0.15, sma50=c[-1], sma200=c[-1] * 0.9)
             self.results.append(dict(t=t, nome=t, classe=cl, gruppo=cl + area, area=area, settore=sett, ue=True, diversificato=div,
-                                     adeguatezza=90, punteggio=sc, giudizio=g, valuta="EUR", prezzo=c[-1], fondamentali={},
+                                     adeguatezza=90, punteggio=sc, giudizio=g, forza_relativa=sc, valuta="EUR", prezzo=c[-1], fondamentali={},
                                      tecnico=tm, fascia_acquisto=None))
 
     def build(self, **prof):
-        profile = dict(self.adv.DEFAULT_PROFILE, **prof)
+        profile = dict(self.adv.DEFAULT_PROFILE, **dict(dict(forza_ingresso=60, numero_satelliti=5, quota_satellite=0.3), **prof))
         target = self.adv.target_allocation(profile)
         return self.adv.build(self.results, self.series, self.meta, profile, target, dict(etichetta="Neutrale"))
 
@@ -258,6 +258,20 @@ class Advisor(unittest.TestCase):
         small = self.build(capitale_eur=4000)
         big = self.build(capitale_eur=60000)
         self.assertLess(len(small["portafoglio"]), len(big["portafoglio"]))
+
+    def test_tuned_params_and_profile_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "t.json"
+            f.write_text(json.dumps(dict(generato="2026-12-11", dati_dal="2011-01-03", dati_al="2026-12-09", profili=dict(
+                medio=dict(scelti=dict(satelliti=0.4, n=3, ingresso=90, uscita=60, trend=True, ribilancia=63, tattica=5,
+                                       obbligazioni=[2, "forza"]))))), encoding="utf-8")
+            par = self.adv.tuned_params(dict(rischio="medio"), f)
+            self.assertEqual((par["satelliti"], par["n"], par["uscita"]), (0.4, 3, 60))
+            par = self.adv.tuned_params(dict(rischio="medio", quota_satellite=0.1, tattica_regime=False), f)
+            self.assertEqual((par["satelliti"], par["tattica"]), (0.1, 0))
+            self.assertIn("forzati", par["fonte"])
+            par = self.adv.tuned_params(dict(rischio="medio"), Path(tmp) / "manca.json")
+            self.assertIn("predefinite", par["fonte"])
 
     def test_buy_range(self):
         tm = dict(prezzo=100.0, vol60=0.2, vol1a=0.2, sma50=95.0)

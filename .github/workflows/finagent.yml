@@ -2,6 +2,11 @@ name: FinAgent - ciclo e cruscotto
 
 on:
   workflow_dispatch:
+    inputs:
+      taratura:
+        description: "Ripeti ora lo stress test e la taratura del consulente (circa 15 minuti in più)"
+        type: boolean
+        default: false
   schedule:
     # 06:17 UTC = 07:17 a Roma d'inverno, 08:17 d'estate: prima dell'apertura europea,
     # con le chiusure USA definitive, l'Asia quasi chiusa e i future aggiornati
@@ -17,7 +22,7 @@ concurrency:
 jobs:
   cycle:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     outputs:
       ready: ${{ steps.check.outputs.ready }}
     steps:
@@ -60,6 +65,22 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: python3 -m unittest discover -s tests
 
+      - name: Monthly stress test and tuning
+        if: steps.check.outputs.ready == 'true'
+        continue-on-error: true  # se fallisce resta valida la taratura precedente
+        timeout-minutes: 25
+        env:
+          FORCE: ${{ inputs.taratura }}
+        run: |
+          # il primo lunedì del mese, oppure su richiesta dal pulsante Run workflow
+          if [ "$FORCE" = "true" ] || { [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%d)" -le 7 ]; }; then
+            python3 -m pip install --quiet "numpy>=1.26"
+            mkdir -p state/taratura
+            python3 fa_backtest.py --download --cache bt_cache.json.gz --out state/taratura/fa_tuning.json
+          else
+            echo "taratura non prevista oggi"
+          fi
+
       - name: Research, analysis, comparison and decisions
         if: steps.check.outputs.ready == 'true'
         env:
@@ -76,7 +97,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add storico $( [ -d scanner ] && echo scanner )
+          git add storico $( [ -d scanner ] && echo scanner ) $( [ -d taratura ] && echo taratura )
           if git diff --cached --quiet; then echo "registro invariato"; exit 0; fi
           git commit -q -m "Registro giudizi e scanner $(date -u +%F)"
           for i in 1 2 3 4; do git push -q && exit 0; sleep $((i*5)); git pull -q --rebase; done

@@ -22,8 +22,38 @@ DEFAULT_PROFILE = {
     "numero_strumenti_max": None,       # se assente dipende dal capitale (da 4 a 12)
     "importo_minimo_eur": 1000,         # sotto questo importo una posizione costa più di quanto diversifica
     "quota_satellite": None,            # parte dell'azionario per satelliti (titoli, settori, temi); se assente dal rischio
-    "tattica_regime": True,             # sposta 5 punti tra azioni e liquidità secondo il regime di mercato
+    "tattica_regime": True,             # sposta alcuni punti tra azioni e liquidità secondo il regime di mercato
+    # Parametri tarati dallo stress test a ritroso (fa_backtest.py -> fa_tuning.json); qui si possono forzare:
+    "tattica_punti": None, "numero_satelliti": None, "forza_ingresso": None, "forza_uscita": None, "filtro_trend": None,
 }
+
+# Valori usati se manca fa_tuning.json (le regole della versione 4.2)
+UNTUNED = dict(satelliti=0.2, n=5, ingresso=0, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=[2, "forza"])
+BONDS_FIXED = ["SEGA.MI", "IEAC.MI"]
+TUNING_PATH = None  # impostato dal ciclo (fa_run.tuning_path); se assente, fa_tuning.json accanto al codice
+
+
+def tuned_params(profile, path=None):
+    """Parametri del consulente: taratura per il livello di rischio, con eventuali valori forzati dal profilo."""
+    import json
+    from pathlib import Path
+    path = path or TUNING_PATH or Path(__file__).resolve().parent / "fa_tuning.json"
+    src, out = "regole predefinite (taratura non disponibile)", dict(UNTUNED)
+    try:
+        tun = json.loads(Path(path).read_text(encoding="utf-8"))
+        prof = tun["profili"][profile.get("rischio", "medio")]
+        out.update(prof["scelti"])
+        src = f"stress test del {tun['generato']} ({tun['dati_dal'][:4]}-{tun['dati_al'][:4]})"
+    except (FileNotFoundError, KeyError, ValueError):
+        pass
+    over = dict(satelliti=profile.get("quota_satellite"), tattica=profile.get("tattica_punti"), n=profile.get("numero_satelliti"),
+                ingresso=profile.get("forza_ingresso"), uscita=profile.get("forza_uscita"), trend=profile.get("filtro_trend"))
+    forced = {k: v for k, v in over.items() if v is not None}
+    out.update(forced)
+    if profile.get("tattica_regime") is False:
+        out["tattica"] = 0
+    out["fonte"] = src + (f"; forzati dal profilo: {', '.join(sorted(forced))}" if forced else "")
+    return out
 
 
 
@@ -49,6 +79,18 @@ def target_allocation(profile):
 
 
 # ------------------------------------------------------------- motore consulente
+
+# Crisi usate dallo stress test (fa_backtest) e per mettere alla prova i pesi di oggi
+CRISES = [
+    ("Svalutazione dello yuan 2015", "2015-08-10", "2015-09-29"),
+    ("Inizio 2016: petrolio e Cina", "2015-12-29", "2016-02-11"),
+    ("Volatilità di febbraio 2018", "2018-01-26", "2018-02-08"),
+    ("Fine 2018: Fed e guerra commerciale", "2018-09-20", "2018-12-24"),
+    ("Pandemia 2020", "2020-02-19", "2020-03-23"),
+    ("Tassi e inflazione 2022", "2022-01-03", "2022-10-12"),
+    ("Dazi aprile 2025", "2025-02-19", "2025-04-08"),
+]
+
 
 ROLES = ["Base azionaria", "Satellite", "Obbligazioni", "Oro e materie prime", "Liquidità"]
 SAT_SHARE = {"basso": 0.10, "medio": 0.20, "alto": 0.30}
@@ -142,6 +184,23 @@ def simulate(rets, weights, n=756, rebalance=21):
                 curva=[[d, round(v, 4)] for d, v in curve[::step]] + ([[curve[-1][0], round(curve[-1][1], 4)]] if (len(curve) - 1) % step else []))
 
 
+def crisis_replay(rets, weights):
+    """Rendimento dei pesi di oggi, tenuti fermi, nelle crisi coperte dallo storico giornaliero disponibile."""
+    out = []
+    for name, a, b in CRISES:
+        tot, cover = 0.0, 0.0
+        for t, w in weights.items():
+            px = rets.prices(t)
+            d0 = next((d for d in sorted(px) if d >= a), None)
+            d1 = next((d for d in sorted(px) if d >= b), None)
+            if d0 and d1 and d0 <= a[:8] + "31" and d0 < d1:
+                tot += w * (px[d1] / px[d0] - 1)
+                cover += w
+        if cover >= 0.9:
+            out.append(dict(nome=name, dal=a, al=b, rendimento=round(tot / cover, 4), copertura=round(cover, 2)))
+    return out
+
+
 def build(results, series, meta, profile, target, regime, port=None):
     """Portafoglio modello: pochi strumenti, ciascuno con un ruolo, pesi coerenti con l'allocazione del profilo.
 
@@ -168,19 +227,21 @@ def build(results, series, meta, profile, target, regime, port=None):
     # 1. allocazione tattica
     tgt = {k: v for k, v in target.items()}
     tattica = None
-    if profile.get("tattica_regime", True):
+    par = tuned_params(profile)
+    pts = par["tattica"]
+    if pts:
         lab = regime["etichetta"]
         liq = "Liquidità e monetario"
-        if lab.startswith("Avverso") and tgt.get("Azioni", 0) > 5:
-            tgt["Azioni"] -= 5
-            tgt[liq] = tgt.get(liq, 0) + 5
-            tattica = "regime avverso al rischio: 5 punti dalle azioni alla liquidità"
+        if lab.startswith("Avverso") and tgt.get("Azioni", 0) > pts:
+            tgt["Azioni"] -= pts
+            tgt[liq] = tgt.get(liq, 0) + pts
+            tattica = f"regime avverso al rischio: {pts} punti dalle azioni alla liquidità"
         elif lab.startswith("Propenso"):
-            src = liq if tgt.get(liq, 0) >= 5 else "Obbligazioni" if tgt.get("Obbligazioni", 0) >= 5 else None
+            src = liq if tgt.get(liq, 0) >= pts else "Obbligazioni" if tgt.get("Obbligazioni", 0) >= pts else None
             if src:
-                tgt[src] -= 5
-                tgt["Azioni"] = tgt.get("Azioni", 0) + 5
-                tattica = f"regime propenso al rischio: 5 punti da {src.lower()} alle azioni"
+                tgt[src] -= pts
+                tgt["Azioni"] = tgt.get("Azioni", 0) + pts
+                tattica = f"regime propenso al rischio: {pts} punti da {src.lower()} alle azioni"
 
     rets = Returns(series)
     cands = [x for x in results if x["ue"] and x["adeguatezza"] >= 35 and x["t"] not in excl and x["classe"] not in excl]
@@ -226,13 +287,18 @@ def build(results, series, meta, profile, target, regime, port=None):
         cash_left += gold_w if by_macro.get("Materie prime e oro") else 0
     # obbligazioni
     if bond_w > 0 and by_macro.get("Obbligazioni"):
+        k_t, mode = par["obbligazioni"]
         bs = sorted(by_macro["Obbligazioni"], key=lambda x: -(rank(x) + (5 if x["giudizio"] in ("Compra", "Accumula") else 0)))
-        k = 2 if bond_w >= 0.15 and n_max - used >= 4 else 1
+        if mode == "fisso":  # la taratura preferisce obbligazioni ampie e stabili alla scelta per forza
+            fixed = [x for t in BONDS_FIXED for x in bs if x["t"] == t]
+            bs = fixed + [x for x in bs if x not in fixed] if fixed else bs
+        k = 2 if k_t == 2 and bond_w >= 0.15 and n_max - used >= 4 else 1
         first = bs[0]
         chosen = [first]
         if k == 2:
-            second = next((y for y in bs[1:] if y["gruppo"] != first["gruppo"] and y["giudizio"] not in ("Evita", "Vendi")
-                           and rets.corr(first["t"], y["t"]) < 0.8), None)
+            second = (bs[1] if mode == "fisso" and len(bs) > 1 and bs[1]["t"] in BONDS_FIXED else
+                      next((y for y in bs[1:] if y["gruppo"] != first["gruppo"] and y["giudizio"] not in ("Evita", "Vendi")
+                            and rets.corr(first["t"], y["t"]) < 0.8), None))
             if second:
                 chosen.append(second)
         for x in chosen:
@@ -240,7 +306,7 @@ def build(results, series, meta, profile, target, regime, port=None):
                  f"miglior punteggio tra le obbligazioni acquistabili ({x['gruppo'].lower()})" if x is first else
                  f"seconda componente poco correlata con {first['t']} ({x['gruppo'].lower()})")
         used += len(chosen)
-        for y in bs[len(chosen):len(chosen) + 3]:
+        for y in [y for y in bs if y not in chosen][:3]:
             discarded.append(dict(t=y["t"], nome=y["nome"], punteggio=y["punteggio"], giudizio=y["giudizio"], motivo="una o due obbligazioni bastano alla quota del profilo"))
     else:
         cash_left += bond_w
@@ -248,9 +314,7 @@ def build(results, series, meta, profile, target, regime, port=None):
     eq_slots = max(1, n_max - used)
     eq = by_macro.get("Azioni", [])
     core_c = [x for x in eq if x["diversificato"] and x["area"] == "Mondo"]
-    sat_share = profile.get("quota_satellite")
-    if sat_share is None:
-        sat_share = SAT_SHARE.get(profile.get("rischio"), 0.2) + (0.05 if profile.get("obiettivo") == "crescita" else 0)
+    sat_share = par["satelliti"]
     sats = []
     if core_c and eq_w > 0:
         best = max(x["punteggio"] for x in core_c)
@@ -260,10 +324,20 @@ def build(results, series, meta, profile, target, regime, port=None):
         max_div = profile.get("max_peso_fondo_diversificato", 0.5)
         # satelliti
         sleeve = eq_w * sat_share
-        n_sat = min(eq_slots - 1, int(sleeve * capital // min_amt))
-        sat_pool = sorted([x for x in eq if x not in core_c and (x["giudizio"] in ("Compra", "Accumula")
-                           or (x["t"] in held and x["giudizio"] in ("Mantieni", "Alleggerisci") and x["punteggio"] >= 54))],
-                          key=lambda x: -rank(x))
+        n_sat = min(eq_slots - 1, int(par["n"]), int(sleeve * capital // min_amt))
+        exit_at = par["ingresso"] if par["uscita"] is None else par["uscita"]
+
+        def trend_ok(x):
+            tm = x["tecnico"]
+            return not par["trend"] or (tm.get("sma200") and tm["prezzo"] > tm["sma200"])
+
+        def eligible(x):
+            if x in core_c or not trend_ok(x):
+                return False
+            if x["t"] in held:  # isteresi: chi è già dentro resta finché la forza non scende sotto la soglia d'uscita
+                return x["giudizio"] not in ("Vendi", "Evita", "Non adatto") and (x.get("forza_relativa") or 0) >= exit_at and x["punteggio"] >= 54
+            return x["giudizio"] in ("Compra", "Accumula") and (x.get("forza_relativa") or 0) >= par["ingresso"]
+        sat_pool = sorted([x for x in eq if eligible(x)], key=lambda x: -rank(x))
         sectors = set()
         for x in sat_pool:
             if len(sats) >= n_sat:
@@ -356,6 +430,7 @@ def build(results, series, meta, profile, target, regime, port=None):
                      operazioni=sum(1 for p in picks if p["azione"] != "Mantenere") + len(out_model))
     model_w = {p["t"]: p["peso"] for p in picks}
     stats = simulate(rets, model_w)
+    crisi = crisis_replay(rets, model_w)
     ref = {}
     for p in picks:
         key = p["ruolo"] if p["ruolo"] != "Satellite" else "Base azionaria"
@@ -367,9 +442,9 @@ def build(results, series, meta, profile, target, regime, port=None):
     for p in picks:
         areas[p["area"] or "n.d."] = round(areas.get(p["area"] or "n.d.", 0) + p["peso"], 4)
     return dict(capitale=round(capital, 2), fonte_capitale=source, numero_max=n_max, importo_minimo=min_amt,
-                quota_satellite=round(sat_share, 3), allocazione_strategica=target, allocazione_tattica={k: round(v, 1) for k, v in tgt.items()},
+                quota_satellite=round(sat_share, 3), parametri={k: v for k, v in par.items()}, allocazione_strategica=target, allocazione_tattica={k: round(v, 1) for k, v in tgt.items()},
                 tattica=tattica, liquidita_conto=round(cash_left / total_w * capital, 2) if total_w else 0,
                 portafoglio=sorted(picks, key=lambda p: (ROLES.index(p["ruolo"]), -p["peso"])), fuori_modello=out_model,
                 scartati=discarded[:15], statistiche=stats, riferimento=ref_stats, costo_annuo_etf=round(ter, 3),
                 per_area=dict(sorted(areas.items(), key=lambda kv: -kv[1])),
-                osservati=len(results) - len(picks), movimenti=movimenti)
+                osservati=len(results) - len(picks), movimenti=movimenti, crisi_oggi=crisi)

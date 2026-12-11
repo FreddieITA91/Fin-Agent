@@ -122,7 +122,12 @@ def chart(client, ticker, rng="5y"):
     last = None
     sym = urllib.parse.quote(ticker)
     for host in ("query2", "query1"):
-        url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}?range={rng}&interval=1d&events=div,splits"
+        if rng.startswith("dal:"):  # storico lungo giornaliero: con range=max Yahoo restituisce dati mensili
+            p1 = int(datetime.fromisoformat(rng[4:]).replace(tzinfo=timezone.utc).timestamp())
+            span = f"period1={p1}&period2={int(datetime.now(timezone.utc).timestamp())}"
+        else:
+            span = f"range={rng}"
+        url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}?{span}&interval=1d&events=div,splits"
         try:
             res = json.loads(client.get(url))["chart"]["result"][0]
             meta = res["meta"]

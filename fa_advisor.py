@@ -676,7 +676,18 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
         good = g in ("Compra", "Accumula", "Mantieni")
         spiegazione = (f"Giudizio del singolo strumento «{g}» ({(x or {}).get('punteggio', 0):.0f}), ma il consulente non lo tiene nel modello: {why}."
                        if good else f"{why[0].upper()}{why[1:]}." if why else "")
+        cmp_t = same["t"] if same else next((p["t"] for p in picks if p["ruolo"] == "Base azionaria"), None)
+
+        def ret12(tt):
+            if not tt or tt not in series:
+                return None
+            pr = rets.prices(tt)
+            v = [pr[d] for d in sorted(pr)]
+            return v[-1] / v[-253] - 1 if len(v) >= 253 else None
+        keep = act.startswith("Tenere")
         out_model.append(dict(t=t, nome=h["nome"], valore=h["valore"], peso=h["peso"], giudizio=g, azione=act,
+                              obiettivo_eur=round(h["valore"], 2) if keep else 0.0, obiettivo_peso=round(h["valore"] / capital, 4) if keep else 0.0,
+                              r12=ret12(t), confronto=cmp_t, r12_confronto=ret12(cmp_t),
                               sostituto=same["t"] if same else None, punteggio=(x or {}).get("punteggio"),
                               punteggio_sostituto=same["punteggio"] if same else None,
                               ruolo_sostituto=same["ruolo"] if same else None, motivo=spiegazione,

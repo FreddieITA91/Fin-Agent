@@ -69,7 +69,11 @@ La versione precedente del cruscotto è in `legacy/`.
 
 1. Scarica dall'app Trade Republic il PDF *Estratto del patrimonio netto*.
 2. Caricalo in `estratti/` nel repository privato dello stato (GitHub: *Add file → Upload files → Commit changes*).
-3. Avvia il ciclo (*Actions → FinAgent → Run workflow*). La scheda «Portafoglio» mostra le variazioni rilevate; la scheda «Consulente» ricalcola il piano.
+3. Entro 15-20 minuti il workflow `sorveglia-stato.yml` se ne accorge e avvia il ciclo: importa, ricalcola consulente e piano, cancella il PDF. Lo stesso vale per ogni modifica in `config/` (profilo, prezzi medi, liquidità). Esito ed eventuali errori dell'importazione sono in `storico/importazione.json` e nella pagina.
+
+Solo la liquidità è cambiata (versamento, prelievo): nella pagina si scrive il nuovo importo e si incolla il testo generato in `config/liquidita.json` (`{"liquidita_eur": 5000, "data": "2026-12-13"}`). Vale finché un estratto più recente non la sostituisce; gli obiettivi del consulente sono pesi sul capitale, quindi crescono con la liquidità.
+
+La pagina ha quattro schede: «Portafoglio» (posizioni, obiettivo del consulente per ogni strumento con importo e peso, piano, motore contro il passivo, aggiornamento), «Mercati» (scanner e tutti gli strumenti), «Confronto», «Verifica e metodo».
 
 Il prezzo medio di carico non è nell'estratto. Nella scheda «Portafoglio» → «Prezzi medi di carico» si scrivono i prezzi medi in euro mostrati da Trade Republic, si copia il testo generato e lo si incolla in `config/prezzi_medi.json` del repository privato (`{"ISIN": prezzo}`): il ciclo li usa per risultato e imposte del piano, anche dopo le importazioni successive.
 

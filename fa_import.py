@@ -203,11 +203,21 @@ def main():
     ap.add_argument("--state", required=True, type=Path)
     ap.add_argument("--keep", action="store_true", help="non cancellare i PDF dopo l'importazione")
     a = ap.parse_args()
+    log = a.state / "storico" / "importazione.json"
+    when = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
-        print(json.dumps(run(a.state, a.keep), ensure_ascii=False))
-    except ValueError as exc:
-        print(json.dumps(dict(importato=False, errore=str(exc)), ensure_ascii=False))
-        sys.exit(2)
+        res = run(a.state, a.keep)
+        code = 0
+    except Exception as exc:  # estratto illeggibile o più vecchio: si registra l'errore e si cancella il PDF
+        res, code = dict(importato=False, errore=str(exc)[:300]), 2
+        if not a.keep:
+            for p in (a.state / "estratti").glob("*.[pP][dD][fF]"):
+                p.unlink()
+    if res.get("motivo") != "nessun estratto da importare":
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(json.dumps(dict(res, quando=when), ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(res, ensure_ascii=False))
+    sys.exit(code)
 
 
 if __name__ == "__main__":

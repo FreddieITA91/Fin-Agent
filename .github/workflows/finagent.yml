@@ -69,7 +69,8 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: |
           # se in state/estratti/ c'è un nuovo PDF «Patrimonio netto», aggiorna config/portafoglio.json
-          python3 fa_import.py --state state | tee import.json
+          python3 fa_import.py --state state > import.json || true
+          cat import.json
           echo "Importazione estratto: $(cat import.json)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Monthly stress test and tuning

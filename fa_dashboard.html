@@ -85,10 +85,19 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .fx .bd{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 45%,transparent);border-radius:4px}
 .fx .mk{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}.fx .mk span{position:absolute;top:-17px;transform:translateX(-50%);font-size:11px;white-space:nowrap}
 .fx .st{position:absolute;top:0;bottom:0;width:2px;background:var(--ko)}.fx .lb{position:absolute;top:19px;font-size:11px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
-#consulente .tbl td:nth-child(2),#portafoglio .tbl td:nth-child(1){min-width:190px}
+#portafoglio .tbl td:nth-child(1){min-width:190px}
 .isin{font:11px ui-monospace,Consolas,monospace;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-left:4px;cursor:copy;white-space:nowrap}.isin.na{cursor:default;opacity:.7}.isin.ok{color:var(--ok);border-color:var(--ok)}
 details.fold{margin:14px 0}details.fold>summary{cursor:pointer;list-style:none}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary h2{display:inline-block;margin:6px 0}details.fold>summary h2::before{content:"▸ ";color:var(--mute)}details.fold[open]>summary h2::before{content:"▾ "}
 .orders td{vertical-align:top;padding:5px 4px}
+.plist{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.plh,.prow>summary,.prow.cash>.sum{display:grid;grid-template-columns:minmax(0,2.4fr) 104px 112px 112px 92px minmax(0,1.3fr);gap:10px;align-items:center;padding:8px 12px}
+.plh{font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}.plh>*:nth-child(n+3):nth-child(-n+5){text-align:right}
+.prow{border-bottom:1px solid var(--line)}.prow:last-child{border-bottom:0}.prow>summary{list-style:none;cursor:pointer;font-size:14px}.prow>summary::-webkit-details-marker{display:none}.prow>summary:hover{background:var(--chip)}
+.prow .pn,.prow .pt,.prow .pd{text-align:right;font-variant-numeric:tabular-nums}.prow small{display:block;color:var(--mute);font-size:11px}.prow i{display:none;font-style:normal;color:var(--mute);font-size:11px}
+.prow .pa{font-size:13px}.role.out{background:transparent;border:1px dashed var(--line)}.pbody{padding:10px 14px 14px;border-top:1px solid var(--line)}
+@media (max-width:760px){.plh{display:none}.prow>summary,.prow.cash>.sum{grid-template-columns:1fr 1fr 1fr;grid-template-areas:"ps ps ps" "pn pt pd" "pg pa pa";row-gap:6px}
+ .prow .ps{grid-area:ps}.prow .pn{grid-area:pn;text-align:left}.prow .pt{grid-area:pt;text-align:left}.prow .pd{grid-area:pd}.prow .pg{grid-area:pg}.prow .pa{grid-area:pa;text-align:right}.prow i{display:block}}
+.edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 6px;text-align:right;font:inherit}
 .btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
 @media (max-width:600px){.kpis{grid-template-columns:1fr 1fr;gap:8px}.kpi{padding:8px 10px}.kpi b{font-size:17px}.kpi span{font-size:11px}details.fold>summary h2{font-size:17px}}
@@ -109,23 +118,17 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
 <header><div class="wrap">
   <div class="top"><h1>💹 FinAgent</h1><span id="regchip"></span><span class="upd" id="upd"></span><a class="runlink" href="https://github.com/FreddieITA91/Fin-Agent/actions/workflows/finagent.yml" target="_blank" rel="noopener" title="Apre la pagina GitHub da cui avviare il ciclo a mano (pulsante Run workflow)">↻ Avvia ciclo</a></div>
   <nav id="nav">
-    <button data-s="consulente" class="on">Consulente</button>
-    <button data-s="portafoglio">Portafoglio</button>
-    <button data-s="scanner">Scanner</button>
-    <button data-s="strumenti">Analisi</button>
+    <button data-s="portafoglio" class="on">Portafoglio</button>
+    <button data-s="mercati">Mercati</button>
     <button data-s="confronto">Confronto</button>
-    <button data-s="verifica">Esito</button>
-    <button data-s="metodo">Metodo</button>
+    <button data-s="verifica">Verifica e metodo</button>
   </nav>
 </div></header>
 <main class="wrap">
-  <section id="consulente" class="on"></section>
-  <section id="portafoglio"></section>
-  <section id="scanner"></section>
-  <section id="strumenti"></section>
+  <section id="portafoglio" class="on"></section>
+  <section id="mercati"></section>
   <section id="confronto"></section>
   <section id="verifica"></section>
-  <section id="metodo"></section>
 </main>
 </div>
 <script>
@@ -184,16 +187,16 @@ function start(data){
   const rg = D.regime.etichetta;
   $("#regchip").innerHTML = `<span class="dec" style="background:${rg.startsWith("Propenso")?"#1a7f37":rg.startsWith("Avverso")?"#cf222e":"#6e7781"}">${esc(rg)}</span>`;
   document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.s));
-  const alias = k => ({oggi:"consulente"})[k] || k;
+  const alias = k => ({oggi:"portafoglio", consulente:"portafoglio", scanner:"mercati", strumenti:"mercati", metodo:"verifica"})[k] || k;
   window.addEventListener("hashchange", () => { const k = alias(location.hash.slice(1)); if (k && document.getElementById(k)) show(k); });
-  const h = alias(location.hash.slice(1)); show(["consulente","portafoglio","scanner","strumenti","confronto","verifica","metodo"].includes(h) ? h : "consulente");
+  const h = alias(location.hash.slice(1)); show(["portafoglio","mercati","confronto","verifica"].includes(h) ? h : "portafoglio");
 }
 const rendered = {};
 function show(id){
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.s===id));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id===id));
   history.replaceState(null, "", "#"+id);
-  if (!rendered[id]) { ({consulente, portafoglio, scanner, strumenti, confronto, verifica, metodo})[id]($("#"+id)); rendered[id] = true; }
+  if (!rendered[id]) { ({portafoglio:principale, mercati, confronto, verifica:verificaMetodo})[id]($("#"+id)); rendered[id] = true; }
 }
 
 
@@ -355,7 +358,7 @@ document.addEventListener("click", e => {
 document.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches("details.row[data-t]") && d.open && !d.dataset.done) { d.querySelector(".body").innerHTML = detail(BY[d.dataset.t]); d.dataset.done = 1; } }, true);
 function openInstrument(t){
   if (!BY[t]) return;
-  F.q = t; F.classe = F.gruppo = F.giudizio = ""; rendered.strumenti = false; show("strumenti");
+  F.q = t; F.classe = F.gruppo = F.giudizio = ""; rendered.mercati = false; show("mercati");
   const d = document.querySelector(`#strumenti details.row[data-t="${CSS.escape(t)}"]`); if (d) { d.open = true; d.scrollIntoView({behavior:"smooth", block:"start"}); }
 }
 function rowsList(items, opts={}){
@@ -465,7 +468,6 @@ function scanner(el){
   });
 }
 
-// ---------------------------------------------------------------- (Decisioni: ora nella scheda Consulente)
 // ---------------------------------------------------------------- Stress test e taratura
 const PNAME = {satelliti:"Quota satellite dell'azionario", n:"Numero massimo di satelliti", ingresso:"Forza minima per entrare (percentile)", uscita:"Forza sotto cui un satellite esce", trend:"Satelliti solo sopra la media a 200 sedute", ribilancia:"Ribilanciamento", tattica:"Correzione tattica per regime", obbligazioni:"Obbligazioni", banda:"Banda di tolleranza sui pesi", relativo:"Satellite solo se batte la base (12 mesi)", difesa:"Azioni in meno rispetto al passivo"};
 function pval(k, v){
@@ -508,70 +510,89 @@ function stressHTML(){
   return h;
 }
 
-// ---------------------------------------------------------------- Consulente
-// ---------------------------------------------------------------- Consulente (decisioni + portafoglio modello)
+// ---------------------------------------------------------------- Portafoglio e consulente
 const isinTag = i => i ? `<span class="isin" data-copy="${esc(i)}" title="Tocca per copiare l'ISIN">${esc(i)}</span>` : `<span class="isin na">ISIN n.d.</span>`;
 const instr = (t, nome, isin) => `<a href="#" data-open="${esc(t)}"><b>${esc(t)}</b></a> ${esc(nome||"")} ${isinTag(isin)}`;
 const fasciaTxt = f => f ? `${px(f.da)} – ${px(f.a)} ${f.dentro?'<span class="pos small">✓ dentro</span>':'<span class="wt small">attendere</span>'}` : '<span class="small">qualsiasi</span>';
 const fold = (title, body, open) => `<details class="fold"${open?" open":""}><summary><h2>${title}</h2></summary>${body}</details>`;
-function consulente(el){
+const eurPct = (v, tot) => `${eur(v)}<small>${tot?pct(v/tot,1,false):""}</small>`;
+
+function rowsModel(){
+  const C = D.consulente || {portafoglio:[], fuori_modello:[]}, P = D.portafoglio;
+  const held = {}; ((P||{}).posizioni||[]).forEach(p => held[p.t] = p);
+  const rows = [];
+  C.portafoglio.forEach(p => rows.push({t:p.t, nome:p.nome, isin:p.isin, ruolo:p.ruolo, giudizio:p.giudizio, ora:(held[p.t]||{}).valore||0, obiettivo:p.importo,
+    azione:p.azione, motivo:p.motivo, fascia:p.fascia, quote:p.quote, prezzo:p.prezzo, valuta:p.valuta, pos:held[p.t], modello:true}));
+  C.fuori_modello.forEach(o => rows.push({t:o.t, nome:o.nome, isin:o.isin, ruolo:"fuori modello", giudizio:o.giudizio, ora:o.valore,
+    obiettivo:o.obiettivo_eur!=null?o.obiettivo_eur:(o.azione.startsWith("Tenere")?o.valore:0), azione:o.azione, motivo:o.motivo,
+    r12:o.r12, confronto:o.confronto, r12_confronto:o.r12_confronto, pos:held[o.t], modello:false}));
+  return rows;
+}
+
+function principale(el){
   const C = D.consulente, P = D.portafoglio, R = D.regime;
-  if (!C) { el.innerHTML = '<p class="empty">Consulente non disponibile in questo ciclo.</p>'; return; }
+  if (!C) { el.innerHTML = '<p class="empty">Consulente non disponibile in questo ciclo.</p>' + (P ? portafoglioHTML(P) : ""); return; }
   const S = C.statistiche || {}, Rf = C.riferimento, Q = C.piano, K = C.controllo_rischio;
-  const buysAll = D.strumenti.filter(x => x.giudizio==="Compra");
-  const watch = buysAll.filter(x => !x.consulente);
-  const above = D.strumenti.filter(x => x.fascia_acquisto && !x.fascia_acquisto.dentro && x.prezzo > x.fascia_acquisto.a && x.punteggio >= 66 && x.ue);
-  const nOps = Q ? Q.ordini : C.movimenti.operazioni;
-  let h = engine("Motore decisionale + consulente", "il motore decisionale giudica ogni strumento da solo (salute, opportunità, adeguatezza, regime, strategia, fascia di prezzo); il consulente sceglie pochi strumenti per l'intero portafoglio, con ruoli e pesi coerenti con il profilo, e prepara il piano per arrivarci.");
+  const tot = C.capitale, now = P ? P.totale : 0;
+  const rows = rowsModel(), RB = {}; rows.forEach(r => RB[r.t] = r);
+  let h = engine("Portafoglio e consulente", "le tue posizioni, il portafoglio che il consulente propone (pochi strumenti con un ruolo e un peso coerenti con il profilo) e il piano per arrivarci. Tocca una riga per analisi tecnica, rischio e motivazione.");
   h += `<div class="kpis">
-    ${P?`<div class="kpi"><span>Portafoglio</span><b>${eur(P.totale)}</b><span>ultima seduta ${eurs(P.var_giorno)}</span></div>`:""}
+    ${P?`<div class="kpi"><span>Valore del portafoglio</span><b>${eur(P.totale)}</b><span>ultima seduta ${eurs(P.var_giorno)}</span></div>
+    <div class="kpi"><span>Risultato</span>${P.costo?`<b>${eurs(P.risultato)}</b><span>${pct(P.risultato/P.costo)} sul costo</span>`:`<b>n.d.</b><span>manca il prezzo medio di carico</span>`}</div>`:""}
     <div class="kpi"><span>Regime di mercato</span><b>${esc(R.etichetta)}</b><span>${C.tattica?esc(C.tattica):"nessuna correzione tattica"}</span></div>
-    <div class="kpi"><span>Ordini nel piano</span><b>${nOps}</b><span>portafoglio di ${C.portafoglio.length} strumenti · ${C.osservati} in osservazione</span></div>
-    ${Q?`<div class="kpi"><span>Costi del piano</span><b>${eur(Q.commissioni)}</b><span>${Q.imposte_stimate!=null?"imposte circa "+eur(Q.imposte_stimate):"imposte n.d. (manca il prezzo di carico)"}</span></div>`:""}
+    ${Q?`<div class="kpi"><span>Ordini nel piano</span><b>${Q.ordini}</b><span>commissioni ${eur(Q.commissioni)} · ${Q.imposte_stimate!=null?"imposte circa "+eur(Q.imposte_stimate):"imposte n.d."}</span></div>`:""}
     ${K?`<div class="kpi"><span>Rischio del modello</span><b class="${K.esito.startsWith("entro")?"pos":"neg"}">${pct(K.modello_vol,1,false)}</b><span>volatilità · limite ${pct(K.limite_vol,0,false)}</span></div>`:""}
     ${Q?`<div class="kpi"><span>Prossimo ribilanciamento</span><b>${dday(Q.prossimo_ribilanciamento)}</b><span>${C.parametri&&C.parametri.ribilancia>=63?"trimestrale":"mensile"}</span></div>`:""}</div>`;
+  h += updateHTML();
   const N = D.novita;
   if (N) {
     const ic = {entra:"pos", esce:"neg", peso:"", giudizio:""};
     const lines = (N.regime?[`<div class="sig"><b>●</b><span>regime di mercato: ${esc(N.regime[0])} → <b>${esc(N.regime[1])}</b></span></div>`]:[])
-      .concat(N.voci.map(v => `<div class="sig"><b class="${ic[v.tipo]}">${v.tipo==="entra"?"＋":v.tipo==="esce"?"－":"●"}</b><span><a href="#" data-open="${esc(v.t)}"><b>${esc(v.t)}</b></a> ${esc(v.nome)}: ${esc(v.testo)}</span></div>`))
+      .concat(N.voci.map(v => `<div class="sig"><b class="${ic[v.tipo]}">${v.tipo==="entra"?"＋":v.tipo==="esce"?"－":"●"}</b><span><b>${esc(v.t)}</b> ${esc(v.nome)}: ${esc(v.testo)}</span></div>`))
       .concat(N.ordini_nuovi.length?[`<div class="sig"><b>!</b><span>nuovi ordini da fare subito: ${N.ordini_nuovi.map(o => `${o.tipo==="vendita"?"vendi":"compra"} <b>${esc(o.t)}</b>`).join(", ")}</span></div>`]:[]);
     h += `<div class="card"><h3 style="margin-top:0">Novità dal ${dday(N.dal)}</h3>${lines.length?lines.join(""):'<p class="small">Nessun cambiamento: modello, giudizi rilevanti e ordini sono quelli del ciclo precedente.</p>'}</div>`;
   }
-  // 1. cosa fare: il piano
+  // tabella unica: posizioni attuali e obiettivo del consulente
+  h += `<h2>Le tue posizioni e l'obiettivo del consulente</h2>
+    <div class="plist"><div class="plh"><span>Strumento</span><span>Giudizio</span><span>Ora</span><span>Obiettivo</span><span>Differenza</span><span>Cosa fare</span></div>
+    ${rows.map(r => { const d = r.obiettivo - r.ora;
+      return `<details class="prow" data-t="${esc(r.t)}"><summary>
+        <span class="ps"><b>${esc(r.t)}</b> ${esc(r.nome)} ${isinTag(r.isin)} <span class="role${r.modello?"":" out"}">${esc(r.ruolo)}</span></span>
+        <span class="pg">${dec(r.giudizio)}</span>
+        <span class="pn"><i>ora</i>${r.ora?eurPct(r.ora, now):"–"}</span>
+        <span class="pt"><i>obiettivo</i>${eurPct(r.obiettivo, tot)}</span>
+        <span class="pd ${Math.abs(d)<1?"":d>0?"pos":"neg"}">${Math.abs(d)<1?"–":eurs(d)}</span>
+        <span class="pa"><b>${esc(r.azione)}</b>${r.azione==="Mantenere"&&Math.abs(d)>=1&&C.parametri&&C.parametri.banda?`<small>scarto entro la banda di ±${Math.round(C.parametri.banda*100)}%: si ribilancia oltre</small>`:""}</span></summary><div class="pbody"></div></details>`; }).join("")}
+    ${P?`<div class="prow cash"><div class="sum"><span class="ps"><b>Liquidità sul conto</b></span><span class="pg"></span><span class="pn"><i>ora</i>${eurPct(P.liquidita, now)}</span><span class="pt"><i>obiettivo</i>${eurPct(C.liquidita_conto||0, tot)}</span><span class="pd ${(C.liquidita_conto||0)-P.liquidita>0?"pos":"neg"}">${eurs((C.liquidita_conto||0)-P.liquidita)}</span><span class="pa small">resto non investito</span></div></div>`:""}</div>
+    <p class="small">Obiettivo = peso consigliato × capitale considerato (${eur(tot)}, ${esc({profilo:"dal profilo", "portafoglio attuale":"valore del portafoglio con la liquidità", esempio:"esempio"}[C.fonte_capitale]||"")}): se aggiungi liquidità gli obiettivi crescono in proporzione. «Fuori modello» con obiettivo 0 € = vendere tutto, nei tempi del piano. Il <b>giudizio</b> valuta lo strumento da solo; il consulente sceglie pochi strumenti per tutto il portafoglio, uno per settore.</p>`;
+  // piano
   if (Q && Q.fasi.length) {
     h += `<h2>Cosa fare</h2>
-    <div class="grid">${Q.fasi.map(f => `<div class="card phase"><h3 style="margin-top:0">${f.fase}. ${esc(f.quando)}</h3><table class="small orders">${f.ordini.map(o => `<tr><td><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b></td><td>${instr(o.t, o.nome, o.isin)}<div class="small">${esc(o.motivo)}${o.fascia&&o.tipo==="acquisto"?` · fascia ${px(o.fascia.da)} – ${px(o.fascia.a)}`:""}${o.imposta!=null?` · imposta stimata ${eur(o.imposta)}`:""}</div></td><td class="n">${eur(o.importo)}</td></tr>`).join("")}</table><p class="small">Vendite ${eur(f.vendite)} · acquisti ${eur(f.acquisti)}</p></div>`).join("")}</div>
-    <p class="small">Prima si esce da ciò che il motore boccia o che ha perso la tendenza, poi dalle posizioni deboli; quelle con giudizio positivo fuori modello si rivalutano al ribilanciamento, invece di venderle subito. Ogni fase compra solo con la liquidità e le vendite fino a quel momento; nessun ordine sotto ${eur(Q.soglia_intervento)}. Acquista solo con il prezzo nella fascia. Le minusvalenze su azioni compensano plusvalenze su azioni, non i guadagni degli ETF: conviene vendere nella stessa fase azioni in perdita e in guadagno.</p>`;
+    <div class="grid">${Q.fasi.map(f => `<div class="card phase"><h3 style="margin-top:0">${f.fase}. ${esc(f.quando)}</h3><table class="small orders">${f.ordini.map(o => { const r = RB[o.t] || {};
+      return `<tr><td><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b></td><td>${instr(o.t, o.nome||r.nome, o.isin||r.isin)}<div class="small">${r.obiettivo!=null?`ora ${eur(r.ora)} → obiettivo <b>${eur(r.obiettivo)}</b> (${pct(r.obiettivo/tot,1,false)})`:""}${o.motivo?" · "+esc(o.motivo):""}${o.fascia&&o.tipo==="acquisto"?` · fascia ${px(o.fascia.da)} – ${px(o.fascia.a)}`:""}${o.imposta!=null?` · imposta stimata ${eur(o.imposta)}`:""}${r.r12!=null&&r.r12_confronto!=null?` · 12 mesi ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)}`:""}</div></td><td class="n">${eur(o.importo)}</td></tr>`; }).join("")}</table><p class="small">Vendite ${eur(f.vendite)} · acquisti ${eur(f.acquisti)}</p></div>`).join("")}</div>
+    <p class="small">Prima si esce da ciò che il motore boccia o che ha perso la tendenza, poi dalle posizioni deboli; quelle con giudizio positivo fuori modello si rivalutano al ribilanciamento. Ogni fase compra con la liquidità e le vendite fino a quel momento; nessun ordine sotto ${eur(Q.soglia_intervento)}. Acquista solo con il prezzo nella fascia. Le minusvalenze su azioni compensano plusvalenze su azioni, non i guadagni degli ETF.</p>`;
     const X = Q.confronto;
     if (X) h += `<div class="card"><b>Conviene cambiare, e conviene farlo in fasi?</b> Prova sul passato recente (${dday(X.dal)} – ${dday(X.al)}, ${X.partenze} date di partenza, risultato dopo ${Math.round(X.orizzonte_sedute/21)} mesi; pesi fermi, senza costi e imposte):
       <table class="small"><tr><td>Modello invece del portafoglio attuale</td><td class="n"><b class="${X.modello_media>=0?"pos":"neg"}">${pc(X.modello_media)}</b> in media</td><td>meglio nel ${pct(X.modello_meglio,0,false)} dei casi; tra ${pc(X.modello_p10)} e ${pc(X.modello_p90)} in 8 casi su 10</td></tr>
       <tr><td>In fasi invece che tutto subito</td><td class="n"><b>${pc(X.fasi_media)}</b> in media</td><td>meglio nel ${pct(X.fasi_meglio,0,false)} dei casi; da ${pc(X.fasi_peggiore)} a ${pc(X.fasi_migliore)}</td></tr></table>
-      <p class="small">Come leggerlo: il confronto usa solo gli ultimi anni ed è distorto in entrambe le direzioni. I titoli che possiedi oggi sono anche quelli che hai scelto perché salivano (favorisce il portafoglio attuale); il modello è scelto con i dati di oggi (favorisce il modello). Per giudicare le regole vale lo stress test su 15 anni («Il motore contro il passivo»); questa prova dice quanto il passaggio dipende dal momento in cui lo fai. ${X.esclusi.length?`Esclusi per storico breve: ${X.esclusi.map(esc).join(", ")}.`:""}</p></div>`;
+      <p class="small">Il confronto usa solo gli ultimi anni ed è distorto in entrambe le direzioni: i titoli che possiedi sono anche quelli scelti perché salivano (favorisce il portafoglio attuale), il modello è scelto con i dati di oggi (favorisce il modello). Nello stress test su 15 anni tenere più a lungo i satelliti forti o tenerne di più non migliorava il risultato: le regole restano quelle. Per ogni vendita trovi qui sopra il rendimento a 12 mesi del titolo contro il suo sostituto: la scelta finale è tua.${X.esclusi.length?` Esclusi per storico breve: ${X.esclusi.map(esc).join(", ")}.`:""}</p></div>`;
   } else h += `<h2>Cosa fare</h2><p class="small">Nessuna operazione: il portafoglio coincide con quello consigliato.</p>`;
-  // 2. portafoglio consigliato
-  h += `<h2>Portafoglio consigliato</h2><div class="tbl"><table><tr><th>Ruolo</th><th>Strumento</th><th class="n">Peso</th><th class="n">Importo</th><th class="n">Quote circa</th><th class="n">Prezzo</th><th>Fascia di acquisto</th><th>Giudizio</th><th>Azione</th></tr>
-    ${C.portafoglio.map(p => `<tr><td><span class="role">${esc(p.ruolo)}</span></td><td>${instr(p.t, p.nome, p.isin)}${p.in_portafoglio?'<span class="held" title="già in portafoglio">◆</span>':""}<br><span class="small">${esc(p.motivo)}</span></td>
-      <td class="n"><b>${pct(p.peso,1,false)}</b></td><td class="n">${eur(p.importo)}</td><td class="n">${p.quote??"–"}</td><td class="n">${px(p.prezzo,p.valuta)}</td>
-      <td>${fasciaTxt(p.fascia)}</td><td>${dec(p.giudizio)}</td>
-      <td><b>${esc(p.azione)}</b>${p.attuale?`<br><span class="small">ora ${eur(p.attuale)} → ${eurs(p.differenza)}</span>`:""}</td></tr>`).join("")}</table></div>`;
-  if (C.fuori_modello.length) h += `<h3>Posizioni attuali fuori dal modello</h3><div class="tbl"><table><tr><th>Strumento</th><th class="n">Valore</th><th>Giudizio dello strumento</th><th>Azione del consulente</th></tr>${C.fuori_modello.map(o => `<tr><td>${instr(o.t, o.nome, o.isin)}<div class="small">${esc(o.motivo)}</div></td><td class="n">${eur(o.valore)}</td><td>${dec(o.giudizio)}</td><td><b>${esc(o.azione)}</b></td></tr>`).join("")}</table></div>
-    <p class="small">Il <b>giudizio</b> valuta lo strumento da solo; il <b>consulente</b> tiene pochi strumenti, uno per settore: uno strumento può essere «Accumula» e restare fuori dal modello se un altro occupa il suo posto con merito maggiore.</p>`;
   const act = activeHTML();
   if (act) h += `<h2>Il motore contro il passivo</h2>` + act;
-  // 3. allocazione e rischio
+  // approfondimenti
   const keys = [...new Set([...Object.keys(C.allocazione_strategica), ...Object.keys(C.allocazione_tattica)])];
-  h += `<div class="grid2"><div class="card"><h3 style="margin-top:0">Allocazione</h3>${keys.map(k => { const a = C.allocazione_strategica[k]||0, t = C.allocazione_tattica[k]||0;
+  let risk = `<div class="grid2"><div class="card"><h3 style="margin-top:0">Allocazione del modello</h3>${keys.map(k => { const a = C.allocazione_strategica[k]||0, t = C.allocazione_tattica[k]||0;
       return `<div class="alloc"><span>${esc(k)}</span><div class="track"><i style="width:${Math.min(100,t)}%"></i><u style="left:${Math.min(100,a)}%"></u></div><span class="small">${nf(t,0)}%${t!==a?` <span class="wt">(strategica ${nf(a,0)}%)</span>`:""}</span></div>`; }).join("")}
-    <p class="small">Trattino: allocazione strategica del profilo (${esc(D.profilo.obiettivo)}, rischio ${esc(D.profilo.rischio)}, ${D.profilo.orizzonte_anni} anni); barra: quella applicata oggi. Quota satellite ${pct(C.quota_satellite,0,false)} dell'azionario. Esposizione per area: ${Object.entries(C.per_area).map(([k,v]) => `<span class="chip">${esc(k)} ${pct(v,0,false)}</span>`).join("")}</p></div>
-    <div class="card"><h3 style="margin-top:0">Rischio e mercato</h3>
-    ${K?`<p class="small">Modello: volatilità ${pct(K.modello_vol,1,false)} (limite ${pct(K.limite_vol,0,false)}), ribasso massimo in 3 anni ${pct(K.modello_dd)} (limite ${pct(-K.limite_dd,0)})${K.attuale_vol!=null?`; portafoglio attuale: volatilità ${pct(K.attuale_vol,1,false)}`:""}. <b class="${K.esito.startsWith("entro")?"pos":"neg"}">${esc(K.esito)}</b>.</p>`:""}
-    <p class="small"><b>Regime ${esc(R.etichetta)}</b> (punteggio ${nf(R.punteggio,1)}):</p>${R.segnali.map(([s,v]) => `<div class="sig"><b class="${v>0?"pos":v<0?"neg":""}">${v>0?"▲":v<0?"▼":"●"}</b><span>${esc(s)}</span></div>`).join("")}
+    <p class="small">Trattino: allocazione strategica del profilo (${esc(D.profilo.obiettivo)}, rischio ${esc(D.profilo.rischio)}, ${D.profilo.orizzonte_anni} anni); barra: quella applicata oggi. Esposizione per area: ${Object.entries(C.per_area).map(([k,v]) => `<span class="chip">${esc(k)} ${pct(v,0,false)}</span>`).join("")}</p>
+    ${K?`<p class="small">Modello: volatilità ${pct(K.modello_vol,1,false)} (limite ${pct(K.limite_vol,0,false)}), ribasso massimo in 3 anni ${pct(K.modello_dd)} (limite ${pct(-K.limite_dd,0)})${K.attuale_vol!=null?`; portafoglio attuale: volatilità ${pct(K.attuale_vol,1,false)}`:""}. <b class="${K.esito.startsWith("entro")?"pos":"neg"}">${esc(K.esito)}</b>.</p>`:""}</div>
+    <div class="card"><h3 style="margin-top:0">Mercato</h3><p class="small"><b>Regime ${esc(R.etichetta)}</b> (punteggio ${nf(R.punteggio,1)}):</p>${R.segnali.map(([s,v]) => `<div class="sig"><b class="${v>0?"pos":v<0?"neg":""}">${v>0?"▲":v<0?"▼":"●"}</b><span>${esc(s)}</span></div>`).join("")}
     ${D.allerte.length?`<p class="small" style="margin-top:8px"><b>Allerte</b></p>${D.allerte.slice(0,8).map(a => `<div class="alert ${a.livello}">${a.t?`<a href="#" data-open="${esc(a.t)}">${esc(a.testo)}</a>`:esc(a.testo)}</div>`).join("")}`:""}</div></div>`;
-  // 4. opportunità
-  h += fold(`Giudizi «Compra» in osservazione (${watch.length})`, `<p class="small">Giudizio positivo ma fuori dal modello (posti esauriti, settore già coperto, troppo simili): da seguire, non da comprare tutti.</p>${rowsList(watch.slice(0,15))}`);
+  if (P) risk += portafoglioHTML(P);
+  h += fold("Rischio, allocazione ed esposizioni", risk);
+  const buysAll = D.strumenti.filter(x => x.giudizio==="Compra"), watch = buysAll.filter(x => !x.consulente);
+  const above = D.strumenti.filter(x => x.fascia_acquisto && !x.fascia_acquisto.dentro && x.prezzo > x.fascia_acquisto.a && x.punteggio >= 66 && x.ue);
+  h += fold(`Giudizi «Compra» in osservazione (${watch.length})`, `<p class="small">Giudizio positivo ma fuori dal modello: da seguire, non da comprare tutti.</p>${rowsList(watch.slice(0,15))}`);
   if (above.length) h += fold(`Buoni ma cari: prezzo sopra la fascia (${above.length})`, `<div class="tbl"><table><tr><th>Strumento</th><th class="n">Punteggio</th><th class="n">Prezzo</th><th class="n">Acquistabile sotto</th><th class="n">Distanza</th></tr>${above.slice(0,15).map(x => `<tr><td>${instr(x.t, x.nome, x.isin)}</td><td class="n">${nf(x.punteggio,0)}</td><td class="n">${px(x.prezzo,x.valuta)}</td><td class="n">${px(x.fascia_acquisto.a)}</td><td class="n">${pct(x.fascia_acquisto.a/x.prezzo-1)}</td></tr>`).join("")}</table></div>`);
-  // 5. approfondimenti
   if (S.curva) {
     const ln = [{x:S.curva.map(c=>c[0]), y:S.curva.map(c=>(c[1]-1)*100), color:"var(--c1)", label:"Pesi consigliati oggi"}];
     if (Rf && Rf.curva) ln.push({x:Rf.curva.map(c=>c[0]), y:Rf.curva.map(c=>(c[1]-1)*100), color:"var(--mute)", dash:"4 3", label:"Stessi pesi, satelliti sostituiti dalla base"});
@@ -579,23 +600,90 @@ function consulente(el){
       <div class="tbl"><table><tr><th></th><th class="n">Rendimento annuo</th><th class="n">Volatilità</th><th class="n">Ribasso massimo</th><th class="n">Ultimo anno</th></tr>
       <tr><td>Pesi consigliati oggi</td><td class="n">${pct(S.cagr)}</td><td class="n">${pct(S.volatilita,1,false)}</td><td class="n">${pct(S.dd_max)}</td><td class="n">${pct(S.rendimento_1a)}</td></tr>
       ${Rf?`<tr><td>Satelliti sostituiti dalla base</td><td class="n">${pct(Rf.cagr)}</td><td class="n">${pct(Rf.volatilita,1,false)}</td><td class="n">${pct(Rf.dd_max)}</td><td class="n">${pct(Rf.rendimento_1a)}</td></tr>`:""}</table></div>
-      <p class="small">Non è il motore: applica i pesi di oggi agli ultimi 3 anni senza mai cambiarli, senza costi né imposte. Dice solo se i satelliti scelti oggi, tenuti fermi, avrebbero reso più della base. Il motore invece li cambia a ogni ribilanciamento: il suo risultato è nella sezione «Il motore contro il passivo».</p></div>`);
+      <p class="small">Non è il motore: applica i pesi di oggi agli ultimi 3 anni senza mai cambiarli, senza costi né imposte. Il risultato del motore è nella sezione «Il motore contro il passivo».</p></div>`);
   }
   h += fold("Stress test a ritroso e taratura", stressHTML());
   if (C.scartati.length) h += fold("Considerati ma non inclusi", `<div class="tbl"><table><tr><th>Strumento</th><th>Giudizio</th><th class="n">Punteggio</th><th>Perché no</th></tr>${C.scartati.map(x => `<tr><td>${instr(x.t, x.nome, x.isin)}</td><td>${dec(x.giudizio)}</td><td class="n">${nf(x.punteggio,0)}</td><td class="small">${esc(x.motivo)}</td></tr>`).join("")}</table></div>`);
   h += fold("Regole del consulente", `<div class="card"><ol class="small" style="padding-left:18px">
     <li>Allocazione strategica dal profilo; con la tattica attiva ${C.parametri&&C.parametri.tattica?C.parametri.tattica:0} punti si spostano tra azioni e liquidità secondo il regime (valore tarato).</li>
-    <li>Numero di strumenti secondo il capitale (da 4 sotto 5.000 € a 12 oltre 150.000 €) e l'importo minimo per posizione; si può fissare con <code>numero_strumenti_max</code>.</li>
-    <li>Un ruolo per classe: monetario, oro o materie prime, una o due obbligazioni poco correlate, una base azionaria mondiale scelta per costo e dimensione.</li>
-    <li>Satelliti (${pct(C.quota_satellite,0,false)} dell'azionario, fino a ${C.parametri?C.parametri.n:"–"}): giudizi «Compra» con forza relativa almeno al ${C.parametri?C.parametri.ingresso:"–"}° percentile${C.parametri&&C.parametri.trend?", sopra la media a 200 sedute":""}; chi è dentro resta finché la forza non scende sotto ${C.parametri&&C.parametri.uscita!=null?C.parametri.uscita+"°":"la soglia d'ingresso"}. Uno per settore, poco correlati.</li>
+    <li>Numero di strumenti secondo il capitale e l'importo minimo per posizione (${eur(C.importo_minimo)}); si può fissare con <code>numero_strumenti_max</code>.</li>
+    <li>Un ruolo per classe: monetario, oro o materie prime, una o due obbligazioni poco correlate, una base azionaria mondiale scelta per costo e dimensione (nessun fondo oltre il ${pct(D.profilo.max_peso_fondo_diversificato,0,false)}: oltre, due basi di emittenti diversi).</li>
+    <li>Satelliti (${pct(C.quota_satellite,0,false)} dell'azionario, fino a ${C.parametri?C.parametri.n:"–"}): giudizi «Compra» con forza relativa almeno al ${C.parametri?C.parametri.ingresso:"–"}° percentile${C.parametri&&C.parametri.trend?", sopra la media a 200 sedute":""}${C.parametri&&C.parametri.relativo?", che battono la base a 12 mesi":""}. Uno per settore, poco correlati.</li>
     <li>Banda di tolleranza: ${C.parametri&&C.parametri.banda?`una posizione entro ±${Math.round(C.parametri.banda*100)}% del suo peso non si tocca`:"nessuna"}; ribilanciamento ${C.parametri&&C.parametri.ribilancia>=63?"trimestrale":"mensile"}.</li>
-    <li>Gli strumenti già posseduti con giudizio non negativo hanno la precedenza (+12 punti); un ETF obbligazionario posseduto dello stesso tipo resta al suo posto.</li>
+    <li>Gli strumenti già posseduti con giudizio non negativo hanno la precedenza; un ETF obbligazionario posseduto dello stesso tipo resta al suo posto.</li>
     <li>Solo strumenti acquistabili da un investitore retail nell'UE e adeguati al profilo.</li></ol></div>`);
   h += fold("Mercati e macro", `<div class="kpis">${D.macro.map(m => `<div class="kpi"><span>${esc(m.nome)}</span><b>${nf(m.valore, m.valore>=1000?0:2)}${m.unita==="%"?"%":""}</b><span>${m.un_anno_fa!=null?"un anno fa "+nf(m.un_anno_fa,2)+(m.unita==="%"?"%":""):""} · ${dday(m.data)}</span></div>`).join("")}</div>`);
   if (D.revisione_ai) h += fold("Revisione dell'analista AI", `<div class="card"><p class="small">${esc(D.revisione_ai.data||"")}</p><div class="ai">${esc(D.revisione_ai.testo||"")}</div></div>`);
   el.innerHTML = h;
+  bindEditors(el);
+}
+document.addEventListener("toggle", e => { const d = e.target; if (!(d.matches && d.matches("details.prow")) || !d.open || d.dataset.done) return;
+  const r = rowsModel().find(x => x.t === d.dataset.t) || {}, p = r.pos, x = BY[d.dataset.t];
+  let h = `<p class="small"><b>Perché:</b> ${esc(r.motivo||"")}</p>`;
+  if (r.r12!=null && r.r12_confronto!=null) h += `<p class="small"><b>Ultimi 12 mesi:</b> ${esc(r.t)} ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)} (${r.r12>r.r12_confronto?"il titolo ha fatto meglio del sostituto":"il sostituto ha fatto meglio"}).</p>`;
+  if (r.modello) h += `<p class="small"><b>Obiettivo:</b> ${eur(r.obiettivo)}${r.quote!=null?` · circa ${r.quote} quote`:""} · prezzo ${px(r.prezzo, r.valuta)} · fascia di acquisto ${fasciaTxt(r.fascia)}</p>`;
+  if (p) h += `<p class="small"><b>Posizione:</b> ${nf(p.quantita,p.quantita%1?3:0)} quote · prezzo ${px(p.prezzo,p.valuta)} · medio ${p.prezzo_medio_eur?eur(p.prezzo_medio_eur,2):p.prezzo_medio?px(p.prezzo_medio):"n.d."} · risultato ${p.risultato!=null?eurs(p.risultato)+" ("+pc(p.risultato_pct)+")":"n.d."} · ultima seduta ${eurs(p.var_giorno)}</p>`;
+  h += x ? detail(x) : '<p class="small">Strumento senza analisi (storico troppo breve).</p>';
+  d.querySelector(".pbody").innerHTML = h; d.dataset.done = 1; }, true);
+
+// ---------------------------------------------------------------- Aggiornamento del portafoglio
+function updateHTML(){
+  const P = D.portafoglio, repo = D.repo_stato, gh = repo ? `https://github.com/${repo}` : null;
+  const A = (P||{}).aggiornamento || {}, V = A.variazioni, I = A.importazione, L = A.rettifica;
+  let h = "";
+  if (I && I.errore) h += `<div class="card note"><b>Ultimo estratto non importato</b> (${dt(I.quando)}): ${esc(I.errore)}. Il PDF è stato cancellato; carica l'estratto «Patrimonio netto» più recente.</div>`;
+  if (A.da_verificare && A.da_verificare.length) h += `<div class="card note"><b>Da verificare dopo l'importazione</b>: ${A.da_verificare.map(d => `${esc(d.nome)} ${isinTag(d.isin)} → <b>${esc(d.ticker||"?")}</b> (${esc(d.nota)})`).join("; ")}.</div>`;
+  let body = `<div class="card"><p class="small"><b>Situazione:</b> ${P?`estratto del ${dday((A.aggiornato||"").slice(0,10))}`:"nessun portafoglio"}${I&&I.importato?` · ultima importazione ${dt(I.quando)}`:""}${L?` · liquidità ${L.applicata?`impostata a mano a ${eur(L.liquidita_eur,2)} il ${dday(L.data)}`:"impostata a mano ma superata da un estratto più recente"}`:""}.</p>
+    <ol class="small" style="padding-left:18px">
+    <li><b>Operazioni su Trade Republic:</b> scarica il PDF <b>Estratto del patrimonio netto</b> e ${gh?`<a href="${gh}/upload/main/estratti" target="_blank" rel="noopener">caricalo qui</a>`:"caricalo nella cartella <code>estratti</code> del repository privato"} (trascina il file, poi <b>Commit changes</b>). Entro 15-20 minuti il ciclo parte da solo: importa posizioni e liquidità, ricalcola consulente e piano, cancella il PDF.</li>
+    <li><b>Solo liquidità cambiata</b> (versamento, prelievo, dividendi): scrivila qui sotto. Vale finché un estratto più recente non la sostituisce; anche qui il ciclo riparte da solo.</li>
+    <li><b>Prezzi medi di carico:</b> servono per risultato e imposte; si scrivono una volta e restano validi.</li></ol>
+    <p class="small">Per avere tutto subito: <a href="https://github.com/FreddieITA91/Fin-Agent/actions/workflows/finagent.yml" target="_blank" rel="noopener">avvia il ciclo a mano</a> (Run workflow).</p>
+    <div class="edit"><label class="small">Liquidità sul conto oggi (€) <input class="pmc" id="cashIn" inputmode="decimal" size="10" value="${P?nf(P.liquidita,2):""}"></label>
+    <button class="btn" id="cashCopy">Copia</button>${gh?` <a class="small" href="${gh}/new/main/config?filename=liquidita.json" target="_blank" rel="noopener">crea il file</a> · <a class="small" href="${gh}/edit/main/config/liquidita.json" target="_blank" rel="noopener">modificalo</a>`:""} <span class="small" id="cashMsg"></span></div></div>`;
+  if (V && V.movimenti && V.movimenti.length) body += `<div class="card"><h3 style="margin-top:0">Variazioni rilevate dal ${dday(V.dal)} al ${dday(V.al)}</h3><table class="small">${V.movimenti.map(m => `<tr><td><b class="${m.tipo==="nuova"||m.tipo==="aumentata"?"pos":"neg"}">${esc(m.tipo)}</b></td><td>${instr(m.t, m.nome, m.isin)}</td><td class="n">${nf(m.prima,m.prima%1?3:0)} → ${nf(m.dopo,m.dopo%1?3:0)}</td></tr>`).join("")}</table>${V.liquidita_prima!=null?`<p class="small">Liquidità: ${eur(V.liquidita_prima,2)} → ${eur(V.liquidita_dopo,2)}</p>`:""}</div>`;
+  if (P) { const pos = P.posizioni, missing = pos.filter(p => !p.prezzo_medio && !p.prezzo_medio_eur).length;
+    body += `<div class="card"><h3 style="margin-top:0">Prezzi medi di carico ${missing?`<span class="wt small">${missing} mancanti</span>`:""}</h3>
+    <p class="small">Su Trade Republic apri ogni titolo: il prezzo medio in euro è sotto la posizione. Scrivili qui, premi <b>Copia</b> e incolla il testo nel file <code>config/prezzi_medi.json</code>${gh?` (<a href="${gh}/new/main/config?filename=prezzi_medi.json" target="_blank" rel="noopener">crea il file</a> la prima volta, <a href="${gh}/edit/main/config/prezzi_medi.json" target="_blank" rel="noopener">modificalo</a> poi)`:""}.</p>
+    <div class="tbl"><table class="small"><tr><th>Strumento</th><th class="n">Quantità</th><th class="n">Prezzo medio €</th></tr>${pos.map(p => `<tr><td><b>${esc(p.t)}</b> ${esc(p.nome)} ${isinTag(p.isin)}</td><td class="n">${nf(p.quantita,p.quantita%1?3:0)}</td><td class="n"><input class="pmc" data-k="${esc(p.isin||p.t)}" inputmode="decimal" size="9" value="${p.prezzo_medio_eur??""}" placeholder="${p.prezzo_medio?"impostato":""}"></td></tr>`).join("")}</table></div>
+    <p><button class="btn" id="pmcCopy">Copia il contenuto del file</button> <span class="small" id="pmcMsg"></span></p></div>`; }
+  return h + fold("Aggiorna il portafoglio: estratto, liquidità, prezzi medi", body);
+}
+const num = s => { const r = String(s).trim(); return parseFloat(r.includes(",") ? r.replace(/\./g,"").replace(",", ".") : r); };
+function bindEditors(el){
+  const copy = (txt, msg, ok) => navigator.clipboard.writeText(txt).then(() => el.querySelector(msg).textContent = ok, () => el.querySelector(msg).textContent = "copia non riuscita: seleziona e copia a mano " + txt);
+  const pb = el.querySelector("#pmcCopy");
+  if (pb) pb.onclick = () => { const o = {}; el.querySelectorAll("input.pmc[data-k]").forEach(i => { const v = num(i.value); if (v > 0) o[i.dataset.k] = v; });
+    copy(JSON.stringify(o, null, 1), "#pmcMsg", `copiati ${Object.keys(o).length} prezzi: incollali nel file e salva (Commit changes)`); };
+  const cb = el.querySelector("#cashCopy");
+  if (cb) cb.onclick = () => { const v = num(el.querySelector("#cashIn").value); if (!(v >= 0)) { el.querySelector("#cashMsg").textContent = "importo non valido"; return; }
+    copy(JSON.stringify({liquidita_eur: v, data: new Date().toISOString().slice(0,10)}), "#cashMsg", "copiato: incollalo nel file liquidita.json e salva (Commit changes)"); };
 }
 
+// ---------------------------------------------------------------- Portafoglio attuale: rischio ed esposizioni
+function portafoglioHTML(P){
+  const r = P.rischio || {};
+  let h = `<h3>Portafoglio attuale</h3><div class="kpis"><div class="kpi"><span>Liquidità</span><b>${eur(P.liquidita)}</b><span>${pct(P.liquidita/P.totale,1,false)} del totale</span></div>
+    <div class="kpi"><span>Volatilità annua</span><b>${pct(r.volatilita,1,false)}</b><span>profilo ${esc(D.profilo.rischio)}</span></div>
+    <div class="kpi"><span>Ribasso max 1 anno</span><b>${pct(r.dd_max_1a,1)}</b><span>rendimento 1 anno ${pct(r.rendimento_1a)}</span></div>
+    <div class="kpi"><span>Perdita giornaliera al 95%</span><b>${eur(r.var95_eur)}</b><span>${pct(r.var95_giornaliero,2)}</span></div>
+    <div class="kpi"><span>Posizioni equivalenti</span><b>${nf(P.concentrazione.n_effettivo,1)}</b><span>${P.posizioni.length} posizioni · la prima pesa ${pct(P.concentrazione.prima,0,false)}</span></div></div>`;
+  h += `<div class="grid2"><div class="card"><h3 style="margin-top:0">Allocazione attuale e obiettivo</h3>${P.allocazione.map(a => `<div class="alloc"><span>${esc(a.classe)}</span><div class="track"><i style="width:${Math.min(100,a.attuale)}%"></i><u style="left:${Math.min(100,a.obiettivo)}%"></u></div><span class="small">${nf(a.attuale,1)}% / ${nf(a.obiettivo,0)}% <span class="${Math.abs(a.scarto)>=5?"wt":""}">(${a.scarto>0?"+":""}${nf(a.scarto,1)})</span></span></div>`).join("")}<p class="small">Barra: peso attuale; trattino: obiettivo dal profilo.</p></div>
+    <div class="card"><h3 style="margin-top:0">Esposizioni</h3>${[["Area",P.per_area],["Settore",P.per_settore],["Valuta",P.per_valuta]].map(([l,g]) => `<p class="small"><b>${l}</b>: ${Object.entries(g).map(([k,v]) => `<span class="chip">${esc(k)} ${pct(v,0,false)}</span>`).join("")}</p>`).join("")}
+    ${r.coppie_correlate&&r.coppie_correlate.length?`<p class="small"><b>Coppie molto correlate</b>: ${r.coppie_correlate.map(c => `<span class="chip">${esc(c.a)} · ${esc(c.b)} ${nf(c.correlazione,2)}</span>`).join("")}</p>`:'<p class="small">Nessuna coppia di posizioni con correlazione superiore a 0,8.</p>'}</div></div>`;
+  if (P.gap.length) h += `<p class="note">Lacune: ${P.gap.map(esc).join("; ")}</p>`;
+  return h;
+}
+
+// ---------------------------------------------------------------- Mercati (scanner + analisi) e Verifica (esito + metodo)
+function mercati(el){
+  el.innerHTML = `<div id="scanner"></div><h2 id="tutti" style="margin-top:28px">Tutti gli strumenti</h2><div id="strumenti"></div>`;
+  scanner($("#scanner")); strumenti($("#strumenti"));
+}
+function verificaMetodo(el){
+  el.innerHTML = `<div id="verifica-esito"></div><h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;
+  verifica($("#verifica-esito")); metodo($("#metodo"));
+}
 
 // ---------------------------------------------------------------- Motore attivo contro passivo
 function yearly(curve){ const last = {}; curve.forEach(([d,v]) => last[d.slice(0,4)] = v); const ys = Object.keys(last).sort(); const out = {};
@@ -631,55 +719,6 @@ function activeHTML(){
     <p class="small">Anni vinti: ${wins} su ${ys.length}${ys.length&&ys[ys.length-1]===String(new Date().getFullYear())?" (l'ultimo è parziale)":""}. Nessuna regola batte il passivo ogni anno: l'obiettivo è batterlo sulla maggior parte dei periodi di 3 anni, oppure rendere uguale con meno ribasso. Il ribasso massimo di entrambi viene dal crollo di febbraio-marzo 2020, troppo rapido per qualunque regola mensile.</p></div>`;
   const V = (C && C.satelliti_vs_base) || [];
   if (V.length) h += `<div class="card"><b>Spia: i satelliti di oggi battono la base?</b> (rendimento in euro da 12 a 1 mese fa)<table class="small">${V.map(v => `<tr><td>${instr(v.t, v.nome, (BY[v.t]||{}).isin)}</td><td class="n">${pc(v.r12)}</td><td class="small">contro ${esc(v.base)} ${pc(v.base_r12)}</td><td>${v.batte==null?"–":v.batte?'<b class="pos">sì</b>':'<b class="neg">no</b>'}</td></tr>`).join("")}</table>${C.parametri&&C.parametri.relativo?'<p class="small">Regola attiva: un satellite che non batte la base esce al prossimo ribilanciamento.</p>':'<p class="small">La taratura non ha adottato il filtro «satellite solo se batte la base»: nello stress test non migliorava il risultato. La spia resta come controllo.</p>'}</div>`;
-  return h;
-}
-
-// ---------------------------------------------------------------- Portafoglio attuale
-function portafoglio(el){
-  const P = D.portafoglio, repo = D.repo_stato;
-  const gh = repo ? `https://github.com/${repo}` : null;
-  const how = `<div class="card"><ol class="small" style="padding-left:18px">
-    <li>Nell'app Trade Republic scarica il PDF <b>Estratto del patrimonio netto</b> (Profilo → Documenti / Attività).</li>
-    <li>${gh?`<a href="${gh}/upload/main/estratti" target="_blank" rel="noopener">Caricalo qui</a>`:"Caricalo nella cartella <code>estratti</code> del repository privato dello stato"} (pagina GitHub: trascina il file, poi <b>Commit changes</b>).</li>
-    <li><a href="https://github.com/FreddieITA91/Fin-Agent/actions/workflows/finagent.yml" target="_blank" rel="noopener">Avvia il ciclo</a> (<b>Run workflow</b>): in circa 3 minuti la pagina mostra il portafoglio nuovo, le variazioni rilevate e il piano ricalcolato.</li></ol>
-    <p class="small">Il ciclo legge quantità, ISIN e liquidità, conserva prezzi medi di carico e note, e cancella il PDF (contiene anche nome, indirizzo e numero di conto). In alternativa: ${gh?`<a href="${gh}/edit/main/config/portafoglio.json" target="_blank" rel="noopener">modifica a mano il file del portafoglio</a>`:"modifica a mano <code>config/portafoglio.json</code>"} — utile anche per aggiungere il <b>prezzo medio di carico</b> (<code>"prezzo_medio": 95.2</code>) che serve per risultati e imposte.</p></div>`;
-  const howF = open => fold("Hai fatto operazioni su Trade Republic? Aggiorna il portafoglio", how, open);
-  if (!P) { el.innerHTML = engine("Portafoglio", "posizioni attuali, valore, rischio ed esposizioni.") + `<p class="empty">Nessun portafoglio configurato.</p>` + howF(true); return; }
-  const A = P.aggiornamento || {}, V = A.variazioni;
-  let h = engine("Portafoglio", `posizioni attuali valutate ai prezzi dell'ultima seduta. Fonte: ${esc(A.fonte || "file config/portafoglio.json")}.`) + howF(false);
-  if (A.da_verificare && A.da_verificare.length) h += `<div class="card note"><b>Da verificare dopo l'ultima importazione</b>: ${A.da_verificare.map(d => `${esc(d.nome)} ${isinTag(d.isin)} → <b>${esc(d.ticker||"?")}</b> (${esc(d.nota)})`).join("; ")}.</div>`;
-  if (V && V.movimenti && V.movimenti.length) h += `<div class="card"><h3 style="margin-top:0">Variazioni rilevate dal ${dday(V.dal)} al ${dday(V.al)}</h3><table class="small">${V.movimenti.map(m => `<tr><td><b class="${m.tipo==="nuova"||m.tipo==="aumentata"?"pos":"neg"}">${esc(m.tipo)}</b></td><td>${instr(m.t, m.nome, m.isin)}</td><td class="n">${nf(m.prima,m.prima%1?3:0)} → ${nf(m.dopo,m.dopo%1?3:0)}</td></tr>`).join("")}</table>${V.liquidita_prima!=null?`<p class="small">Liquidità: ${eur(V.liquidita_prima,2)} → ${eur(V.liquidita_dopo,2)}</p>`:""}</div>`;
-  h += portafoglioHTML(P);
-  const pos = P.posizioni.filter(p => p.isin || p.t);
-  const missing = pos.filter(p => !p.prezzo_medio && !p.prezzo_medio_eur).length;
-  h += fold(`Prezzi medi di carico ${missing?`(${missing} mancanti: servono per risultato e imposte)`:"(completi)"}`, `<div class="card">
-    <p class="small">Su Trade Republic apri ogni titolo: il <b>prezzo medio</b> (in euro) è sotto la posizione. Scrivilo qui, poi <b>Copia</b> e incolla il testo nel file <code>config/prezzi_medi.json</code> del repository privato${gh?` (<a href="${gh}/new/main/config?filename=prezzi_medi.json" target="_blank" rel="noopener">crea il file</a> la prima volta, <a href="${gh}/edit/main/config/prezzi_medi.json" target="_blank" rel="noopener">modificalo</a> le volte successive)`:""}, quindi avvia il ciclo. I valori restano validi anche dopo le importazioni successive; dopo nuovi acquisti aggiorna il prezzo medio dello strumento.</p>
-    <div class="tbl"><table class="small"><tr><th>Strumento</th><th class="n">Quantità</th><th class="n">Prezzo medio €</th></tr>${pos.map(p => `<tr><td><b>${esc(p.t)}</b> ${esc(p.nome)} ${isinTag(p.isin)}</td><td class="n">${nf(p.quantita,p.quantita%1?3:0)}</td><td class="n"><input class="pmc" data-k="${esc(p.isin||p.t)}" inputmode="decimal" size="9" value="${p.prezzo_medio_eur??""}" placeholder="${p.prezzo_medio?"impostato":""}"></td></tr>`).join("")}</table></div>
-    <p><button class="btn" id="pmcCopy">Copia il contenuto del file</button> <span class="small" id="pmcMsg"></span></p></div>`);
-  el.innerHTML = h;
-  const btn = el.querySelector("#pmcCopy");
-  if (btn) btn.onclick = () => { const o = {}; el.querySelectorAll("input.pmc").forEach(i => { const r = i.value.trim(), v = parseFloat(r.includes(",") ? r.replace(/\./g,"").replace(",", ".") : r); if (v > 0) o[i.dataset.k] = v; });
-    const txt = JSON.stringify(o, null, 1); navigator.clipboard.writeText(txt).then(() => el.querySelector("#pmcMsg").textContent = `copiati ${Object.keys(o).length} prezzi: incollali nel file e salva (Commit changes)`); };
-}
-
-// ---------------------------------------------------------------- Portafoglio
-function portafoglioHTML(P){
-  const r = P.rischio || {}, C = D.consulente || {portafoglio:[], fuori_modello:[]};
-  const adv = t => { const m = C.portafoglio.find(p => p.t===t); if (m) return `<span class="role">${esc(m.ruolo)}</span><br><b class="small">${esc(m.azione)}</b>`;
-    const o = C.fuori_modello.find(p => p.t===t); return o ? `<span class="role">fuori modello</span><br><b class="small">${esc(o.azione)}</b>` : "–"; };
-  let h = `<div class="kpis"><div class="kpi"><span>Valore totale</span><b>${eur(P.totale)}</b><span>ultima seduta ${eurs(P.var_giorno)}</span></div><div class="kpi"><span>Liquidità</span><b>${eur(P.liquidita)}</b><span>${pct(P.liquidita/P.totale,1,false)} del totale</span></div>
-    <div class="kpi"><span>Risultato su costo</span>${P.costo?`<b>${eurs(P.risultato)}</b><span>${pct(P.risultato/P.costo)}</span>`:`<b>n.d.</b><span>manca il prezzo medio di carico</span>`}</div>
-    <div class="kpi"><span>Volatilità annua</span><b>${pct(r.volatilita,1,false)}</b><span>profilo ${esc(D.profilo.rischio)}</span></div>
-    <div class="kpi"><span>Ribasso max 1 anno</span><b>${pct(r.dd_max_1a,1)}</b><span>rendimento 1 anno ${pct(r.rendimento_1a)}</span></div>
-    <div class="kpi"><span>Perdita giornaliera al 95%</span><b>${eur(r.var95_eur)}</b><span>${pct(r.var95_giornaliero,2)}</span></div>
-    <div class="kpi"><span>Posizioni equivalenti</span><b>${nf(P.concentrazione.n_effettivo,1)}</b><span>${P.posizioni.length} posizioni · la prima pesa ${pct(P.concentrazione.prima,0,false)}</span></div></div>`;
-  h += `<h2>Posizioni</h2><div class="tbl"><table><tr><th>Strumento</th><th class="n">Quantità</th><th class="n">Prezzo</th><th class="n">Medio</th><th class="n">Valore €</th><th class="n">Peso</th><th class="n">Giorno €</th><th class="n">Risultato €</th><th>Giudizio</th><th>Consulente</th></tr>
-  ${P.posizioni.sort((a,b)=>b.valore-a.valore).map(p => `<tr><td>${instr(p.t, p.nome, p.isin)}<br><span class="small">${esc(p.classe)} · ${esc(p.area)}</span></td><td class="n">${nf(p.quantita,p.quantita%1?3:0)}</td><td class="n">${px(p.prezzo,p.valuta)}</td><td class="n">${p.prezzo_medio_eur?eur(p.prezzo_medio_eur,2):px(p.prezzo_medio)}</td><td class="n">${eur(p.valore)}</td><td class="n">${pct(p.peso,1,false)}</td><td class="n">${eurs(p.var_giorno)}</td><td class="n">${p.risultato!=null?eurs(p.risultato)+"<br>"+pc(p.risultato_pct):"–"}</td><td>${dec(p.giudizio)}<br><span class="small">${esc((BY[p.t]||{}).motivo||"")}</span></td><td>${adv(p.t)}</td></tr>`).join("")}</table></div>
-  <p class="small">Valori in euro al cambio dell'ultima seduta; il costo è convertito al cambio della data di acquisto. Il risultato non include dividendi incassati. «Giudizio» valuta lo strumento da solo; «Consulente» dice il suo posto nel portafoglio consigliato.</p>`;
-  h += `<div class="grid2"><div class="card"><h3 style="margin-top:0">Allocazione attuale e obiettivo</h3>${P.allocazione.map(a => `<div class="alloc"><span>${esc(a.classe)}</span><div class="track"><i style="width:${Math.min(100,a.attuale)}%"></i><u style="left:${Math.min(100,a.obiettivo)}%"></u></div><span class="small">${nf(a.attuale,1)}% / ${nf(a.obiettivo,0)}% <span class="${Math.abs(a.scarto)>=5?"wt":""}">(${a.scarto>0?"+":""}${nf(a.scarto,1)})</span></span></div>`).join("")}<p class="small">Barra: peso attuale; trattino: obiettivo dal profilo (${esc(D.profilo.obiettivo)}, rischio ${esc(D.profilo.rischio)}, ${D.profilo.orizzonte_anni} anni).</p></div>
-    <div class="card"><h3 style="margin-top:0">Esposizioni</h3>${[["Area",P.per_area],["Settore",P.per_settore],["Valuta",P.per_valuta]].map(([l,g]) => `<p class="small"><b>${l}</b>: ${Object.entries(g).map(([k,v]) => `<span class="chip">${esc(k)} ${pct(v,0,false)}</span>`).join("")}</p>`).join("")}
-    ${r.coppie_correlate&&r.coppie_correlate.length?`<p class="small"><b>Coppie molto correlate</b> (doppia esposizione allo stesso rischio): ${r.coppie_correlate.map(c => `<span class="chip">${esc(c.a)} · ${esc(c.b)} ${nf(c.correlazione,2)}</span>`).join("")}</p>`:'<p class="small">Nessuna coppia di posizioni con correlazione superiore a 0,8.</p>'}</div></div>`;
-  if (P.gap.length) h += `<p class="note">Lacune: ${P.gap.map(esc).join("; ")}</p>`;
   return h;
 }
 
@@ -770,12 +809,12 @@ function metodo(el){
     <p class="small"><b>Allocazione obiettivo</b>: ${Object.entries(A).map(([k,v]) => `<span class="chip">${esc(k)} ${nf(v,0)}%</span>`).join("")}</p>
     <p class="small">Si cambia in <code>config/profilo.json</code> nel repository privato dello stato: <code>obiettivo</code> (crescita, reddito, bilanciato, preservazione), <code>orizzonte_anni</code>, <code>rischio</code> (basso, medio, alto), <code>max_peso_posizione</code>, <code>esclusioni</code>, <code>capitale_eur</code>, <code>numero_strumenti_max</code>, <code>importo_minimo_eur</code>, <code>quota_satellite</code>, <code>tattica_regime</code> e, facoltativa, <code>allocazione_obiettivo</code>.</p></div>
     <div class="card"><h3 style="margin-top:0">I motori, uno dopo l'altro</h3><p class="small">Ogni motore riceve solo l'uscita del precedente: la ricerca non dà giudizi, l'analisi misura, la decisione giudica il singolo strumento, il consulente costruisce il portafoglio.</p><ol class="small" style="padding-left:18px">
-      <li><b>Ricerca</b> (scheda «Scanner»): prezzi giornalieri a 5 anni, multipli, bilanci, calendari di trimestrali e dividendi, giudizi degli analisti (Yahoo Finance), tassi, spread e volatilità (FRED), notizie da 16 fonti; temi, stagionalità, movimenti.</li>
-      <li><b>Analisi</b> (scheda «Analisi»): trend, momentum, volatilità, ribassi, RSI, beta e forza rispetto al benchmark; per le azioni valutazione, qualità, crescita e consenso in percentili; tono delle notizie.</li>
+      <li><b>Ricerca</b> (scheda «Mercati», in alto): prezzi giornalieri a 5 anni, multipli, bilanci, calendari di trimestrali e dividendi, giudizi degli analisti (Yahoo Finance), tassi, spread e volatilità (FRED), notizie da 16 fonti; temi, stagionalità, movimenti.</li>
+      <li><b>Analisi</b> (scheda «Mercati», «Tutti gli strumenti»): trend, momentum, volatilità, ribassi, RSI, beta e forza rispetto al benchmark; per le azioni valutazione, qualità, crescita e consenso in percentili; tono delle notizie.</li>
       <li><b>Confronto</b> (scheda «Confronto»): forza relativa in percentile dentro la famiglia, collaudo storico delle probabilità, quattro strategie messe alla prova su ogni strumento (scelta sul primo 60% dello storico, verifica sul resto), regime di mercato.</li>
-      <li><b>Decisione</b> (scheda «Consulente», con il giudizio di ogni strumento): punteggio = 42% opportunità + 30% salute + 28% adeguatezza al profilo, più le correzioni di regime (±7) e strategia (±5). Fuori portafoglio: ≥66 Compra, 54-66 Osserva, sotto Evita; adeguatezza &lt;35 Non adatto. In portafoglio: ≥64 Accumula, 50-64 Mantieni, 40-50 Alleggerisci, sotto Vendi. Per i giudizi positivi calcola la <b>fascia di acquisto</b>: sopra il limite superiore (prezzo troppo esteso o potenziale inferiore al rischio) «Compra» diventa «Osserva» finché il prezzo non rientra.</li>
-      <li><b>Consulente</b> (scheda «Consulente»): dall'allocazione del profilo a un portafoglio di pochi strumenti con un ruolo ciascuno e un piano di transizione in fasi; tutto il resto resta in osservazione. Il portafoglio attuale e il suo aggiornamento sono nella scheda «Portafoglio».</li>
-      <li><b>Verifica</b>: registro dei giudizi e del portafoglio consigliato, confronto con gli esiti (scheda «Esito»).</li></ol></div></div>
+      <li><b>Decisione</b> (scheda «Portafoglio», giudizio di ogni strumento): punteggio = 42% opportunità + 30% salute + 28% adeguatezza al profilo, più le correzioni di regime (±7) e strategia (±5). Fuori portafoglio: ≥66 Compra, 54-66 Osserva, sotto Evita; adeguatezza &lt;35 Non adatto. In portafoglio: ≥64 Accumula, 50-64 Mantieni, 40-50 Alleggerisci, sotto Vendi. Per i giudizi positivi calcola la <b>fascia di acquisto</b>: sopra il limite superiore (prezzo troppo esteso o potenziale inferiore al rischio) «Compra» diventa «Osserva» finché il prezzo non rientra.</li>
+      <li><b>Consulente</b> (scheda «Portafoglio»): dall'allocazione del profilo a un portafoglio di pochi strumenti con un ruolo ciascuno e un piano di transizione in fasi; tutto il resto resta in osservazione. Nella stessa scheda il portafoglio attuale, l'obiettivo per ogni strumento e l'aggiornamento da estratto Trade Republic.</li>
+      <li><b>Verifica</b>: registro dei giudizi e del portafoglio consigliato, confronto con gli esiti (scheda «Verifica e metodo»).</li></ol></div></div>
     <div class="card"><h3 style="margin-top:0">Fonti di questo ciclo</h3><p class="small">${Object.entries(D.fonti).map(([k,v]) => `<span class="chip">${esc(k)}: ${esc(v)}</span>`).join("")}</p>
     ${gaps.length?`<p class="small"><b>Lacune</b> (${gaps.length}): ${gaps.slice(0,40).map(([k,v]) => `<span class="chip" title="${esc(v)}">${esc(k)}</span>`).join("")}</p>`:'<p class="small">Tutte le fonti hanno risposto.</p>'}
     <p class="small">Versione del motore ${esc(D.versione)} · ciclo di ${nf(D.durata_s,0)} s (${Object.entries(D.motori||{}).map(([k,v]) => esc(k.replace("_"," e "))+" "+nf(v,1)+" s").join(", ")}).</p></div>

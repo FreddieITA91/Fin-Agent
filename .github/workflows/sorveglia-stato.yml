@@ -1,0 +1,61 @@
+name: FinAgent - aggiornamento automatico
+
+# Ogni 15 minuti guarda il repository privato dello stato: se c'è un estratto PDF da importare
+# o se config/ (portafoglio, liquidità, prezzi medi, profilo) è cambiata dopo l'ultimo ciclo,
+# avvia il ciclo completo. Così basta caricare il PDF o salvare un file: la pagina si aggiorna da sola.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: finagent-watch
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check configuration
+        id: check
+        env:
+          REPO: ${{ secrets.FA_STATE_REPOSITORY }}
+          TOKEN: ${{ secrets.FA_STATE_TOKEN }}
+        run: |
+          if [ -n "$REPO" ] && [ -n "$TOKEN" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Checkout state
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.FA_STATE_REPOSITORY }}
+          token: ${{ secrets.FA_STATE_TOKEN }}
+          path: state
+          fetch-depth: 0
+
+      - name: Start the cycle if something changed
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd state
+          pdf=$(ls estratti/*.pdf estratti/*.PDF 2>/dev/null | wc -l)
+          changed=$(git log -1 --format=%ct -- config estratti 2>/dev/null || echo 0)
+          cycle=$(git log -1 --format=%ct -- storico/ultimo_ciclo.json 2>/dev/null || echo 0)
+          echo "pdf=$pdf config=${changed:-0} ciclo=${cycle:-0}"
+          if [ "$pdf" -gt 0 ] || [ "${changed:-0}" -gt "${cycle:-0}" ]; then
+            busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow finagent.yml --json status --jq '[.[] | select(.status != "completed")] | length')
+            if [ "$busy" = "0" ]; then
+              gh workflow run finagent.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+              echo "Ciclo avviato"
+            else
+              echo "Un ciclo è già in corso"
+            fi
+          else
+            echo "Nessuna novità"
+          fi

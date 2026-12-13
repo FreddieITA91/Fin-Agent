@@ -49,6 +49,12 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     uni = load_json(ROOT / "fa_universe.json", {})
     profile = dict(D.DEFAULT_PROFILE, **load_json(state / "config" / "profilo.json", {}))
     portfolio = load_json(state / "config" / "portafoglio.json", {"posizioni": [], "liquidita_eur": 0})
+    rett = load_json(state / "config" / "liquidita.json", None)  # {"liquidita_eur": 5000, "data": "2026-12-13"}
+    if rett and rett.get("liquidita_eur") is not None and str(rett.get("data") or "") >= str(portfolio.get("aggiornato") or ""):
+        portfolio["liquidita_eur"] = float(rett["liquidita_eur"])  # vale finché un estratto più recente non la sostituisce
+        rett["applicata"] = True
+    elif rett:
+        rett["applicata"] = False
     pmc = load_json(state / "config" / "prezzi_medi.json", {})  # {ISIN o ticker: prezzo medio in euro}
     for p in portfolio.get("posizioni", []):
         v = pmc.get(p.get("isin") or "") or pmc.get(p.get("ticker") or "")
@@ -124,7 +130,8 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     port = P.analyze(portfolio, series, meta, judg, profile, target, quotes) if (held or portfolio.get("liquidita_eur")) else None
     if port:
         port["aggiornamento"] = dict(aggiornato=portfolio.get("aggiornato"), fonte=portfolio.get("fonte"),
-                                     variazioni=portfolio.get("variazioni"), da_verificare=portfolio.get("da_verificare") or [])
+                                     variazioni=portfolio.get("variazioni"), da_verificare=portfolio.get("da_verificare") or [],
+                                     importazione=load_json(state / "storico" / "importazione.json", None), rettifica=rett)
         for p in port["posizioni"]:
             x = next((r for r in results if r["t"] == p["t"]), None)
             if x:
@@ -143,7 +150,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
             x["isin"] = isin(x["t"])
     timing["consulente"] = time.time() - tc
 
-    news_since = novita(state / "storico" / "ultimo_ciclo.json", now.date().isoformat(), advice, results, reg)
+    news_since = novita(state / "storico" / "ultimo_ciclo.json", now.date().isoformat(), advice, results, reg, now.isoformat()[:19])
 
     # ------------------------------------------------ 6. registro e verifica
     ledger_path = state / "storico" / "giudizi.jsonl"
@@ -204,7 +211,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     return data
 
 
-def novita(path, today, advice, results, reg):
+def novita(path, today, advice, results, reg, stamp=None):
     """Confronto con il ciclo precedente (di un altro giorno): modello, giudizi rilevanti, ordini, regime.
     Lo stato di oggi si salva in storico/ultimo_ciclo.json; rieseguire il ciclo lo stesso giorno
     confronta sempre con l'ultimo giorno diverso."""
@@ -216,7 +223,7 @@ def novita(path, today, advice, results, reg):
     saved = load_json(path, None) or {}
     prev = saved.get("precedente") if saved.get("attuale", {}).get("data") == today else saved.get("attuale")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(dict(attuale=now, precedente=prev), ensure_ascii=False), encoding="utf-8")
+    path.write_text(json.dumps(dict(attuale=now, precedente=prev, ciclo=stamp), ensure_ascii=False), encoding="utf-8")
     if not prev:
         return None
     pm, nm = prev.get("modello", {}), now["modello"]

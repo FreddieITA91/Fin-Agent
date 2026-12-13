@@ -778,8 +778,41 @@ function mercati(el){
   el.innerHTML = `<div id="scanner"></div><h2 id="tutti" style="margin-top:28px">Tutti gli strumenti</h2><div id="strumenti"></div>`;
   scanner($("#scanner")); strumenti($("#strumenti"));
 }
+function ipsHTML(){
+  const C = D.consulente, Pr = D.profilo || {}; if (!C) return "";
+  const K = C.par || C.parametri || {}, R = C.controllo_rischio || {}, A = C.allocazione_strategica || {}, S = D.studio_attivo;
+  const li = (t) => `<li>${t}</li>`;
+  return `<h2>Le mie regole</h2><p class="small">Il documento che il motore rispetta (in inglese <i>Investment Policy Statement</i>): si scrive a mente fredda e si cambia solo dopo un collaudo sui dati, mai sull'onda di una notizia. Generato dal profilo e dalla taratura in uso.</p>
+  <div class="grid2"><div class="card"><h3 style="margin-top:0">Obiettivo e rischio</h3><ul class="small">
+    ${li(`Obiettivo <b>${esc(Pr.obiettivo)}</b>, orizzonte ${Pr.orizzonte_anni} anni, rischio <b>${esc(Pr.rischio)}</b>.`)}
+    ${li(`Allocazione strategica: ${Object.entries(A).map(([k,v]) => `${esc(k)} ${nf(v,0)}%`).join(", ")}.`)}
+    ${li(`Limiti: volatilità ${pct(R.limite_vol,0,false)}, ribasso massimo atteso ${pct(-R.limite_dd,0)}. Il modello di oggi: ${pct(R.modello_vol,1,false)} e ${pct(R.modello_dd)}.`)}
+    ${li(`Battere il passivo (stessa allocazione con l'ETF mondiale) dopo costi e tasse è il traguardo; se le regole attive non lo battono nel collaudo, il motore torna passivo da solo.`)}
+  </ul></div><div class="card"><h3 style="margin-top:0">Come si costruisce il portafoglio</h3><ul class="small">
+    ${li(`Base: un ETF azionario mondiale a basso costo (due emittenti solo sopra ${eur(Pr.soglia_due_basi_eur||50000,0)}); nessun fondo oltre il ${nf((Pr.max_peso_fondo_diversificato||0.5)*100,0)}%, nessun titolo oltre il ${nf((Pr.max_peso_posizione||0.1)*100,0)}%.`)}
+    ${li(`Satelliti: ${nf((K.satelliti||0)*100,0)}% dell'azionario, fino a ${K.n}, scelti per forza relativa (ingresso dal ${K.ingresso}° percentile${K.uscita?`, uscita sotto il ${K.uscita}°`:""})${K.trend?", solo con prezzo sopra la media a 200 sedute":""}, uno per settore, posizioni da almeno ${eur(C.importo_minimo,0)}.`)}
+    ${li(`Massimo ${C.numero_max} strumenti. Obbligazioni: ${K.obbligazioni&&K.obbligazioni[1]==="forza"?"le più forti tra le famiglie disponibili":"governative e societarie fisse"}; oro e materie prime nel loro ruolo; liquidità in un monetario.`)}
+  </ul></div><div class="card"><h3 style="margin-top:0">Quando si opera</h3><ul class="small">
+    ${li(`Ribilanciamento ${K.ribilancia===21?"mensile":"trimestrale"}${K.banda?`, con banda ±${nf(K.banda*100,0)}%: chi è vicino al suo peso non si tocca`:""}. Ogni ciclo controlla giudizi e tendenze e segnala subito una posizione da chiudere.`)}
+    ${li(`Passaggi in fasi: prima ciò che il motore boccia, poi le posizioni deboli; le buone fuori modello si rivalutano al trimestre.`)}
+    ${li(`Tasse: vendite in perdita prima o insieme a quelle in guadagno; minusvalenze pregresse usate prima che scadano; raccolta di minusvalenze quando il risparmio supera i costi.`)}
+  </ul></div><div class="card"><h3 style="margin-top:0">Cosa non si fa (e perché)</h3><ul class="small">
+    ${li(`Nessuna uscita dalle azioni per «proteggersi»: tutte le regole di protezione collaudate (media a 200 sedute, momentum negativo, ribassi, volatilità) costavano 1,5-3,5 punti l'anno per 1-3 punti di ribasso in meno.`)}
+    ${li(`Nessun trading sui titoli del giorno o sui volumi anomali: nel collaudo dal 2012 nessuna variante si avvicina all'ETF dopo commissioni e tasse; i volumi anomali sulle tue posizioni restano un avviso per informarsi.`)}
+    ${li(`Nessun ribilanciamento mensile: rende meno in ogni impostazione provata, per tasse e commissioni.`)}
+    ${S&&S.ipotesi?li(`Ipotesi provate e non adottate: ${S.ipotesi.filter(x => x.esito.startsWith("scartata")).map(x => esc(x.titolo.split(":")[0].split(" (")[0])).join("; ")} (dettagli sotto).`):""}
+  </ul></div><div class="card"><h3 style="margin-top:0">In una crisi</h3><ul class="small">
+    ${li(`Si segue il piano: i ribassi del 20-30% sono già nel collaudo (il peggiore è stato il crollo del Covid, febbraio-marzo 2020) e sono il prezzo del rendimento delle azioni.`)}
+    ${li(`Il ribilanciamento compra ciò che è sceso: è la regola, non una previsione.`)}
+    ${li(`Si cambia il profilo solo se cambia la vita (orizzonte, bisogno dei soldi), non il mercato.`)}
+  </ul></div><div class="card"><h3 style="margin-top:0">Come cambiano le regole</h3><ul class="small">
+    ${li(`La taratura si ripete ogni mese sui dati aggiornati, con l'obiettivo del profilo.`)}
+    ${li(`Una regola nuova entra solo se batte quelle in uso in quattro prove: intero periodo e dal 2019, con azioni singole e con soli ETF.`)}
+    ${li(`Fonte: ${esc(K.fonte||"")}.`)}
+  </ul></div></div>`;
+}
 function verificaMetodo(el){
-  el.innerHTML = `<div id="verifica-esito"></div>${D.studio_attivo?`<h2 style="margin-top:28px">Impostazione del motore attivo</h2>${studioHTML().replace(/^<h3>[^<]*<\/h3>/,"")}`:""}<h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;
+  el.innerHTML = `${ipsHTML()}<div id="verifica-esito"></div>${D.studio_attivo?`<h2 style="margin-top:28px">Impostazione del motore attivo</h2>${studioHTML().replace(/^<h3>[^<]*<\/h3>/,"")}`:""}<h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;
   verifica($("#verifica-esito")); metodo($("#metodo"));
 }
 
@@ -803,18 +836,18 @@ function studioHTML(){
   const sorted = [...q].sort((a, b) => (b.cagr + b.cagr_etf) - (a.cagr + a.cagr_etf)).slice(0, 6);
   if (!sorted.some(isCh) && c.cagr != null) sorted.push(c);
   return `<h3>Perché questa impostazione del motore</h3>
-  <p class="small">Obiettivo: il rendimento più alto possibile <b>battendo il passivo</b>. Rifatta la storia di ${S.varianti.length} impostazioni (${S.periodo}, dopo commissioni e imposte; verifica a parte dal ${dday(S.verifica_dal)}). Ogni impostazione è misurata due volte: con le azioni singole, avvantaggiate perché nello storico restano solo le società sopravvissute (vantaggio già ridotto del 3% l'anno), e con <b>soli ETF</b> come satelliti, la prova più severa.</p>
+  <p class="small">Obiettivo: il rendimento più alto possibile <b>battendo il passivo</b>. Obiettivo del profilo: <b>${esc(S.obiettivo||"bilanciato")}</b>. Rifatta la storia di ${S.varianti.length} impostazioni (${S.periodo}, dopo commissioni e imposte; verifica a parte dal ${dday(S.verifica_dal)}). Ogni impostazione è misurata due volte: con le azioni singole, avvantaggiate perché nello storico restano solo le società sopravvissute (vantaggio già ridotto del 3% l'anno), e con <b>soli ETF</b> come satelliti, la prova più severa.</p>
   <div class="tbl"><table class="small"><tr><th>Impostazione</th><th class="n">Rend. annuo</th><th class="n">solo ETF</th><th class="n">Ribasso max</th><th class="n">Batte il passivo (3 anni)</th><th class="n">Dal 2019</th><th class="n">solo ETF</th><th class="n">Batte dal 2019</th><th class="n">Tasse/anno</th></tr>
   <tr><td><b>Passivo</b> (ETF mondiale + obbligazioni)</td><td class="n">${f1(P.cagr)}</td><td class="n">–</td><td class="n">${f1(P.dd)}</td><td class="n">–</td><td class="n">${f1(P.cagr_2019)}</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
   ${sorted.map(v => row(lab(v), v)).join("")}
   ${row("Più reattivo: "+lab(bm), bm)}</table></div>
   <ul class="small">
-   <li><b>Scelta: ${lab(ch)}</b>${c.cagr!=null?`: ${f1(c.cagr)} l'anno contro ${f1(P.cagr)} del passivo, ${f1(c.cagr_etf)} anche con soli ETF, migliore del passivo nel ${nf(c.win,0)}% dei periodi di 3 anni; dal 2019 ${f1(c.cagr_2019)} contro ${f1(P.cagr_2019)}`:""}. Batte il passivo in <b>tutte e quattro</b> le prove (intero periodo e dal 2019, con e senza azioni singole); il prezzo è un ribasso massimo di circa un punto peggiore.${isCh(top)?"":` Sulla carta rende un po' di più <b>${lab(top)}</b> (${f1(top.cagr)}, ${f1(top.cagr_etf)} con soli ETF), ma il suo vantaggio viene dal dividere i satelliti in molte posizioni: con il tuo capitale il ${nf(top.satelliti*100,0)}% dell'azionario basta per 1-2 posizioni da ${eur((C||{}).importo_minimo||500,0)}, quindi nella pratica non si realizza. Con il ${nf(ch.satelliti*100,0)}% i satelliti oggi sono ${nNow}, e saliranno verso ${ch.n} con il capitale.`}</li>
+   <li><b>Scelta: ${lab(ch)}</b>${c.cagr!=null?`: ${f1(c.cagr)} l'anno contro ${f1(P.cagr)} del passivo, ${f1(c.cagr_etf)} anche con soli ETF, migliore del passivo nel ${nf(c.win,0)}% dei periodi di 3 anni; dal 2019 ${f1(c.cagr_2019)} contro ${f1(P.cagr_2019)}`:""}. Batte il passivo in <b>tutte e quattro</b> le prove (intero periodo e dal 2019, con e senza azioni singole); ribasso massimo ${f1(c.dd)} contro ${f1(P.dd)} del passivo.${isCh(top)?"":` Sulla carta rende un po' di più <b>${lab(top)}</b> (${f1(top.cagr)}, ${f1(top.cagr_etf)} con soli ETF), ma il suo vantaggio viene dal dividere i satelliti in molte posizioni: con il tuo capitale il ${nf(top.satelliti*100,0)}% dell'azionario basta per 1-2 posizioni da ${eur((C||{}).importo_minimo||500,0)}, quindi nella pratica non si realizza. Con il ${nf(ch.satelliti*100,0)}% i satelliti oggi sono ${nNow}, e saliranno verso ${ch.n} con il capitale.`}</li>
    <li><b>Più satelliti, non satelliti più grandi:</b> fino a ${ch.n} satelliti invece di 5 aggiunge rendimento in ogni prova. Portare la quota al 30-40% (${lab(big)}) rende di più dal 2019 con le azioni singole (${f1(big.cagr_2019)} contro ${f1(c.cagr_2019)}), ma con soli ETF il vantaggio sparisce (${f1(big.cagr_etf_2019)} contro ${f1(c.cagr_etf_2019)} dal 2019, ${f1(big.cagr_etf)} contro ${f1(c.cagr_etf)} sull'intero periodo) e batte il passivo in meno periodi (${nf(big.win_2019,0)}% contro ${nf(c.win_2019,0)}% dal 2019): il guadagno in più viene dalle società sopravvissute, non dalla regola.</li>
    <li><b>Reattività:</b> ribilanciare ogni mese invece che ogni trimestre rende meno in ogni impostazione. La migliore mensile fa ${f1(bm.cagr)} l'anno, ma con soli ETF scende a ${f1(bm.cagr_etf)} e dal 2019 a ${f1(bm.cagr_etf_2019)}, sotto il passivo: più compravendite, più commissioni e soprattutto più plusvalenze tassate (${nf(bm.tasse,2)}% l'anno contro ${nf(c.tasse||0,2)}%). Il motore resta reattivo nei controlli: ogni ciclo ricalcola giudizi, tendenze e forza relativa e segnala un satellite da chiudere; i cambi di composizione si fanno al trimestre.</li>
    <li><b>Filtro “rende più della base”:</b> nell'insieme non aggiunge rendimento, quindi resta spento.</li>
    <li>Con il tuo capitale la quota satelliti si divide in posizioni da almeno ${eur((C||{}).importo_minimo||500,0)}: sotto, le commissioni pesano più di quanto la posizione aggiunge.</li>
-  </ul>`;
+  </ul>${(S.ipotesi||[]).length?`<h3>Ipotesi collaudate (dall'approfondimento su The Bull)</h3><div class="tbl"><table class="small"><tr><th>Ipotesi</th><th>Esito</th><th>Dati</th></tr>${S.ipotesi.filter(x => x.dati).map(x => `<tr><td><b>${esc(x.id)}</b> ${esc(x.titolo)}</td><td><b class="${x.esito==="adottata"||x.esito==="corretto"?"pos":x.esito.startsWith("scartata")?"neg":""}">${esc(x.esito)}</b></td><td>${esc(x.dati)}</td></tr>`).join("")}</table></div>`:""}`;
 }
 function activeHTML(){
   const T = D.taratura, C = D.consulente;

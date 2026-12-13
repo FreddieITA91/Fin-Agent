@@ -297,6 +297,14 @@ def weights_at(pp: Prepared, i, P, tgt, held_sats):
             sats.append(t)
             sectors.add(sector(t))
     used = 0.0
+    fq = P.get("fattori_quota", 0)
+    if fq:  # quota fattoriale stabile (value, momentum, quality...): pesi uguali o i più forti tra i fattori disponibili
+        fs = [t for t in P.get("fattori", ()) if t in f]
+        if P.get("fattori_modo") == "forza" and len(fs) > 2:
+            fs = sorted(fs, key=lambda t: -f[t]["pct"])[:2]
+        for t in fs:
+            w[t] = w.get(t, 0) + alloc["az"] * fq / len(fs)
+            used += alloc["az"] * fq / len(fs)
     for t in sats:
         cap = 0.10 if mk.meta[t]["classe"] == "Azione" else 0.15
         x = min(cap, sleeve / len(sats))
@@ -348,6 +356,15 @@ def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, 
             free, tot = 1 - sum(keep.values()), sum(rest.values())
             if keep and rest and tot > 0 and free > 0:
                 w = dict(keep, **{t: v * free / tot for t, v in rest.items()})
+        strat = P.get("strategico", 0)
+        if strat and cur_w:  # ribilanciamento strategico (Harvey et al.): con la base sotto la media a 200 sedute non si ricompra azionario
+            f = pp.feats[a].get("SWDA.MI")
+            if f is not None and not f["sopra"]:
+                isq = lambda t: mk.meta.get(t, {}).get("classe") in ("Azione", "ETF azionario")
+                ce, ne = sum(v for t, v in cur_w.items() if isq(t)), sum(v for t, v in w.items() if isq(t))
+                if ne > ce and ne < 1:
+                    te = ce + (ne - ce) * (1 - strat)
+                    w = {t: v * (te / ne if isq(t) else (1 - te) / (1 - ne)) for t, v in w.items()}
         trade = sum(abs(w.get(t, 0) - cur_w.get(t, 0)) for t in set(w) | set(cur_w))
         turnover += trade / 2
         if taxes:
@@ -447,6 +464,7 @@ GRID = dict(satelliti=[0.0, 0.1, 0.2, 0.3, 0.4], n=[3, 5, 8], ingresso=[60, 75, 
             protezione=[0])  # protezione con media a 200 sedute: provata, costa 1,5-3,5 punti l'anno per pochi punti di ribasso
 BASELINE = dict(satelliti=0.2, n=5, ingresso=75, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=(2, "forza"), banda=0, relativo=False, protezione=0, difesa=0)
 PASSIVE = dict(satelliti=0.0, n=3, ingresso=90, uscita=None, trend=False, ribilancia=63, tattica=0, obbligazioni=(2, "fisso"), banda=0, relativo=False, protezione=0, difesa=0)
+OBJECTIVE = "bilanciato"  # obiettivo del profilo (bilanciato, crescita, ...): stessa allocazione strategica del consulente
 HAIRCUT = 0.03  # vantaggio annuo stimato delle azioni sopravvissute, tolto nelle simulazioni con azioni singole
 
 
@@ -501,7 +519,7 @@ def tune(pp: Prepared, risk, start=None, end=None, pp_etf: Prepared | None = Non
     il punteggio è la media dei due, così non vincono regole che funzionano solo grazie alle azioni
     sopravvissute fino a oggi."""
     import itertools
-    tgt = target(risk)
+    tgt = target(risk, OBJECTIVE)
     combos = {}
     for vals in itertools.product(*GRID.values()):
         P = canon(dict(zip(GRID, vals)))
@@ -543,11 +561,11 @@ def run(cache: Path, out: Path, split="2019-01-02"):
     for i in pp.dates:
         pp_etf._rank(i, pp.feats[i], pp.core)
     isplit = next(i for i, d in enumerate(mk.days) if d >= split)
-    report = dict(generato=date.today().isoformat(), dati_dal=mk.days[mk.start], dati_al=mk.days[-1], profili={},
+    report = dict(generato=date.today().isoformat(), obiettivo=OBJECTIVE, dati_dal=mk.days[mk.start], dati_al=mk.days[-1], profili={},
                   griglia={k: [list(v) if isinstance(v, tuple) else v for v in vals] for k, vals in GRID.items()},
                   crisi=[dict(nome=n, dal=a, al=b) for n, a, b in CRISES], strumenti=len(mk.tickers))
     for risk in ("basso", "medio", "alto"):
-        tgt = target(risk)
+        tgt = target(risk, OBJECTIVE)
         # 1. taratura sul periodo iniziale e verifica in avanti
         p_is, _, _, _, _ = tune(pp, risk, end=isplit, pp_etf=pp_etf)
         ref_oos = simulate(pp, PASSIVE, tgt, start=isplit)
@@ -603,7 +621,11 @@ def main():
     ap.add_argument("--cache", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=ROOT / "fa_tuning.json")
     ap.add_argument("--download", action="store_true")
+    ap.add_argument("--profile", type=Path, help="profilo.json dello stato: la taratura usa il suo obiettivo")
     args = ap.parse_args()
+    global OBJECTIVE
+    if args.profile and args.profile.exists():
+        OBJECTIVE = json.loads(args.profile.read_text(encoding="utf-8")).get("obiettivo") or OBJECTIVE
     if args.download or not args.cache.exists():
         print(download(args.cache))
     run(args.cache, args.out)

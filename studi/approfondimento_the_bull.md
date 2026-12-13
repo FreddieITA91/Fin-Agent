@@ -114,3 +114,17 @@ Ogni ipotesi va prima collaudata nello storico con le stesse quattro prove (inte
 con e senza azioni singole) ed entra nel motore solo se batte le regole attuali dopo costi e tasse.
 Ordine suggerito, dal più concreto: H5 (tasse) → H3 (ribilanciamento strategico) → H2 (quota fattoriale)
 → H4 (diversificatori) → H1 (quota azionaria e valutazioni, serve un nuovo dato) → H6 (pagina delle regole).
+
+---
+
+## Esiti dei collaudi (14 dicembre 2026)
+
+| Ipotesi | Esito | Dati principali |
+|---|---|---|
+| H5 tasse | adottata | Il piano anticipa le vendite in perdita, usa le minusvalenze pregresse (`config/minusvalenze.json`), segnala le scadenze e propone la raccolta di minusvalenze. Piano di oggi: 170 € invece di 179 €. |
+| H3 ribilanciamento strategico | scartata | Passivo: ribasso −23,0% → −22,4%, rendimento invariato; regole in uso: −0,04/−0,08 punti l'anno. |
+| H2 quota fattoriale | scartata come sostituto | Da sola 7,7% contro 7,5% del passivo, ma meno dei satelliti attuali (8,5%); insieme ai satelliti non migliora. |
+| H4 diversificatori | scartata | Oro al 10%: meglio in 3 prove su 4, peggio con soli ETF (effetto del rialzo dell'oro dal 2019). Tendenza ricostruita al 5-10%: −0,3/−0,6 punti di rendimento per 0,2-0,5 punti di ribasso in meno. |
+| H6 regole scritte | adottata | Sezione «Le mie regole» in Verifica e metodo, generata dal profilo e dalla taratura. |
+| Obiettivo del profilo | corretto | I collaudi usavano «bilanciato» (60% azioni); ora la taratura usa l'obiettivo del profilo («crescita», 80%). L'impostazione scelta resta l'unica che batte il passivo in tutte e quattro le prove (10,2% contro 9,7%; dal 2019 12,1% contro 11,9%). |
+| H1 valutazioni | in corso | Serve lo storico del CAPE (Shiller, file Excel): lettura da integrare. |

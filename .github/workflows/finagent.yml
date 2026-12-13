@@ -88,7 +88,7 @@ jobs:
           if [ "$FORCE" = "true" ] || { [ "$(date -u +%u)" = "1" ] && [ "$(date -u +%d)" -le 7 ]; }; then
             python3 -m pip install --quiet "numpy>=1.26"
             mkdir -p state/taratura
-            python3 fa_backtest.py --download --cache bt_cache.json.gz --out state/taratura/fa_tuning.json
+            python3 fa_backtest.py --download --cache bt_cache.json.gz --out state/taratura/fa_tuning.json --profile state/config/profilo.json
           else
             echo "taratura non prevista oggi"
           fi

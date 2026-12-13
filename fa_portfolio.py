@@ -59,12 +59,20 @@ def analyze(portfolio, series, meta, judgments, profile, target, quotes=None):
             gaps.append(f"{t}: cambio {ccy} non disponibile")
             continue
         total += val
+        perf = {}
+        cc, dd = s.get("c") or s["p"], s.get("d") or []
+        for lab, k in (("g", 1), ("s", 5), ("m", 21), ("a", 252)):  # andamento in euro: giorno, settimana, mese, anno
+            if len(cc) > k and len(dd) > k and dd[-1 - k]:
+                a0 = to_eur(cc[-1 - k], ccy, series, dd[-1 - k])
+                a1 = to_eur(cc[-1], ccy, series)
+                perf[lab] = round(a1 / a0 - 1, 4) if a0 and a1 else None
         j = judgments.get(t, {})
         positions.append(dict(t=t, nome=m.get("nome") or p.get("nome") or t, classe=m.get("classe", "n.d."),
                               macro=MACRO.get(m.get("classe"), "Alternativi"), area=m.get("area", ""),
                               settore=m.get("settore", ""), valuta=ccy, quantita=q, prezzo=px,
                               prezzo_medio=p.get("prezzo_medio"), prezzo_medio_eur=p.get("prezzo_medio_eur"), dividendi_eur=p.get("dividendi_eur"), valore=round(val, 2),
                               var_giorno=round(val - prev, 2) if prev else None,
+                              andamento=perf,
                               costo=round(cost, 2) if cost else None,
                               risultato=round(val - cost, 2) if cost else None,
                               risultato_pct=round(val / cost - 1, 4) if cost else None,

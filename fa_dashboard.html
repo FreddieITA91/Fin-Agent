@@ -90,16 +90,19 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 details.fold{margin:14px 0}details.fold>summary{cursor:pointer;list-style:none}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary h2{display:inline-block;margin:6px 0}details.fold>summary h2::before{content:"▸ ";color:var(--mute)}details.fold[open]>summary h2::before{content:"▾ "}
 .orders td{vertical-align:top;padding:5px 4px}
 .plist{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
-.plh,.prow>summary,.prow.cash>.sum{display:grid;grid-template-columns:minmax(0,2.6fr) minmax(0,1.2fr) 112px 112px 92px;gap:10px;align-items:center;padding:8px 12px}
+.plh,.prow>summary,.prow.cash>.sum{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1.1fr) 104px 104px 86px 170px;gap:10px;align-items:center;padding:8px 12px}
+.pp{font-size:12px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pp b{font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}.seg button{background:transparent;color:var(--ink);border:0;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}.seg button.on{background:var(--acc);color:#fff}
 .vd{display:inline-block;border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px;color:#fff}.vd.compra{background:var(--ok)}.vd.vendi{background:var(--ko)}.vd.tieni{background:#6e7781}
 .pv small{display:block;color:var(--mute);font-size:11px;margin-top:3px}.ps small{white-space:normal}
 h3.grp{margin:18px 0 6px;padding-left:8px;border-left:4px solid #6e7781}h3.grp.compra{border-color:var(--ok)}h3.grp.vendi{border-color:var(--ko)}
 .plh{font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}.plh>*:nth-child(n+3){text-align:right}
 .prow{border-bottom:1px solid var(--line)}.prow:last-child{border-bottom:0}.prow>summary{list-style:none;cursor:pointer;font-size:14px}.prow>summary::-webkit-details-marker{display:none}.prow>summary:hover{background:var(--chip)}
-.prow .pn,.prow .pt,.prow .pd{text-align:right;font-variant-numeric:tabular-nums}.prow small{display:block;color:var(--mute);font-size:11px}.prow i{display:none;font-style:normal;color:var(--mute);font-size:11px}
+.prow .pn,.prow .pt,.prow .pd{text-align:right;font-variant-numeric:tabular-nums}.prow>summary small,.prow .sum small{display:block;color:var(--mute);font-size:11px}.prow>summary i,.prow .sum i{display:none;font-style:normal;color:var(--mute);font-size:11px}
 .prow .pa{font-size:13px}.role.out{background:transparent;border:1px dashed var(--line)}.pbody{padding:10px 14px 14px;border-top:1px solid var(--line)}
-@media (max-width:760px){.plh{display:none}.prow>summary,.prow.cash>.sum{grid-template-columns:1fr 1fr 1fr;grid-template-areas:"ps ps ps" "pv pv pv" "pn pt pd";row-gap:6px}
- .prow .ps{grid-area:ps}.prow .pv{grid-area:pv}.prow .pn{grid-area:pn;text-align:left}.prow .pt{grid-area:pt;text-align:left}.prow .pd{grid-area:pd}.prow i{display:block}}
+@media (max-width:760px){.plh{display:none}.prow>summary,.prow.cash>.sum{grid-template-columns:1fr 1fr 1fr;grid-template-areas:"ps ps ps" "pv pv pv" "pn pt pd" "pp pp pp";row-gap:6px}
+ .prow .pp{grid-area:pp;text-align:left}
+ .prow .ps{grid-area:ps}.prow .pv{grid-area:pv}.prow .pn{grid-area:pn;text-align:left}.prow .pt{grid-area:pt;text-align:left}.prow .pd{grid-area:pd}.prow>summary i,.prow .sum i{display:block}}
 .edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .upd .sts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.st{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;flex:1 1 220px}
 .st>b{font-size:16px}.st.ok>b{color:var(--ok)}.st.ko>b{color:var(--warn)}
@@ -538,6 +541,11 @@ function rowsModel(){
   return rows;
 }
 
+let VIEW = "peso";
+const perfTxt = r => { const a = (r.pos||{}).andamento, x = BY[r.t], tm = (x||{}).tecnico || {};
+  const v = a ? [a.g, a.s, a.m, a.a] : [null, null, tm.r1m, tm.r12m];
+  if (v.every(z => z == null)) return "–";
+  return `<i>1g · 1s · 1m · 1a</i>${v.map(z => z==null?"–":`<b class="${z>=0?"pos":"neg"}">${(z>=0?"+":"")+nf(z*100,1)}%</b>`).join(" · ")}`; };
 function principale(el){
   const C = D.consulente, P = D.portafoglio, R = D.regime;
   if (!C) { el.innerHTML = '<p class="empty">Consulente non disponibile in questo ciclo.</p>' + (P ? portafoglioHTML(P) : ""); return; }
@@ -581,15 +589,19 @@ function principale(el){
       <span class="pv"><span class="vd ${cls}">${lab}</span><small>${esc(sub)}</small></span>
       <span class="pn"><i>ora</i>${r.ora?eurPct(r.ora, now):"–"}</span>
       <span class="pt"><i>obiettivo</i>${eurPct(r.obiettivo, tot)}</span>
-      <span class="pd ${Math.abs(d)<1?"":d>0?"pos":"neg"}"><i>differenza</i>${Math.abs(d)<1?"–":eurs(d)}</span></summary><div class="pbody"></div></details>`; };
+      <span class="pd ${Math.abs(d)<1?"":d>0?"pos":"neg"}"><i>differenza</i>${Math.abs(d)<1?"–":eurs(d)}</span>
+      <span class="pp">${perfTxt(r)}</span></summary><div class="pbody"></div></details>`; };
   const groups = [["compra","Da comprare o aumentare"],["vendi","Da vendere o ridurre"],["tieni","Da tenere"]];
+  const head = `<div class="plh"><span>Strumento e motivo</span><span>Decisione</span><span>Ora</span><span>Obiettivo</span><span>Differenza</span><span>1g · 1s · 1m · 1a</span></div>`;
+  const byWeight = [...rows].sort((a, b) => (b.ora - a.ora) || (b.obiettivo - a.obiettivo));
   h += `<h2>Cosa fare con ogni strumento</h2>
+    <div class="seg"><button data-view="peso" class="${VIEW==="peso"?"on":""}">Per peso</button><button data-view="decisione" class="${VIEW==="decisione"?"on":""}">Per decisione</button></div>
     <p class="small">Una sola decisione per strumento: quella del consulente, che guarda il portafoglio intero. Sotto il nome il motivo; toccando la riga trovi la valutazione dello strumento da solo, l'analisi tecnica e i dati della posizione.</p>
-    ${groups.map(([g, title]) => { const rs = rows.filter(r => verdict(r)[0]===g); if (!rs.length) return "";
+    ${VIEW==="peso" ? `<div class="plist">${head}${byWeight.map(row).join("")}</div>` : groups.map(([g, title]) => { const rs = byWeight.filter(r => verdict(r)[0]===g); if (!rs.length) return "";
       const sum = rs.reduce((a, r) => a + (r.obiettivo - r.ora), 0);
       return `<h3 class="grp ${g}">${title} <span class="small">${rs.length} · ${eurs(sum)}</span></h3>
-      <div class="plist"><div class="plh"><span>Strumento e motivo</span><span>Decisione</span><span>Ora</span><span>Obiettivo</span><span>Differenza</span></div>${rs.map(row).join("")}</div>`; }).join("")}
-    ${P?`<div class="plist" style="margin-top:10px"><div class="prow cash"><div class="sum"><span class="ps"><b>Liquidità sul conto</b><small>resto non investito</small></span><span class="pv"></span><span class="pn"><i>ora</i>${eurPct(P.liquidita, now)}</span><span class="pt"><i>obiettivo</i>${eurPct(C.liquidita_conto||0, tot)}</span><span class="pd ${(C.liquidita_conto||0)-P.liquidita>=0?"pos":"neg"}"><i>differenza</i>${eurs((C.liquidita_conto||0)-P.liquidita)}</span></div></div></div>`:""}
+      <div class="plist">${head}${rs.map(row).join("")}</div>`; }).join("")}
+    ${P?`<div class="plist" style="margin-top:10px"><div class="prow cash"><div class="sum"><span class="ps"><b>Liquidità sul conto</b><small>resto non investito</small></span><span class="pv"></span><span class="pn"><i>ora</i>${eurPct(P.liquidita, now)}</span><span class="pt"><i>obiettivo</i>${eurPct(C.liquidita_conto||0, tot)}</span><span class="pd ${(C.liquidita_conto||0)-P.liquidita>=0?"pos":"neg"}"><i>differenza</i>${eurs((C.liquidita_conto||0)-P.liquidita)}</span><span class="pp"></span></div></div></div>`:""}
     <p class="small">Obiettivo = peso consigliato × capitale considerato (${eur(tot)}): se aggiungi liquidità gli obiettivi crescono in proporzione. «Vendi tutto» = obiettivo 0 €, nei tempi del piano qui sotto.</p>`;
   // piano
   if (Q && Q.fasi.length) {
@@ -642,6 +654,7 @@ function principale(el){
   if (D.revisione_ai) h += fold("Revisione dell'analista AI", `<div class="card"><p class="small">${esc(D.revisione_ai.data||"")}</p><div class="ai">${esc(D.revisione_ai.testo||"")}</div></div>`);
   el.innerHTML = h;
   bindEditors(el);
+  el.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { VIEW = b.dataset.view; const y = window.scrollY; principale(el); window.scrollTo(0, y); });
 }
 document.addEventListener("toggle", e => { const d = e.target; if (!(d.matches && d.matches("details.prow")) || !d.open || d.dataset.done) return;
   const r = rowsModel().find(x => x.t === d.dataset.t) || {}, p = r.pos, x = BY[d.dataset.t];

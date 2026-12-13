@@ -360,6 +360,19 @@ Conto corrente 250,50 EUR
         self.assertEqual(kinds, {"IE00BK5BQV03": "aumentata", "IT0000000001": "nuova", "IT0003132476": "chiusa"})
         self.assertEqual(len(new["da_verificare"]), 1)
 
+    def test_tax_netting(self):
+        import fa_advisor as A
+        from datetime import date
+        orders = [dict(fase=1, tipo="vendita", t="S", plusvalenza=100.0, compensabile=True, imposta=26.0, motivo=""),
+                  dict(fase=2, tipo="vendita", t="L", plusvalenza=-40.0, compensabile=False, imposta=0.0, motivo=""),
+                  dict(fase=1, tipo="vendita", t="E", plusvalenza=50.0, compensabile=False, imposta=13.0, motivo="")]
+        f = A.tax_netting(orders, [dict(t="K")], {"K": dict(costo=1000, valore=800)}, {}, dict(_minusvalenze=[dict(importo=10, anno=2022)]), 1.0, date(2026, 12, 14))
+        self.assertEqual(orders[1]["fase"], 1)                 # perdita anticipata alla fase della plusvalenza
+        self.assertAlmostEqual(orders[0]["imposta"], 50 * 0.26)  # 100 - 40 - 10 pregresse
+        self.assertAlmostEqual(orders[2]["imposta"], 13.0)      # ETF: non compensabile
+        self.assertEqual(f["in_scadenza"], [])                  # 2022 scade a fine 2026, già usata
+        self.assertEqual(f["raccolta"][0]["t"], "K")
+
     def test_volume_alert(self):
         import fa_run as R
         c = [100 * (1.001 ** i) for i in range(80)]; c[-1] = c[-2] * 0.9

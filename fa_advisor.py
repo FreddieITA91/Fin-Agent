@@ -223,6 +223,75 @@ def next_quarter(day, min_days=42):
         m += 3
 
 
+def tax_netting(orders, picks, held, meta, profile, fee, today):
+    """Regole fiscali italiane (regime amministrato) applicate al piano:
+    - plusvalenze di azioni = redditi diversi: si compensano con le minusvalenze;
+    - plusvalenze di ETF/fondi = redditi di capitale: tassate per intero, non compensabili;
+    - minusvalenze di azioni ed ETF = redditi diversi: compensano le plusvalenze di azioni, entro il quarto anno successivo;
+    - il broker compensa in ordine di realizzo: una vendita in perdita fatta dopo una in guadagno non la compensa
+      (la minusvalenza resta per il futuro). Perciò le vendite in perdita si anticipano alla fase della prima plusvalenza.
+    Modifica gli ordini (fase e imposta) e restituisce il riepilogo, con la raccolta di minusvalenze sulle posizioni tenute."""
+    sells = [o for o in orders if o["tipo"] == "vendita" and o.get("plusvalenza") is not None]
+    gains = [o for o in sells if o["plusvalenza"] > 0 and o.get("compensabile")]
+    moved = []
+    if gains:
+        first = min(o["fase"] for o in gains)
+        for o in sells:
+            if o["plusvalenza"] < 0 and o["fase"] > first:
+                o["fase"] = first
+                o["motivo"] += " (anticipata: la minusvalenza compensa le plusvalenze di azioni vendute nella stessa fase)"
+                moved.append(o["t"])
+    year = today.year
+    zain = sorted([dict(importo=float(z.get("importo") or 0), anno=int(z.get("anno") or year)) for z in (profile.get("_minusvalenze") or [])
+                   if float(z.get("importo") or 0) > 0 and int(z.get("anno") or year) + 4 >= year], key=lambda z: z["anno"])
+    pool = [dict(z) for z in zain]  # le più vecchie si usano per prime
+
+    def use(amount):
+        used = 0.0
+        for z in pool:
+            u = min(z["importo"], amount - used)
+            z["importo"] -= u
+            used += u
+            if used >= amount - 1e-9:
+                break
+        return used
+    base_tax = 0.0
+    for o in sorted(sells, key=lambda o: (o["fase"], o["plusvalenza"] >= 0)):
+        g = o["plusvalenza"]
+        rate = 0.125 if (meta.get(o["t"]) or {}).get("gruppo") == "Obbligazioni governative" else 0.26
+        base_tax += max(0.0, g) * rate
+        if g < 0:
+            pool.append(dict(importo=-g, anno=year))
+            o["minusvalenza"] = round(-g, 2)
+            continue
+        if o.get("compensabile"):
+            c = use(g)
+            o["compensata"] = round(c, 2)
+            o["imposta"] = round((g - c) * rate, 2)
+    uncovered = sum((o["plusvalenza"] - (o.get("compensata") or 0)) for o in gains)
+    harvest = []
+    model_ts = {p["t"] for p in picks}
+    for t in sorted(model_ts, key=lambda t: ((held.get(t) or {}).get("valore", 0) or 0) - ((held.get(t) or {}).get("costo", 0) or 0)):
+        h = held.get(t) or {}
+        if not h.get("costo") or not h.get("valore") or h["valore"] >= h["costo"] or uncovered <= 0:
+            continue
+        loss = h["costo"] - h["valore"]
+        saving = min(loss, uncovered) * 0.26
+        cost = 2 * fee + 0.002 * h["valore"]
+        if saving - cost >= 5:
+            harvest.append(dict(t=t, nome=h.get("nome"), valore=round(h["valore"], 2), minusvalenza=round(loss, 2),
+                                risparmio=round(saving - cost, 2), costo=round(cost, 2)))
+            uncovered -= min(loss, uncovered)
+    left = sum(z["importo"] for z in pool)
+    expiring = [dict(anno=z["anno"], importo=round(z["importo"], 2), scade=f"{z['anno'] + 4}-12-31") for z in pool
+                if z["importo"] > 1 and z["anno"] + 4 <= year + 1]
+    tax_now = sum(o["imposta"] or 0 for o in sells)
+    return dict(imposte_senza_compensazione=round(base_tax, 2), imposte_con_compensazione=round(tax_now, 2),
+                risparmio=round(base_tax - tax_now, 2), anticipate=moved,
+                minusvalenze_pregresse=round(sum(z["importo"] for z in zain), 2), minusvalenze_residue=round(left, 2),
+                in_scadenza=expiring, raccolta=harvest, plusvalenze_azioni_scoperte=round(max(0.0, uncovered), 2))
+
+
 def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
     """Piano di passaggio dal portafoglio attuale al modello, come lo imposterebbe un consulente:
     - fase 1 (subito): si esce da ciò che il motore boccia o che ha perso la tendenza; si compra con la liquidità
@@ -275,6 +344,7 @@ def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
                                importo=round(part, 2), motivo=("tranche %d di %d" % (k + 1, tranches)) if tranches > 1 else
                                ("solo con prezzo nella fascia di acquisto" if wait else p["ruolo"].lower()),
                                fascia=p.get("fascia"), ruolo=p["ruolo"]))
+    fisco = tax_netting(orders, picks, held, meta, profile, fee, today)
     # finanziamento: in ogni fase gli acquisti non superano la liquidità disponibile (conto + vendite fino a quella fase)
     # la liquidità del conto è già «liquidità»: il monetario si compra per ultimo, con ciò che avanza
     prio = {"Obbligazioni": 0, "Base azionaria": 1, "Oro e materie prime": 2, "Satellite": 3, "Liquidità": 4}
@@ -314,7 +384,7 @@ def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
                              acquisti=round(sum(o["importo"] for o in os_ if o["tipo"] == "acquisto"), 2)))
     taxes = [o["imposta"] for o in orders if o["tipo"] == "vendita"]
     known = [t for t in taxes if t is not None]
-    return dict(fasi=fasi, ordini=len(orders), commissioni=round(fee * len(orders), 2), commissione_ordine=fee,
+    return dict(fasi=fasi, ordini=len(orders), commissioni=round(fee * len(orders), 2), commissione_ordine=fee, fisco=fisco,
                 imposte_stimate=round(sum(known), 2) if known else None,
                 imposte_complete=len(known) == len(taxes), soglia_intervento=round(floor, 2),
                 prossimo_ribilanciamento=q_date.isoformat(), liquidita_residua=round(avail, 2))

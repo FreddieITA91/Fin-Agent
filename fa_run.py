@@ -56,6 +56,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     elif rett:
         rett["applicata"] = False
     pmc = load_json(state / "config" / "prezzi_medi.json", {})  # {ISIN o ticker: prezzo medio in euro}
+    profile["_minusvalenze"] = load_json(state / "config" / "minusvalenze.json", []) or []  # zainetto fiscale (dal broker)
     carico = (load_json(state / "config" / "carico.json", {}) or {}).get("posizioni", {})  # dal CSV delle operazioni
     for p in portfolio.get("posizioni", []):
         v = pmc.get(p.get("isin") or "") or pmc.get(p.get("ticker") or "")

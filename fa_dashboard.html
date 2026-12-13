@@ -91,6 +91,7 @@ details.fold{margin:14px 0}details.fold>summary{cursor:pointer;list-style:none}d
 .orders td{vertical-align:top;padding:5px 4px}
 .plist{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
 .plh,.prow>summary,.prow.cash>.sum{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1.1fr) 104px 104px 86px 170px;gap:10px;align-items:center;padding:8px 12px}
+.tbl tr.hl td{background:color-mix(in srgb,var(--acc) 14%,transparent);font-weight:600}
 .pp{font-size:12px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pp b{font-weight:600}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}.seg button{background:transparent;color:var(--ink);border:0;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}.seg button.on{background:var(--acc);color:#fff}
 .vd{display:inline-block;border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px;color:#fff}.vd.compra{background:var(--ok)}.vd.vendi{background:var(--ko)}.vd.tieni{background:#6e7781}
@@ -735,6 +736,35 @@ function verificaMetodo(el){
 function yearly(curve){ const last = {}; curve.forEach(([d,v]) => last[d.slice(0,4)] = v); const ys = Object.keys(last).sort(); const out = {};
   ys.forEach((y,i) => { if (i) out[y] = last[y]/last[ys[i-1]]-1; }); return out; }
 function ddCurve(curve){ let pk = 0; return curve.map(([d,v]) => { pk = Math.max(pk, v); return [d, (v/pk-1)*100]; }); }
+function studioHTML(){
+  const S = D.studio_attivo, C = D.consulente; if (!S) return "";
+  const P = S.passivo, ch = S.scelta;
+  const isCh = v => v.satelliti===ch.satelliti && v.n===ch.n && v.ribilancia===ch.ribilancia && v.relativo===ch.relativo;
+  const c = S.varianti.find(isCh) || {};
+  const mo = S.varianti.filter(v => v.ribilancia===21), q = S.varianti.filter(v => v.ribilancia===63);
+  const best = (a, f) => a.reduce((x, y) => f(y) > f(x) ? y : x);
+  const bm = best(mo, v => v.cagr), big = best(q.filter(v => v.satelliti>=0.3), v => v.cagr_2019);
+  const top = best(q, v => v.cagr + v.cagr_etf + v.cagr_2019 + v.cagr_etf_2019);
+  const nNow = (((C||{}).portafoglio)||[]).filter(p => p.ruolo === "Satellite").length;
+  const f1 = x => (x>=0?"+":"")+nf(x,1)+"%", cl = (x, y) => x > y + 0.05 ? "pos" : x < y - 0.05 ? "neg" : "";
+  const row = (lab, v) => `<tr${isCh(v)?' class="hl"':""}><td>${lab}</td><td class="n ${cl(v.cagr,P.cagr)}">${f1(v.cagr)}</td><td class="n ${cl(v.cagr_etf,P.cagr)}">${f1(v.cagr_etf)}</td><td class="n">${f1(v.dd)}</td><td class="n">${nf(v.win,0)}%</td><td class="n ${cl(v.cagr_2019,P.cagr_2019)}">${f1(v.cagr_2019)}</td><td class="n ${cl(v.cagr_etf_2019,P.cagr_2019)}">${f1(v.cagr_etf_2019)}</td><td class="n">${nf(v.win_2019,0)}%</td><td class="n">${nf(v.tasse,2)}%</td></tr>`;
+  const lab = v => `satelliti ${nf(v.satelliti*100,0)}%, fino a ${v.n}, ${v.ribilancia===21?"ogni mese":"ogni trimestre"}${v.relativo?", filtro vs base":""}`;
+  const sorted = [...q].sort((a, b) => (b.cagr + b.cagr_etf) - (a.cagr + a.cagr_etf)).slice(0, 6);
+  if (!sorted.some(isCh) && c.cagr != null) sorted.push(c);
+  return `<h3>Perché questa impostazione del motore</h3>
+  <p class="small">Obiettivo: il rendimento più alto possibile <b>battendo il passivo</b>. Rifatta la storia di ${S.varianti.length} impostazioni (${S.periodo}, dopo commissioni e imposte; verifica a parte dal ${dday(S.verifica_dal)}). Ogni impostazione è misurata due volte: con le azioni singole, avvantaggiate perché nello storico restano solo le società sopravvissute (vantaggio già ridotto del 3% l'anno), e con <b>soli ETF</b> come satelliti, la prova più severa.</p>
+  <div class="tbl"><table class="small"><tr><th>Impostazione</th><th class="n">Rend. annuo</th><th class="n">solo ETF</th><th class="n">Ribasso max</th><th class="n">Batte il passivo (3 anni)</th><th class="n">Dal 2019</th><th class="n">solo ETF</th><th class="n">Batte dal 2019</th><th class="n">Tasse/anno</th></tr>
+  <tr><td><b>Passivo</b> (ETF mondiale + obbligazioni)</td><td class="n">${f1(P.cagr)}</td><td class="n">–</td><td class="n">${f1(P.dd)}</td><td class="n">–</td><td class="n">${f1(P.cagr_2019)}</td><td class="n">–</td><td class="n">–</td><td class="n">–</td></tr>
+  ${sorted.map(v => row(lab(v), v)).join("")}
+  ${row("Più reattivo: "+lab(bm), bm)}</table></div>
+  <ul class="small">
+   <li><b>Scelta: ${lab(ch)}</b>${c.cagr!=null?`: ${f1(c.cagr)} l'anno contro ${f1(P.cagr)} del passivo, ${f1(c.cagr_etf)} anche con soli ETF, migliore del passivo nel ${nf(c.win,0)}% dei periodi di 3 anni; dal 2019 ${f1(c.cagr_2019)} contro ${f1(P.cagr_2019)}`:""}. Batte il passivo in <b>tutte e quattro</b> le prove (intero periodo e dal 2019, con e senza azioni singole); il prezzo è un ribasso massimo di circa un punto peggiore.${isCh(top)?"":` Sulla carta rende un po' di più <b>${lab(top)}</b> (${f1(top.cagr)}, ${f1(top.cagr_etf)} con soli ETF), ma il suo vantaggio viene dal dividere i satelliti in molte posizioni: con il tuo capitale il ${nf(top.satelliti*100,0)}% dell'azionario basta per 1-2 posizioni da ${eur((C||{}).importo_minimo||500,0)}, quindi nella pratica non si realizza. Con il ${nf(ch.satelliti*100,0)}% i satelliti oggi sono ${nNow}, e saliranno verso ${ch.n} con il capitale.`}</li>
+   <li><b>Più satelliti, non satelliti più grandi:</b> fino a ${ch.n} satelliti invece di 5 aggiunge rendimento in ogni prova. Portare la quota al 30-40% (${lab(big)}) rende di più dal 2019 con le azioni singole (${f1(big.cagr_2019)} contro ${f1(c.cagr_2019)}), ma con soli ETF il vantaggio sparisce (${f1(big.cagr_etf_2019)} contro ${f1(c.cagr_etf_2019)} dal 2019, ${f1(big.cagr_etf)} contro ${f1(c.cagr_etf)} sull'intero periodo) e batte il passivo in meno periodi (${nf(big.win_2019,0)}% contro ${nf(c.win_2019,0)}% dal 2019): il guadagno in più viene dalle società sopravvissute, non dalla regola.</li>
+   <li><b>Reattività:</b> ribilanciare ogni mese invece che ogni trimestre rende meno in ogni impostazione. La migliore mensile fa ${f1(bm.cagr)} l'anno, ma con soli ETF scende a ${f1(bm.cagr_etf)} e dal 2019 a ${f1(bm.cagr_etf_2019)}, sotto il passivo: più compravendite, più commissioni e soprattutto più plusvalenze tassate (${nf(bm.tasse,2)}% l'anno contro ${nf(c.tasse||0,2)}%). Il motore resta reattivo nei controlli: ogni ciclo ricalcola giudizi, tendenze e forza relativa e segnala un satellite da chiudere; i cambi di composizione si fanno al trimestre.</li>
+   <li><b>Filtro “rende più della base”:</b> nell'insieme non aggiunge rendimento, quindi resta spento.</li>
+   <li>Con il tuo capitale la quota satelliti si divide in posizioni da almeno ${eur((C||{}).importo_minimo||500,0)}: sotto, le commissioni pesano più di quanto la posizione aggiunge.</li>
+  </ul>`;
+}
 function activeHTML(){
   const T = D.taratura, C = D.consulente;
   if (!T || !T.periodo_intero || !T.periodo_intero.passivo) return "";
@@ -765,6 +795,7 @@ function activeHTML(){
     <p class="small">Anni vinti: ${wins} su ${ys.length}${ys.length&&ys[ys.length-1]===String(new Date().getFullYear())?" (l'ultimo è parziale)":""}. Nessuna regola batte il passivo ogni anno: l'obiettivo è batterlo sulla maggior parte dei periodi di 3 anni, oppure rendere uguale con meno ribasso. Il ribasso massimo di entrambi viene dal crollo di febbraio-marzo 2020, troppo rapido per qualunque regola mensile.</p></div>`;
   const V = (C && C.satelliti_vs_base) || [];
   if (V.length) h += `<div class="card"><b>Spia: i satelliti di oggi battono la base?</b> (rendimento in euro da 12 a 1 mese fa)<table class="small">${V.map(v => `<tr><td>${instr(v.t, v.nome, (BY[v.t]||{}).isin)}</td><td class="n">${pc(v.r12)}</td><td class="small">contro ${esc(v.base)} ${pc(v.base_r12)}</td><td>${v.batte==null?"–":v.batte?'<b class="pos">sì</b>':'<b class="neg">no</b>'}</td></tr>`).join("")}</table>${C.parametri&&C.parametri.relativo?'<p class="small">Regola attiva: un satellite che non batte la base esce al prossimo ribilanciamento.</p>':'<p class="small">La taratura non ha adottato il filtro «satellite solo se batte la base»: nello stress test non migliorava il risultato. La spia resta come controllo.</p>'}</div>`;
+  h += studioHTML();
   return h;
 }
 

@@ -768,7 +768,7 @@ function mercati(el){
   scanner($("#scanner")); strumenti($("#strumenti"));
 }
 function verificaMetodo(el){
-  el.innerHTML = `<div id="verifica-esito"></div><h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;
+  el.innerHTML = `<div id="verifica-esito"></div>${D.studio_attivo?`<h2 style="margin-top:28px">Impostazione del motore attivo</h2>${studioHTML().replace(/^<h3>[^<]*<\/h3>/,"")}`:""}<h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;
   verifica($("#verifica-esito")); metodo($("#metodo"));
 }
 
@@ -833,9 +833,6 @@ function activeHTML(){
     <tr><td>Passivo</td>${ys.map(y => `<td class="n">${pc(yp[y])}</td>`).join("")}</tr>
     <tr><td><b>Differenza</b></td>${ys.map(y => `<td class="n"><b class="${ya[y]>=yp[y]?"pos":"neg"}">${pc(ya[y]-yp[y])}</b></td>`).join("")}</tr></table></div>
     <p class="small">Anni vinti: ${wins} su ${ys.length}${ys.length&&ys[ys.length-1]===String(new Date().getFullYear())?" (l'ultimo è parziale)":""}. Nessuna regola batte il passivo ogni anno: l'obiettivo è batterlo sulla maggior parte dei periodi di 3 anni, oppure rendere uguale con meno ribasso. Il ribasso massimo di entrambi viene dal crollo di febbraio-marzo 2020, troppo rapido per qualunque regola mensile.</p></div>`;
-  const V = (C && C.satelliti_vs_base) || [];
-  if (V.length) h += `<div class="card"><b>Spia: i satelliti di oggi battono la base?</b> (rendimento in euro da 12 a 1 mese fa)<table class="small">${V.map(v => `<tr><td>${instr(v.t, v.nome, (BY[v.t]||{}).isin)}</td><td class="n">${pc(v.r12)}</td><td class="small">contro ${esc(v.base)} ${pc(v.base_r12)}</td><td>${v.batte==null?"–":v.batte?'<b class="pos">sì</b>':'<b class="neg">no</b>'}</td></tr>`).join("")}</table>${C.parametri&&C.parametri.relativo?'<p class="small">Regola attiva: un satellite che non batte la base esce al prossimo ribilanciamento.</p>':'<p class="small">La taratura non ha adottato il filtro «satellite solo se batte la base»: nello stress test non migliorava il risultato. La spia resta come controllo.</p>'}</div>`;
-  h += studioHTML();
   return h;
 }
 

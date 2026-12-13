@@ -360,6 +360,22 @@ Conto corrente 250,50 EUR
         self.assertEqual(kinds, {"IE00BK5BQV03": "aumentata", "IT0000000001": "nuova", "IT0003132476": "chiusa"})
         self.assertEqual(len(new["da_verificare"]), 1)
 
+    def test_movimenti_average_cost(self):
+        import fa_movimenti as M
+        rows = [dict(datetime="1", date="2026-01-02", category="TRADING", type="BUY", symbol="X", shares="10", amount="-100", fee="-1"),
+                dict(datetime="2", date="2026-02-02", category="TRADING", type="BUY", symbol="X", shares="10", amount="-120", fee="-1"),
+                dict(datetime="3", date="2026-03-02", category="TRADING", type="SELL", symbol="X", shares="-5", amount="70", fee="-1"),
+                dict(datetime="4", date="2026-04-02", category="CORPORATE_ACTION", type="SPLIT", symbol="X", shares="15", amount="", fee=""),
+                dict(datetime="5", date="2026-05-02", category="CASH", type="DIVIDEND", symbol="X", shares="30", amount="3", fee="", tax="-0.8")]
+        pos = M.rebuild(rows)
+        self.assertAlmostEqual(pos["X"]["quantita"], 30)
+        self.assertAlmostEqual(pos["X"]["costo"], 222 * 0.75)
+        out, mism = M.apply(pos, dict(posizioni=[dict(isin="X", ticker="X.MI", quantita=30), dict(isin="Y", ticker="Y.MI", quantita=1)]))
+        self.assertAlmostEqual(out["X"]["prezzo_medio_eur"], 5.55)
+        self.assertEqual(out["X"]["dal"], "2026-01-02")
+        self.assertAlmostEqual(out["X"]["dividendi_eur"], 2.2)
+        self.assertEqual([m["isin"] for m in mism], ["Y"])
+
     def test_parse_rejects_incomplete(self):
         import fa_import as I
         with self.assertRaises(ValueError):

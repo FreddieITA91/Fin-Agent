@@ -63,7 +63,7 @@ def analyze(portfolio, series, meta, judgments, profile, target, quotes=None):
         positions.append(dict(t=t, nome=m.get("nome") or p.get("nome") or t, classe=m.get("classe", "n.d."),
                               macro=MACRO.get(m.get("classe"), "Alternativi"), area=m.get("area", ""),
                               settore=m.get("settore", ""), valuta=ccy, quantita=q, prezzo=px,
-                              prezzo_medio=p.get("prezzo_medio"), prezzo_medio_eur=p.get("prezzo_medio_eur"), valore=round(val, 2),
+                              prezzo_medio=p.get("prezzo_medio"), prezzo_medio_eur=p.get("prezzo_medio_eur"), dividendi_eur=p.get("dividendi_eur"), valore=round(val, 2),
                               var_giorno=round(val - prev, 2) if prev else None,
                               costo=round(cost, 2) if cost else None,
                               risultato=round(val - cost, 2) if cost else None,

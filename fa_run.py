@@ -56,10 +56,17 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     elif rett:
         rett["applicata"] = False
     pmc = load_json(state / "config" / "prezzi_medi.json", {})  # {ISIN o ticker: prezzo medio in euro}
+    carico = (load_json(state / "config" / "carico.json", {}) or {}).get("posizioni", {})  # dal CSV delle operazioni
     for p in portfolio.get("posizioni", []):
         v = pmc.get(p.get("isin") or "") or pmc.get(p.get("ticker") or "")
+        c = carico.get(p.get("isin") or "") or {}
         if v and not p.get("prezzo_medio"):
-            p["prezzo_medio_eur"] = float(v)
+            p["prezzo_medio_eur"] = float(v)  # inserito a mano: ha la precedenza
+        elif c.get("prezzo_medio_eur") and not p.get("prezzo_medio"):
+            p["prezzo_medio_eur"] = c["prezzo_medio_eur"]
+            p.setdefault("data_acquisto", c.get("dal"))
+        if c.get("dividendi_eur"):
+            p["dividendi_eur"] = c["dividendi_eur"]
     meta = {s["t"]: s for s in uni["strumenti"]}
     for p in portfolio.get("posizioni", []):  # strumenti in portafoglio fuori universo
         if p["ticker"] not in meta:
@@ -131,7 +138,8 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     if port:
         port["aggiornamento"] = dict(aggiornato=portfolio.get("aggiornato"), fonte=portfolio.get("fonte"),
                                      variazioni=portfolio.get("variazioni"), da_verificare=portfolio.get("da_verificare") or [],
-                                     importazione=load_json(state / "storico" / "importazione.json", None), rettifica=rett)
+                                     importazione=load_json(state / "storico" / "importazione.json", None), rettifica=rett,
+                                     movimenti=load_json(state / "storico" / "importazione_movimenti.json", None))
         for p in port["posizioni"]:
             x = next((r for r in results if r["t"] == p["t"]), None)
             if x:

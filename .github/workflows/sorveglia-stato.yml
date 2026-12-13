@@ -44,7 +44,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd state
-          pdf=$(ls estratti/*.pdf estratti/*.PDF 2>/dev/null | wc -l)
+          pdf=$(ls estratti/*.pdf estratti/*.PDF estratti/*.csv estratti/*.CSV 2>/dev/null | wc -l)
           changed=$(git log -1 --format=%ct -- config estratti 2>/dev/null || echo 0)
           cycle=$(git log -1 --format=%ct -- storico/ultimo_ciclo.json 2>/dev/null || echo 0)
           echo "pdf=$pdf config=${changed:-0} ciclo=${cycle:-0}"

@@ -15,6 +15,7 @@ DEFAULT_PROFILE = {
     "rischio": "medio",                 # basso | medio | alto
     "max_peso_posizione": 0.10,
     "max_peso_fondo_diversificato": 0.50,  # ETF ampi (mondo, S&P 500, aggregati obbligazionari, monetari)
+    "soglia_due_basi_eur": 50000,       # sotto questo capitale (posizioni + liquidità) una sola base azionaria
     "valuta": "EUR",
     "esclusioni": [],                   # ticker o classi da non proporre
     "allocazione_obiettivo": None,      # es. {"Azioni":60,"Obbligazioni":30,...}; se assente si deriva
@@ -604,16 +605,20 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
                 cap = profile.get("max_peso_posizione", 0.1) * (1.5 if x["classe"] != "Azione" else 1)
                 sat_w[x["t"]] = min(cap, sleeve * raw[x["t"]] / tot)
         core_w = eq_w - sum(sat_w.values())
-        if core_w > max_div and eq_slots - len(sats) >= 2:
+        split_min = float(profile.get("soglia_due_basi_eur") or 0)
+        if core_w > max_div and eq_slots - len(sats) >= 2 and capital >= split_min:
             issuer = core[0]["nome"].split()[0]
             other = next((x for x in pool[1:] + sorted(core_c, key=cost) if x["nome"].split()[0] != issuer), None)
             if other:
                 core.append(other)
         for i, x in enumerate(core):
-            why = ("ETF azionario mondiale a costo più basso tra quelli con punteggio vicino al migliore" if i == 0 else
+            why = ("ETF azionario mondiale a costo più basso tra quelli con punteggio vicino al migliore" + (
+                       f"; unica base: sotto {split_min:,.0f} € di capitale (posizioni più liquidità) una seconda base di un altro emittente costerebbe più di quanto protegge".replace(",", ".")
+                       if core_w > max_div and capital < split_min else "") if i == 0 else
                    f"seconda base di un altro emittente: nessun fondo oltre il {max_div * 100:.0f}% del portafoglio")
             if x["t"] in held and i == 0:
-                why = "ETF azionario mondiale già in portafoglio: resta la base"
+                why = "ETF azionario mondiale già in portafoglio: resta la base" + (
+                    f"; unica base sotto {split_min:,.0f} € di capitale (posizioni più liquidità)".replace(",", ".") if core_w > max_div and capital < split_min else "")
             pick(x, "Base azionaria", core_w / len(core), why)
         sat_vs = []
         for x in sats:

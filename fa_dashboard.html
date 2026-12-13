@@ -90,13 +90,16 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 details.fold{margin:14px 0}details.fold>summary{cursor:pointer;list-style:none}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary h2{display:inline-block;margin:6px 0}details.fold>summary h2::before{content:"▸ ";color:var(--mute)}details.fold[open]>summary h2::before{content:"▾ "}
 .orders td{vertical-align:top;padding:5px 4px}
 .plist{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
-.plh,.prow>summary,.prow.cash>.sum{display:grid;grid-template-columns:minmax(0,2.4fr) 104px 112px 112px 92px minmax(0,1.3fr);gap:10px;align-items:center;padding:8px 12px}
-.plh{font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}.plh>*:nth-child(n+3):nth-child(-n+5){text-align:right}
+.plh,.prow>summary,.prow.cash>.sum{display:grid;grid-template-columns:minmax(0,2.6fr) minmax(0,1.2fr) 112px 112px 92px;gap:10px;align-items:center;padding:8px 12px}
+.vd{display:inline-block;border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px;color:#fff}.vd.compra{background:var(--ok)}.vd.vendi{background:var(--ko)}.vd.tieni{background:#6e7781}
+.pv small{display:block;color:var(--mute);font-size:11px;margin-top:3px}.ps small{white-space:normal}
+h3.grp{margin:18px 0 6px;padding-left:8px;border-left:4px solid #6e7781}h3.grp.compra{border-color:var(--ok)}h3.grp.vendi{border-color:var(--ko)}
+.plh{font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}.plh>*:nth-child(n+3){text-align:right}
 .prow{border-bottom:1px solid var(--line)}.prow:last-child{border-bottom:0}.prow>summary{list-style:none;cursor:pointer;font-size:14px}.prow>summary::-webkit-details-marker{display:none}.prow>summary:hover{background:var(--chip)}
 .prow .pn,.prow .pt,.prow .pd{text-align:right;font-variant-numeric:tabular-nums}.prow small{display:block;color:var(--mute);font-size:11px}.prow i{display:none;font-style:normal;color:var(--mute);font-size:11px}
 .prow .pa{font-size:13px}.role.out{background:transparent;border:1px dashed var(--line)}.pbody{padding:10px 14px 14px;border-top:1px solid var(--line)}
-@media (max-width:760px){.plh{display:none}.prow>summary,.prow.cash>.sum{grid-template-columns:1fr 1fr 1fr;grid-template-areas:"ps ps ps" "pn pt pd" "pg pa pa";row-gap:6px}
- .prow .ps{grid-area:ps}.prow .pn{grid-area:pn;text-align:left}.prow .pt{grid-area:pt;text-align:left}.prow .pd{grid-area:pd}.prow .pg{grid-area:pg}.prow .pa{grid-area:pa;text-align:right}.prow i{display:block}}
+@media (max-width:760px){.plh{display:none}.prow>summary,.prow.cash>.sum{grid-template-columns:1fr 1fr 1fr;grid-template-areas:"ps ps ps" "pv pv pv" "pn pt pd";row-gap:6px}
+ .prow .ps{grid-area:ps}.prow .pv{grid-area:pv}.prow .pn{grid-area:pn;text-align:left}.prow .pt{grid-area:pt;text-align:left}.prow .pd{grid-area:pd}.prow i{display:block}}
 .edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 6px;text-align:right;font:inherit}
 .btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
@@ -552,22 +555,39 @@ function principale(el){
       .concat(N.ordini_nuovi.length?[`<div class="sig"><b>!</b><span>nuovi ordini da fare subito: ${N.ordini_nuovi.map(o => `${o.tipo==="vendita"?"vendi":"compra"} <b>${esc(o.t)}</b>`).join(", ")}</span></div>`]:[]);
     h += `<div class="card"><h3 style="margin-top:0">Novità dal ${dday(N.dal)}</h3>${lines.length?lines.join(""):'<p class="small">Nessun cambiamento: modello, giudizi rilevanti e ordini sono quelli del ciclo precedente.</p>'}</div>`;
   }
-  // tabella unica: posizioni attuali e obiettivo del consulente
-  h += `<h2>Le tue posizioni e l'obiettivo del consulente</h2>
-    <div class="plist"><div class="plh"><span>Strumento</span><span>Giudizio</span><span>Ora</span><span>Obiettivo</span><span>Differenza</span><span>Cosa fare</span></div>
-    ${rows.map(r => { const d = r.obiettivo - r.ora;
-      return `<details class="prow" data-t="${esc(r.t)}"><summary>
-        <span class="ps"><b>${esc(r.t)}</b> ${esc(r.nome)} ${isinTag(r.isin)} <span class="role${r.modello?"":" out"}">${esc(r.ruolo)}</span></span>
-        <span class="pg">${dec(r.giudizio)}</span>
-        <span class="pn"><i>ora</i>${r.ora?eurPct(r.ora, now):"–"}</span>
-        <span class="pt"><i>obiettivo</i>${eurPct(r.obiettivo, tot)}</span>
-        <span class="pd ${Math.abs(d)<1?"":d>0?"pos":"neg"}">${Math.abs(d)<1?"–":eurs(d)}</span>
-        <span class="pa"><b>${esc(r.azione)}</b>${r.azione==="Mantenere"&&Math.abs(d)>=1&&C.parametri&&C.parametri.banda?`<small>scarto entro la banda di ±${Math.round(C.parametri.banda*100)}%: si ribilancia oltre</small>`:""}</span></summary><div class="pbody"></div></details>`; }).join("")}
-    ${P?`<div class="prow cash"><div class="sum"><span class="ps"><b>Liquidità sul conto</b></span><span class="pg"></span><span class="pn"><i>ora</i>${eurPct(P.liquidita, now)}</span><span class="pt"><i>obiettivo</i>${eurPct(C.liquidita_conto||0, tot)}</span><span class="pd ${(C.liquidita_conto||0)-P.liquidita>0?"pos":"neg"}">${eurs((C.liquidita_conto||0)-P.liquidita)}</span><span class="pa small">resto non investito</span></div></div>`:""}</div>
-    <p class="small">Obiettivo = peso consigliato × capitale considerato (${eur(tot)}, ${esc({profilo:"dal profilo", "portafoglio attuale":"valore del portafoglio con la liquidità", esempio:"esempio"}[C.fonte_capitale]||"")}): se aggiungi liquidità gli obiettivi crescono in proporzione. «Fuori modello» con obiettivo 0 € = vendere tutto, nei tempi del piano. Il <b>giudizio</b> valuta lo strumento da solo; il consulente sceglie pochi strumenti per tutto il portafoglio, uno per settore.</p>`;
+  // tabella unica, raggruppata per decisione
+  const phaseOf = {}; ((Q||{}).fasi||[]).forEach(f => f.ordini.forEach(o => { if (!phaseOf[o.t]) phaseOf[o.t] = f; }));
+  const verdict = r => { const a = r.azione;
+    if (!r.modello) return a.startsWith("Tenere") ? ["tieni","Tieni, non aumentare"] : ["vendi","Vendi tutto"];
+    if (a.startsWith("Acquistare")) return ["compra","Compra"];
+    if (a.startsWith("Aumentare")) return ["compra","Aumenta"];
+    if (a.startsWith("Ridurre") || a.startsWith("Vendere")) return ["vendi","Riduci"];
+    return ["tieni","Tieni"]; };
+  const why = r => { if (r.modello) return r.motivo || "";
+    const m = r.motivo || ""; const k = m.indexOf("nel modello: "); return k >= 0 ? m.slice(k + 13) : m; };
+  const when = r => { const f = phaseOf[r.t]; return f ? `fase ${f.fase}: ${f.quando.toLowerCase()}` : ""; };
+  const row = r => { const d = r.obiettivo - r.ora, [cls, lab] = verdict(r);
+    const sub = [r.azione.startsWith("Spostare") ? "gradualmente, " + r.azione.replace("Spostare gradualmente su ", "il ricavato va su ") : "", when(r),
+      r.azione.includes("tranche") ? "in 3 tranche mensili" : "", r.azione.includes("attendere") ? "attendere la fascia di prezzo" : "",
+      cls==="tieni" && Math.abs(d)>=1 && C.parametri && C.parametri.banda ? `scarto entro la banda ±${Math.round(C.parametri.banda*100)}%` : ""].filter(Boolean).join(" · ");
+    return `<details class="prow" data-t="${esc(r.t)}"><summary>
+      <span class="ps"><b>${esc(r.t)}</b> ${esc(r.nome)} ${isinTag(r.isin)}<small>${esc(why(r))}${r.r12!=null&&r.r12_confronto!=null?` · 12 mesi ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)}`:""}</small></span>
+      <span class="pv"><span class="vd ${cls}">${lab}</span><small>${esc(sub)}</small></span>
+      <span class="pn"><i>ora</i>${r.ora?eurPct(r.ora, now):"–"}</span>
+      <span class="pt"><i>obiettivo</i>${eurPct(r.obiettivo, tot)}</span>
+      <span class="pd ${Math.abs(d)<1?"":d>0?"pos":"neg"}"><i>differenza</i>${Math.abs(d)<1?"–":eurs(d)}</span></summary><div class="pbody"></div></details>`; };
+  const groups = [["compra","Da comprare o aumentare"],["vendi","Da vendere o ridurre"],["tieni","Da tenere"]];
+  h += `<h2>Cosa fare con ogni strumento</h2>
+    <p class="small">Una sola decisione per strumento: quella del consulente, che guarda il portafoglio intero. Sotto il nome il motivo; toccando la riga trovi la valutazione dello strumento da solo, l'analisi tecnica e i dati della posizione.</p>
+    ${groups.map(([g, title]) => { const rs = rows.filter(r => verdict(r)[0]===g); if (!rs.length) return "";
+      const sum = rs.reduce((a, r) => a + (r.obiettivo - r.ora), 0);
+      return `<h3 class="grp ${g}">${title} <span class="small">${rs.length} · ${eurs(sum)}</span></h3>
+      <div class="plist"><div class="plh"><span>Strumento e motivo</span><span>Decisione</span><span>Ora</span><span>Obiettivo</span><span>Differenza</span></div>${rs.map(row).join("")}</div>`; }).join("")}
+    ${P?`<div class="plist" style="margin-top:10px"><div class="prow cash"><div class="sum"><span class="ps"><b>Liquidità sul conto</b><small>resto non investito</small></span><span class="pv"></span><span class="pn"><i>ora</i>${eurPct(P.liquidita, now)}</span><span class="pt"><i>obiettivo</i>${eurPct(C.liquidita_conto||0, tot)}</span><span class="pd ${(C.liquidita_conto||0)-P.liquidita>=0?"pos":"neg"}"><i>differenza</i>${eurs((C.liquidita_conto||0)-P.liquidita)}</span></div></div></div>`:""}
+    <p class="small">Obiettivo = peso consigliato × capitale considerato (${eur(tot)}): se aggiungi liquidità gli obiettivi crescono in proporzione. «Vendi tutto» = obiettivo 0 €, nei tempi del piano qui sotto.</p>`;
   // piano
   if (Q && Q.fasi.length) {
-    h += `<h2>Cosa fare</h2>
+    h += `<h2>Il piano: in che ordine e quando</h2>
     <div class="grid">${Q.fasi.map(f => `<div class="card phase"><h3 style="margin-top:0">${f.fase}. ${esc(f.quando)}</h3><table class="small orders">${f.ordini.map(o => { const r = RB[o.t] || {};
       return `<tr><td><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b></td><td>${instr(o.t, o.nome||r.nome, o.isin||r.isin)}<div class="small">${r.obiettivo!=null?`ora ${eur(r.ora)} → obiettivo <b>${eur(r.obiettivo)}</b> (${pct(r.obiettivo/tot,1,false)})`:""}${o.motivo?" · "+esc(o.motivo):""}${o.fascia&&o.tipo==="acquisto"?` · fascia ${px(o.fascia.da)} – ${px(o.fascia.a)}`:""}${o.imposta!=null?` · imposta stimata ${eur(o.imposta)}`:""}${r.r12!=null&&r.r12_confronto!=null?` · 12 mesi ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)}`:""}</div></td><td class="n">${eur(o.importo)}</td></tr>`; }).join("")}</table><p class="small">Vendite ${eur(f.vendite)} · acquisti ${eur(f.acquisti)}</p></div>`).join("")}</div>
     <p class="small">Prima si esce da ciò che il motore boccia o che ha perso la tendenza, poi dalle posizioni deboli; quelle con giudizio positivo fuori modello si rivalutano al ribilanciamento. Ogni fase compra con la liquidità e le vendite fino a quel momento; nessun ordine sotto ${eur(Q.soglia_intervento)}. Acquista solo con il prezzo nella fascia. Le minusvalenze su azioni compensano plusvalenze su azioni, non i guadagni degli ETF.</p>`;
@@ -576,7 +596,7 @@ function principale(el){
       <table class="small"><tr><td>Modello invece del portafoglio attuale</td><td class="n"><b class="${X.modello_media>=0?"pos":"neg"}">${pc(X.modello_media)}</b> in media</td><td>meglio nel ${pct(X.modello_meglio,0,false)} dei casi; tra ${pc(X.modello_p10)} e ${pc(X.modello_p90)} in 8 casi su 10</td></tr>
       <tr><td>In fasi invece che tutto subito</td><td class="n"><b>${pc(X.fasi_media)}</b> in media</td><td>meglio nel ${pct(X.fasi_meglio,0,false)} dei casi; da ${pc(X.fasi_peggiore)} a ${pc(X.fasi_migliore)}</td></tr></table>
       <p class="small">Il confronto usa solo gli ultimi anni ed è distorto in entrambe le direzioni: i titoli che possiedi sono anche quelli scelti perché salivano (favorisce il portafoglio attuale), il modello è scelto con i dati di oggi (favorisce il modello). Nello stress test su 15 anni tenere più a lungo i satelliti forti o tenerne di più non migliorava il risultato: le regole restano quelle. Per ogni vendita trovi qui sopra il rendimento a 12 mesi del titolo contro il suo sostituto: la scelta finale è tua.${X.esclusi.length?` Esclusi per storico breve: ${X.esclusi.map(esc).join(", ")}.`:""}</p></div>`;
-  } else h += `<h2>Cosa fare</h2><p class="small">Nessuna operazione: il portafoglio coincide con quello consigliato.</p>`;
+  } else h += `<h2>Il piano: in che ordine e quando</h2><p class="small">Nessuna operazione: il portafoglio coincide con quello consigliato.</p>`;
   const act = activeHTML();
   if (act) h += `<h2>Il motore contro il passivo</h2>` + act;
   // approfondimenti
@@ -619,7 +639,8 @@ function principale(el){
 }
 document.addEventListener("toggle", e => { const d = e.target; if (!(d.matches && d.matches("details.prow")) || !d.open || d.dataset.done) return;
   const r = rowsModel().find(x => x.t === d.dataset.t) || {}, p = r.pos, x = BY[d.dataset.t];
-  let h = `<p class="small"><b>Perché:</b> ${esc(r.motivo||"")}</p>`;
+  let h = `<p class="small"><b>Decisione del consulente:</b> ${esc(r.azione||"")}. ${esc(r.motivo||"")}</p>`;
+  if (x) h += `<p class="small"><b>Valutazione dello strumento da solo</b> (motore decisionale): ${dec(x.giudizio)} punteggio ${nf(x.punteggio,0)}. ${r.modello?"":"È un giudizio sul titolo isolato: il consulente può comunque escluderlo dal portafoglio perché un altro strumento occupa il suo posto con merito maggiore, o per tenere pochi strumenti."}</p>`;
   if (r.r12!=null && r.r12_confronto!=null) h += `<p class="small"><b>Ultimi 12 mesi:</b> ${esc(r.t)} ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)} (${r.r12>r.r12_confronto?"il titolo ha fatto meglio del sostituto":"il sostituto ha fatto meglio"}).</p>`;
   if (r.modello) h += `<p class="small"><b>Obiettivo:</b> ${eur(r.obiettivo)}${r.quote!=null?` · circa ${r.quote} quote`:""} · prezzo ${px(r.prezzo, r.valuta)} · fascia di acquisto ${fasciaTxt(r.fascia)}</p>`;
   if (p) h += `<p class="small"><b>Posizione:</b> ${nf(p.quantita,p.quantita%1?3:0)} quote · prezzo ${px(p.prezzo,p.valuta)} · medio ${p.prezzo_medio_eur?eur(p.prezzo_medio_eur,2):p.prezzo_medio?px(p.prezzo_medio):"n.d."} · risultato ${p.risultato!=null?eurs(p.risultato)+" ("+pc(p.risultato_pct)+")":"n.d."} · ultima seduta ${eurs(p.var_giorno)}</p>`;

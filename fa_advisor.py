@@ -319,6 +319,57 @@ def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
                 prossimo_ribilanciamento=q_date.isoformat(), liquidita_residua=round(avail, 2))
 
 
+def transition_compare(rets, cur_w, model_w, horizon=126, steps=(0, 30, 63), n=1000):
+    """Su tutte le date di partenza degli ultimi anni: passare al modello subito, in tre passi (oggi, dopo
+    30 e 63 sedute, come il piano) o restare fermi. Pesi tenuti fermi, prezzi in euro, liquidità a rendimento
+    zero; senza costi e imposte, che sono uguali per «subito» e «in fasi». Dice quanto conta il momento
+    del passaggio e quanto è valso, nel passato recente, il modello rispetto al portafoglio di oggi."""
+    tick = [t for t in set(cur_w) | set(model_w) if t != "_cash"]
+    pr = {t: rets.prices(t) if t in rets.series else {} for t in tick}
+    short = [t for t in tick if len(pr[t]) < 400]
+    tick = [t for t in tick if t not in short]
+    if not tick:
+        return None
+    days = sorted(set.intersection(*(set(pr[t]) for t in tick)))[-n:]
+    if len(days) < horizon + 120:
+        return None
+
+    def norm(w):
+        w = {t: v for t, v in w.items() if t not in short}
+        tot = sum(w.values())
+        return {t: v / tot for t, v in w.items()} if tot else {}
+    cw, mw = norm(cur_w), norm(model_w)
+    mix = lambda a: {t: cw.get(t, 0) * (1 - a) + mw.get(t, 0) * a for t in set(cw) | set(mw)}
+    sched = {"subito": [(0, mw)], "fasi": [(steps[k], mix((k + 1) / len(steps))) for k in range(len(steps))], "fermo": [(0, cw)]}
+
+    def run(s, plan):
+        v, hold = 1.0, None
+        marks = dict(plan)
+        for k in range(horizon + 1):
+            if k in marks:
+                if hold is not None:
+                    v = sum(hold.values())
+                hold = {t: v * w for t, w in marks[k].items()}
+            if k == horizon:
+                break
+            a, b = days[s + k], days[s + k + 1]
+            hold = {t: x * (pr[t][b] / pr[t][a] if t != "_cash" else 1.0) for t, x in hold.items()}
+        return sum(hold.values()) - 1
+    res = {k: [] for k in sched}
+    for s in range(0, len(days) - horizon - 1, 5):
+        for k, plan in sched.items():
+            res[k].append(run(s, plan))
+    import statistics as st
+    diff = [a - b for a, b in zip(res["fasi"], res["subito"])]
+    gain = [a - b for a, b in zip(res["subito"], res["fermo"])]
+    q = lambda xs, p: sorted(xs)[int(p * (len(xs) - 1))]
+    return dict(dal=days[0], al=days[-1], partenze=len(diff), orizzonte_sedute=horizon, esclusi=short,
+                fasi_meglio=round(sum(d > 0 for d in diff) / len(diff), 3), fasi_media=round(st.mean(diff), 4),
+                fasi_peggiore=round(min(diff), 4), fasi_migliore=round(max(diff), 4),
+                modello_meglio=round(sum(g > 0 for g in gain) / len(gain), 3), modello_media=round(st.mean(gain), 4),
+                modello_p10=round(q(gain, 0.1), 4), modello_p90=round(q(gain, 0.9), 4))
+
+
 def risk_check(stats, port, limits):
     """Il modello rispetta i limiti di rischio del profilo usati nella taratura? E il portafoglio attuale?"""
     if not stats or not limits:
@@ -640,6 +691,14 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
     from datetime import date
     piano = transition_plan(picks, out_model, held, meta, profile, par, (port or {}).get("liquidita", 0.0) if port else capital,
                             today or date.today())
+    if piano and port and port.get("totale"):
+        cur_w = {p["t"]: p["valore"] / port["totale"] for p in port.get("posizioni", [])}
+        cur_w["_cash"] = (port.get("liquidita") or 0) / port["totale"]
+        mod_w = dict(model_w, _cash=max(0.0, 1 - sum(model_w.values())))
+        try:
+            piano["confronto"] = transition_compare(rets, cur_w, mod_w)
+        except (ValueError, ZeroDivisionError, KeyError):
+            piano["confronto"] = None
     lim = None
     try:
         import json

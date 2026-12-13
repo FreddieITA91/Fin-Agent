@@ -71,7 +71,9 @@ La versione precedente del cruscotto è in `legacy/`.
 2. Caricalo in `estratti/` nel repository privato dello stato (GitHub: *Add file → Upload files → Commit changes*).
 3. Avvia il ciclo (*Actions → FinAgent → Run workflow*). La scheda «Portafoglio» mostra le variazioni rilevate; la scheda «Consulente» ricalcola il piano.
 
-Il prezzo medio di carico non è nell'estratto: si aggiunge a mano in `config/portafoglio.json` (`"prezzo_medio"`) e viene conservato alle importazioni successive.
+Il prezzo medio di carico non è nell'estratto. Nella scheda «Portafoglio» → «Prezzi medi di carico» si scrivono i prezzi medi in euro mostrati da Trade Republic, si copia il testo generato e lo si incolla in `config/prezzi_medi.json` del repository privato (`{"ISIN": prezzo}`): il ciclo li usa per risultato e imposte del piano, anche dopo le importazioni successive.
+
+Ogni ciclo salva in `storico/ultimo_ciclo.json` modello, giudizi rilevanti e ordini: la scheda «Consulente» mostra le novità rispetto al ciclo del giorno precedente. Il piano confronta anche, sugli ultimi anni, passaggio al modello subito, in fasi o nessun cambiamento.
 
 ## Obiettivo del motore e come è misurato
 

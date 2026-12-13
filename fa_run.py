@@ -49,6 +49,11 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     uni = load_json(ROOT / "fa_universe.json", {})
     profile = dict(D.DEFAULT_PROFILE, **load_json(state / "config" / "profilo.json", {}))
     portfolio = load_json(state / "config" / "portafoglio.json", {"posizioni": [], "liquidita_eur": 0})
+    pmc = load_json(state / "config" / "prezzi_medi.json", {})  # {ISIN o ticker: prezzo medio in euro}
+    for p in portfolio.get("posizioni", []):
+        v = pmc.get(p.get("isin") or "") or pmc.get(p.get("ticker") or "")
+        if v and not p.get("prezzo_medio"):
+            p["prezzo_medio_eur"] = float(v)
     meta = {s["t"]: s for s in uni["strumenti"]}
     for p in portfolio.get("posizioni", []):  # strumenti in portafoglio fuori universo
         if p["ticker"] not in meta:
@@ -138,6 +143,8 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
             x["isin"] = isin(x["t"])
     timing["consulente"] = time.time() - tc
 
+    news_since = novita(state / "storico" / "ultimo_ciclo.json", now.date().isoformat(), advice, results, reg)
+
     # ------------------------------------------------ 6. registro e verifica
     ledger_path = state / "storico" / "giudizi.jsonl"
     records = L.load(ledger_path)
@@ -185,7 +192,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     data = dict(
         versione=VERSION, generato=now.isoformat(), durata_s=round(time.time() - t0, 1),
         profilo=profile, allocazione_obiettivo=target, regime=reg, macro=macro_view, strumenti=results,
-        grafici=chart, portafoglio=port, scanner=scanner, consulente=advice, allerte=alerts, repo_stato=os.environ.get("FA_STATE_REPOSITORY") or None,
+        grafici=chart, portafoglio=port, scanner=scanner, consulente=advice, allerte=alerts, novita=news_since, repo_stato=os.environ.get("FA_STATE_REPOSITORY") or None,
         taratura=load_tuning(profile.get("rischio", "medio"), Adv.TUNING_PATH),
         motori={k: round(v, 1) for k, v in timing.items()},
         notizie=[dict(titolo=n["titolo"], url=n["url"], fonte=n["fonte"], data=n["data"], tickers=n.get("tickers", []))
@@ -195,6 +202,40 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     )
     site.mkdir(parents=True, exist_ok=True)
     return data
+
+
+def novita(path, today, advice, results, reg):
+    """Confronto con il ciclo precedente (di un altro giorno): modello, giudizi rilevanti, ordini, regime.
+    Lo stato di oggi si salva in storico/ultimo_ciclo.json; rieseguire il ciclo lo stesso giorno
+    confronta sempre con l'ultimo giorno diverso."""
+    rel = {x["t"] for x in results if x["in_portafoglio"] or x.get("consulente") or x["giudizio"] == "Compra"}
+    now = dict(data=today, regime=reg["etichetta"],
+               modello={p["t"]: dict(peso=p["peso"], ruolo=p["ruolo"], nome=p["nome"]) for p in advice["portafoglio"]},
+               giudizi={x["t"]: [x["giudizio"], x["nome"]] for x in results if x["t"] in rel},
+               ordini=sorted(f"{o['tipo']}|{o['t']}" for f in (advice.get("piano") or {}).get("fasi", [])[:1] for o in f["ordini"]))
+    saved = load_json(path, None) or {}
+    prev = saved.get("precedente") if saved.get("attuale", {}).get("data") == today else saved.get("attuale")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(dict(attuale=now, precedente=prev), ensure_ascii=False), encoding="utf-8")
+    if not prev:
+        return None
+    pm, nm = prev.get("modello", {}), now["modello"]
+    items = []
+    for t in nm.keys() - pm.keys():
+        items.append(dict(tipo="entra", t=t, nome=nm[t]["nome"], testo=f"entra nel modello come {nm[t]['ruolo'].lower()} ({nm[t]['peso'] * 100:.0f}%)"))
+    for t in pm.keys() - nm.keys():
+        items.append(dict(tipo="esce", t=t, nome=pm[t]["nome"], testo="esce dal modello"))
+    for t in nm.keys() & pm.keys():
+        d = nm[t]["peso"] - pm[t]["peso"]
+        if abs(d) >= 0.02:
+            items.append(dict(tipo="peso", t=t, nome=nm[t]["nome"], testo=f"peso {pm[t]['peso'] * 100:.0f}% → {nm[t]['peso'] * 100:.0f}%"))
+    pg = prev.get("giudizi", {})
+    for t, (g, nome) in now["giudizi"].items():
+        if t in pg and pg[t][0] != g:
+            items.append(dict(tipo="giudizio", t=t, nome=nome, testo=f"giudizio {pg[t][0]} → {g}"))
+    new_orders = sorted(set(now["ordini"]) - set(prev.get("ordini", [])))
+    return dict(dal=prev["data"], regime=[prev.get("regime"), now["regime"]] if prev.get("regime") != now["regime"] else None,
+                voci=items[:40], ordini_nuovi=[dict(tipo=o.split("|")[0], t=o.split("|")[1]) for o in new_orders])
 
 
 def tuning_path(state):

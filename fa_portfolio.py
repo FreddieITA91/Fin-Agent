@@ -53,6 +53,8 @@ def analyze(portfolio, series, meta, judgments, profile, target, quotes=None):
         prev = to_eur(s["p"][-2] * q, ccy, series, s["d"][-2]) if len(s["p"]) > 1 else None
         cost_ccy = float(p.get("prezzo_medio") or 0) * q
         cost = to_eur(cost_ccy, ccy, series, p.get("data_acquisto")) if cost_ccy else None
+        if p.get("prezzo_medio_eur"):  # prezzo medio in euro come lo mostra il broker (cambi già inclusi)
+            cost = float(p["prezzo_medio_eur"]) * q
         if val is None:
             gaps.append(f"{t}: cambio {ccy} non disponibile")
             continue
@@ -61,7 +63,7 @@ def analyze(portfolio, series, meta, judgments, profile, target, quotes=None):
         positions.append(dict(t=t, nome=m.get("nome") or p.get("nome") or t, classe=m.get("classe", "n.d."),
                               macro=MACRO.get(m.get("classe"), "Alternativi"), area=m.get("area", ""),
                               settore=m.get("settore", ""), valuta=ccy, quantita=q, prezzo=px,
-                              prezzo_medio=p.get("prezzo_medio"), valore=round(val, 2),
+                              prezzo_medio=p.get("prezzo_medio"), prezzo_medio_eur=p.get("prezzo_medio_eur"), valore=round(val, 2),
                               var_giorno=round(val - prev, 2) if prev else None,
                               costo=round(cost, 2) if cost else None,
                               risultato=round(val - cost, 2) if cost else None,

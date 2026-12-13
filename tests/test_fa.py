@@ -360,6 +360,17 @@ Conto corrente 250,50 EUR
         self.assertEqual(kinds, {"IE00BK5BQV03": "aumentata", "IT0000000001": "nuova", "IT0003132476": "chiusa"})
         self.assertEqual(len(new["da_verificare"]), 1)
 
+    def test_volume_alert(self):
+        import fa_run as R
+        c = [100 * (1.001 ** i) for i in range(80)]; c[-1] = c[-2] * 0.9
+        v = [1000] * 79 + [5000]
+        va = R.volume_alert(dict(c=c, v=v, d=["2026-01-01"] * 80))
+        self.assertAlmostEqual(va["rapporto"], 5)
+        self.assertLess(va["z"], -2.5)
+        out = R.build_alerts([dict(t="X", nome="X", in_portafoglio=True, giudizio="Mantieni", punteggio=60, giorni_trimestrale=None,
+                                   tecnico=dict(r1s=None, vol60=0.2, prezzo=1), livelli=dict(invalidazione=None, rischio_pct=None))], None, {"X": dict(c=c, v=v, d=["2026-01-01"] * 80)})
+        self.assertEqual(out[0]["tipo"], "volumi"); self.assertEqual(out[0]["livello"], "alto")
+
     def test_movimenti_average_cost(self):
         import fa_movimenti as M
         rows = [dict(datetime="1", date="2026-01-02", category="TRADING", type="BUY", symbol="X", shares="10", amount="-100", fee="-1"),

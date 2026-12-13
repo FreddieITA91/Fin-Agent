@@ -602,6 +602,8 @@ function principale(el){
     ${K?`<div class="kpi"><span>Rischio del modello</span><b class="${K.esito.startsWith("entro")?"pos":"neg"}">${pct(K.modello_vol,1,false)}</b><span>volatilità · limite ${pct(K.limite_vol,0,false)}</span></div>`:""}
     ${Q?`<div class="kpi"><span>Prossimo ribilanciamento</span><b>${dday(Q.prossimo_ribilanciamento)}</b><span>${C.parametri&&C.parametri.ribilancia>=63?"trimestrale":"mensile"}</span></div>`:""}</div>`;
   h += updateHTML();
+  const held = new Set(((P||{}).posizioni||[]).map(p => p.t)), AL = (D.allerte||[]).filter(a => a.t && held.has(a.t) && a.livello==="alto" || a.tipo==="volumi");
+  if (AL.length) h += `<div class="card note"><b>Allerte sulle tue posizioni</b>${AL.map(a => `<div class="alert ${a.livello}"><a href="#" data-open="${esc(a.t)}">${esc(a.testo)}</a></div>`).join("")}<p class="small">Volumi anomali: segnale per informarsi (notizie, trimestrale, operazioni straordinarie), non un ordine; nei test storici comprare o vendere su questi segnali non ha battuto l'ETF.</p></div>`;
   const N = D.novita;
   if (N) {
     const ic = {entra:"pos", esce:"neg", peso:"", giudizio:""};

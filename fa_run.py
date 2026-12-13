@@ -194,7 +194,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
             macro_view.append(dict(id=t, nome=label, unita="", valore=s["p"][-1], data=s["d"][-1],
                                    un_anno_fa=s["p"][-253] if len(s["p"]) > 253 else None,
                                    serie=[[d, v] for d, v in zip(s["d"][-260:], s["p"][-260:])]))
-    alerts = build_alerts(results, port)
+    alerts = build_alerts(results, port, series)
     ts = time.time()
     try:
         scanner = fa_scanner.run(snap, meta, state, now, client=client)
@@ -274,8 +274,34 @@ def load_tuning(risk, path):
     return out
 
 
-def build_alerts(results, port):
+def volume_alert(s):
+    """Volumi dell'ultima seduta rispetto alla mediana delle 50 precedenti e movimento in deviazioni standard."""
+    v, c = s.get("v") or [], s.get("c") or []
+    if len(v) < 61 or len(c) < 62 or not v[-1]:
+        return None
+    base = sorted(x for x in v[-51:-1] if x)
+    if len(base) < 30:
+        return None
+    ratio = v[-1] / base[len(base) // 2]
+    rets = [c[i] / c[i - 1] - 1 for i in range(len(c) - 61, len(c) - 1)]
+    m = sum(rets) / len(rets)
+    sd = (sum((r - m) ** 2 for r in rets) / (len(rets) - 1)) ** 0.5
+    r1 = c[-1] / c[-2] - 1
+    return dict(rapporto=ratio, r1=r1, z=r1 / sd if sd else 0.0, data=s["d"][-1])
+
+
+def build_alerts(results, port, series=None):
     out = []
+    for x in results:  # volumi anomali sulle posizioni possedute: un segnale per controllare le notizie, non per comprare o vendere
+        if not x["in_portafoglio"] or not series or x["t"] not in series:
+            continue
+        va = volume_alert(series[x["t"]])
+        if va and va["rapporto"] >= 3:
+            strong = abs(va["z"]) >= 2.5
+            out.append(dict(livello="alto" if strong and va["r1"] < 0 else "medio", t=x["t"], tipo="volumi",
+                            testo=f"{x['nome']}: volumi {va['rapporto']:.1f} volte la media"
+                                  + (f" con {'ribasso' if va['r1'] < 0 else 'rialzo'} {pct(va['r1'])} ({abs(va['z']):.1f} volte la variazione tipica)" if strong else f", prezzo {pct(va['r1'])}")
+                                  + " nella seduta del " + va["data"] + ": controlla le notizie prima di decidere"))
     for x in results:
         tm = x["tecnico"]
         held = x["in_portafoglio"]

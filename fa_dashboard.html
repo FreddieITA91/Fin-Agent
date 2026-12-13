@@ -92,6 +92,13 @@ details.fold{margin:14px 0}details.fold>summary{cursor:pointer;list-style:none}d
 .plist{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
 .plh,.prow>summary,.prow.cash>.sum{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1.1fr) 104px 104px 86px 170px;gap:10px;align-items:center;padding:8px 12px}
 .tbl tr.hl td{background:color-mix(in srgb,var(--acc) 14%,transparent);font-weight:600}
+.cmpb{margin-left:6px;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:0 6px;font-size:13px;line-height:20px;cursor:pointer;vertical-align:middle}.cmpb:hover{color:var(--acc);border-color:var(--acc)}.cmpb.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cmpbar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:40;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 24px);background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#cmpbar .chip a,#cmpmodal td a{color:var(--mute);text-decoration:none}
+#cmpmodal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:12px}
+#cmpmodal .mbox{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;width:min(1000px,100%);max-height:calc(100vh - 24px);overflow:auto}
+#cmpmodal .mhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#cmpmodal .mhead .btn{margin-left:auto}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%}
 .pp{font-size:12px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pp b{font-weight:600}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}.seg button{background:transparent;color:var(--ink);border:0;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}.seg button.on{background:var(--acc);color:#fff}
 .vd{display:inline-block;border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px;color:#fff}.vd.compra{background:var(--ok)}.vd.vendi{background:var(--ko)}.vd.tieni{background:#6e7781}
@@ -110,7 +117,7 @@ h3.grp{margin:18px 0 6px;padding-left:8px;border-left:4px solid #6e7781}h3.grp.c
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.step{display:flex;gap:10px;align-items:flex-start;background:var(--chip);border-radius:10px;padding:10px 12px}
 .step .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
 .btn.big{display:inline-block;margin-top:8px;padding:9px 14px;text-decoration:none;font-weight:700}.btn.alt{background:transparent;color:var(--acc);border:1px solid var(--acc)}
-@media (max-width:760px){.steps{grid-template-columns:1fr}.btn.big{display:block;text-align:center}}
+@media (max-width:760px){#cmpbar{left:8px;right:8px;transform:none;max-width:none}.steps{grid-template-columns:1fr}.btn.big{display:block;text-align:center}}
 input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 6px;text-align:right;font:inherit}
 .btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
 @media (max-width:600px){.kpis{grid-template-columns:1fr 1fr;gap:8px}.kpi{padding:8px 10px}.kpi b{font-size:17px}.kpi span{font-size:11px}details.fold>summary h2{font-size:17px}}
@@ -263,16 +270,49 @@ function priceChart(t, mode){
   if (lv && lv.invalidazione && x.tecnico) { const k = g.c[g.c.length-1]/x.tecnico.prezzo; hl.push({v:lv.invalidazione*k, color:"var(--ko)", label:"invalidazione"}); if (lv.obiettivo) hl.push({v:lv.obiettivo*k, color:"var(--ok)", label:"obiettivo"}); }
   return lineChart(lines, {hline:hl});
 }
-function relChart(ts, period){
-  const cols = ["var(--c1)","var(--c2)","var(--c3)","var(--c4)"];
+const CMPCOL = ["var(--c1)","var(--c2)","var(--c3)","var(--c4)","#e879f9","#22d3ee","#f97316","#a3e635"];
+const PERIODS = [["1s","1 settimana",5],["1m","1 mese",21],["3m","3 mesi",63],["6m","6 mesi",126],["1a","1 anno",0],["5a","5 anni",0]];
+function relChart(ts, period, h){
+  const per = PERIODS.find(p => p[0]===period) || PERIODS[4];
   const lines = ts.map((t,i) => { const g = D.grafici[t]; if (!g) return null;
     const xs = period==="5a" ? g.wd : g.d, ys = period==="5a" ? g.w : g.c;
-    let start = 0; if (period==="6m") start = Math.max(0, ys.length-126); if (period==="3m") start = Math.max(0, ys.length-63);
+    const start = per[2] ? Math.max(0, ys.length-1-per[2]) : 0;
     const x = xs.slice(start), y = ys.slice(start), b = y[0];
-    return {x, y:y.map(v => (v/b-1)*100), color:cols[i%4], label:t+" "+((BY[t]||{}).nome||"")}; }).filter(Boolean);
-  return lineChart(lines, {pct:true, zero:0, h:260});
+    return {x, y:y.map(v => (v/b-1)*100), color:CMPCOL[i%CMPCOL.length], label:t+" "+((BY[t]||{}).nome||"")}; }).filter(Boolean);
+  return lineChart(lines, {pct:true, zero:0, h:h||260});
 }
-
+// variazione su k sedute (serie giornaliera) o su tutta la serie settimanale
+const chg = (t, k) => { const g = D.grafici[t]; if (!g) return null; const y = k==="5a" ? g.w : g.c;
+  const n = k==="5a" ? y.length-1 : k===0 ? y.length-1 : k; return y.length > n ? y[y.length-1]/y[y.length-1-n]-1 : null; };
+function cmpToggle(t){ if (CMP.includes(t)) CMP = CMP.filter(x => x!==t); else { CMP.push(t); if (CMP.length>8) CMP.shift(); } cmpRefresh(); }
+function cmpRefresh(){
+  document.querySelectorAll("[data-cmp]").forEach(b => { const on = CMP.includes(b.dataset.cmp); b.classList.toggle("on", on); b.title = on ? "Togli dal confronto" : "Aggiungi al confronto grafico"; });
+  let bar = document.getElementById("cmpbar");
+  if (!bar) { bar = document.createElement("div"); bar.id = "cmpbar"; document.body.appendChild(bar); }
+  bar.style.display = CMP.length ? "" : "none";
+  bar.innerHTML = `<span class="small">Confronto:</span> ${CMP.map((t,i) => `<span class="chip" style="border-color:${CMPCOL[i%8]}">${esc(t)} <a href="#" data-cmp-rm="${esc(t)}">×</a></span>`).join("")}
+    <button class="btn" id="cmpOpen">Apri il grafico (${CMP.length})</button> <a href="#" class="small" id="cmpClear">svuota</a>`;
+  bar.querySelectorAll("[data-cmp-rm]").forEach(a => a.onclick = e => { e.preventDefault(); cmpToggle(a.dataset.cmpRm); });
+  bar.querySelector("#cmpOpen").onclick = cmpModal;
+  bar.querySelector("#cmpClear").onclick = e => { e.preventDefault(); CMP = []; cmpRefresh(); const m = document.getElementById("cmpmodal"); if (m) m.remove(); };
+  const m = document.getElementById("cmpmodal"); if (m) cmpModal();
+}
+function cmpModal(){
+  let m = document.getElementById("cmpmodal");
+  if (!CMP.length) { if (m) m.remove(); return; }
+  if (!m) { m = document.createElement("div"); m.id = "cmpmodal"; document.body.appendChild(m); m.onclick = e => { if (e.target===m) m.remove(); }; }
+  const ks = [["1g",1],["1s",5],["1m",21],["3m",63],["6m",126],["1a",0],["5a","5a"]];
+  m.innerHTML = `<div class="mbox"><div class="mhead"><b>Confronto grafico</b> <span class="small">andamento in %, tutte le linee partono da 0 all'inizio del periodo; prezzi nella valuta di quotazione</span><button class="btn alt" id="cmpClose">Chiudi ✕</button></div>
+    <div class="seg">${PERIODS.map(p => `<button data-cper="${p[0]}" class="${CMPP===p[0]?"on":""}">${p[1]}</button>`).join("")}</div>
+    ${relChart(CMP, CMPP, 340)}
+    <div class="tbl"><table class="small"><tr><th>Strumento</th>${ks.map(k => `<th class="n">${k[0]}</th>`).join("")}<th></th></tr>
+    ${CMP.map((t,i) => `<tr><td><span class="dot" style="background:${CMPCOL[i%8]}"></span> <b>${esc(t)}</b> ${esc((BY[t]||{}).nome||"")}</td>${ks.map(k => { const v = chg(t, k[1]); return `<td class="n ${v==null?"":v>=0?"pos":"neg"}">${v==null?"–":pc(v)}</td>`; }).join("")}<td><a href="#" data-cmp-rm="${esc(t)}">togli</a></td></tr>`).join("")}</table></div></div>`;
+  m.querySelector("#cmpClose").onclick = () => m.remove();
+  m.querySelectorAll("[data-cper]").forEach(b => b.onclick = () => { CMPP = b.dataset.cper; cmpModal(); });
+  m.querySelectorAll("[data-cmp-rm]").forEach(a => a.onclick = e => { e.preventDefault(); cmpToggle(a.dataset.cmpRm); });
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-cmp]"); if (!b) return; e.preventDefault(); e.stopPropagation(); cmpToggle(b.dataset.cmp); }, true);
+const cmpBtn = t => D.grafici && D.grafici[t] ? `<button class="cmpb${CMP.includes(t)?" on":""}" data-cmp="${esc(t)}" title="Aggiungi al confronto grafico">⧉</button>` : "";
 // ---------------------------------------------------------------- componenti
 function probBox(x){
   const p = x.probabilita;
@@ -525,7 +565,7 @@ function stressHTML(){
 
 // ---------------------------------------------------------------- Portafoglio e consulente
 const isinTag = i => i ? `<span class="isin" data-copy="${esc(i)}" title="Tocca per copiare l'ISIN">${esc(i)}</span>` : `<span class="isin na">ISIN n.d.</span>`;
-const instr = (t, nome, isin) => `<a href="#" data-open="${esc(t)}"><b>${esc(t)}</b></a> ${esc(nome||"")} ${isinTag(isin)}`;
+const instr = (t, nome, isin) => `<a href="#" data-open="${esc(t)}"><b>${esc(t)}</b></a> ${esc(nome||"")} ${isinTag(isin)}${cmpBtn(t)}`;
 const fasciaTxt = f => f ? `${px(f.da)} – ${px(f.a)} ${f.dentro?'<span class="pos small">✓ dentro</span>':'<span class="wt small">attendere</span>'}` : '<span class="small">qualsiasi</span>';
 const fold = (title, body, open) => `<details class="fold"${open?" open":""}><summary><h2>${title}</h2></summary>${body}</details>`;
 const eurPct = (v, tot) => `${eur(v)}<small>${tot?pct(v/tot,1,false):""}</small>`;
@@ -586,7 +626,7 @@ function principale(el){
       r.azione.includes("tranche") ? "in 3 tranche mensili" : "", r.azione.includes("attendere") ? "attendere la fascia di prezzo" : "",
       cls==="tieni" && Math.abs(d)>=1 && C.parametri && C.parametri.banda ? `scarto entro la banda ±${Math.round(C.parametri.banda*100)}%` : ""].filter(Boolean).join(" · ");
     return `<details class="prow" data-t="${esc(r.t)}"><summary>
-      <span class="ps"><b>${esc(r.t)}</b> ${esc(r.nome)} ${isinTag(r.isin)}<small>${esc(why(r))}${r.r12!=null&&r.r12_confronto!=null?` · 12 mesi ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)}`:""}</small></span>
+      <span class="ps"><b>${esc(r.t)}</b> ${esc(r.nome)} ${isinTag(r.isin)}${cmpBtn(r.t)}<small>${esc(why(r))}${r.r12!=null&&r.r12_confronto!=null?` · 12 mesi ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)}`:""}</small></span>
       <span class="pv"><span class="vd ${cls}">${lab}</span><small>${esc(sub)}</small></span>
       <span class="pn"><i>ora</i>${r.ora?eurPct(r.ora, now):"–"}</span>
       <span class="pt"><i>obiettivo</i>${eurPct(r.obiettivo, tot)}</span>
@@ -835,14 +875,14 @@ function confronto(el){
     ["Strategia scelta", x => x.strategia?esc(x.strategia.scelta)+(x.strategia.investita_ora?" (dentro)":" (fuori)"):"–"],["Acquistabile in UE", x => x.ue?"sì":"no"]];
   const xs = CMP.map(t => BY[t]).filter(Boolean);
   el.innerHTML = engine("Motore di confronto", "mette a confronto strumenti tra loro, con il gruppo e con il passato (collaudo storico).") + `<div class="card"><div class="cmp-sel">${CMP.map(t => `<span class="chip">${esc(t)}<b data-rm="${esc(t)}">✕</b></span>`).join("")}
-    <input id="cmpadd" list="cmplist" placeholder="Aggiungi ticker (max 4)"><datalist id="cmplist">${D.strumenti.map(x => `<option value="${esc(x.t)}">${esc(x.nome)}</option>`).join("")}</datalist>
-    ${["3m","6m","1a","5a"].map(p => `<button class="b${CMPP===p?" on":""}" data-per="${p}">${p.replace("m"," mesi").replace("1a","1 anno").replace("5a","5 anni")}</button>`).join("")}</div>
+    <input id="cmpadd" list="cmplist" placeholder="Aggiungi ticker (max 8)"><datalist id="cmplist">${D.strumenti.map(x => `<option value="${esc(x.t)}">${esc(x.nome)}</option>`).join("")}</datalist>
+    ${PERIODS.map(p => `<button class="b${CMPP===p[0]?" on":""}" data-per="${p[0]}">${p[1]}</button>`).join("")}</div>
     ${relChart(CMP, CMPP)}</div>
     ${xs.length?`<div class="tbl"><table><tr><th></th>${xs.map(x => `<th><a href="#" data-open="${esc(x.t)}">${esc(x.t)}</a><br><span class="small">${esc(x.nome)}</span></th>`).join("")}</tr>${rows.map(([l,f]) => `<tr><td class="small">${l}</td>${xs.map(x => `<td>${f(x)}</td>`).join("")}</tr>`).join("")}</table></div>`:""}
     <h2>Classifica per gruppo</h2><div class="filters"><select id="grp">${groups.map(g => `<option>${esc(g)}</option>`).join("")}</select></div><div id="grptab"></div>`;
-  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { CMP = CMP.filter(t => t!==b.dataset.rm); confronto(el); });
+  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { CMP = CMP.filter(t => t!==b.dataset.rm); confronto(el); cmpRefresh(); });
   el.querySelectorAll("[data-per]").forEach(b => b.onclick = () => { CMPP = b.dataset.per; confronto(el); });
-  $("#cmpadd").onchange = e => { const t = e.target.value.trim().toUpperCase(); const hit = D.strumenti.find(x => x.t.toUpperCase()===t); if (hit && !CMP.includes(hit.t)) { CMP.push(hit.t); if (CMP.length>4) CMP.shift(); confronto(el); } };
+  $("#cmpadd").onchange = e => { const t = e.target.value.trim().toUpperCase(); const hit = D.strumenti.find(x => x.t.toUpperCase()===t); if (hit && !CMP.includes(hit.t)) { CMP.push(hit.t); if (CMP.length>8) CMP.shift(); confronto(el); cmpRefresh(); } };
   const grp = $("#grp"); const first = xs[0] ? xs[0].gruppo : groups[0]; grp.value = first;
   const drawG = () => { const g = D.strumenti.filter(x => x.gruppo===grp.value).sort((a,b)=>b.punteggio-a.punteggio);
     $("#grptab").innerHTML = `<div class="tbl"><table><tr><th>#</th><th>Strumento</th><th>Giudizio</th><th class="n">Punteggio</th><th class="n">Forza</th><th class="n">Salute</th><th class="n">12 mesi</th><th class="n">Volatilità</th><th class="n">Batte 60s</th><th></th></tr>${g.map((x,i) => `<tr><td>${i+1}</td><td><a href="#" data-open="${esc(x.t)}"><b>${esc(x.t)}</b></a> ${esc(x.nome)}${x.ue?"":'<span class="tag-ue">USA</span>'}${x.in_portafoglio?'<span class="held">◆ in portafoglio</span>':""}</td><td>${dec(x.giudizio)}</td><td class="n">${nf(x.punteggio,0)}</td><td class="n">${nf(x.forza_relativa,0)}</td><td class="n">${nf(x.salute,0)}</td><td class="n">${pc(x.tecnico.r12m,0)}</td><td class="n">${pct(x.tecnico.vol1a,0,false)}</td><td class="n">${x.probabilita?pct(x.probabilita.p_x60,0,false):"–"}</td><td><a href="#" data-cmp="${esc(x.t)}">confronta</a></td></tr>`).join("")}</table></div>`; };

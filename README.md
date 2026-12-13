@@ -72,3 +72,9 @@ La versione precedente del cruscotto è in `legacy/`.
 3. Avvia il ciclo (*Actions → FinAgent → Run workflow*). La scheda «Portafoglio» mostra le variazioni rilevate; la scheda «Consulente» ricalcola il piano.
 
 Il prezzo medio di carico non è nell'estratto: si aggiunge a mano in `config/portafoglio.json` (`"prezzo_medio"`) e viene conservato alle importazioni successive.
+
+## Obiettivo del motore e come è misurato
+
+Il traguardo è battere il **passivo** (stessa allocazione del profilo, tutto l'azionario in un ETF mondiale) dopo commissioni e imposte: più rendimento senza più ribasso, oppure lo stesso rendimento con un ribasso chiaramente minore, vincendo almeno la maggioranza dei periodi di 3 anni. La taratura penalizza le regole con ribasso peggiore del passivo o che vincono meno del 60% dei periodi di 3 anni; se nessuna regola attiva lo batte in modo convincente, il consulente propone il portafoglio passivo. Alle azioni singole lo stress test toglie il 3% l'anno (le azioni di oggi sono le sopravvissute).
+
+Regole provate e scartate dai dati 2011-2026: uscita dall'azionario con prezzo sotto la media a 200 sedute, rendimento a 12 mesi negativo, ribasso oltre il 10% o volatilità alta (costano 1,5-3,5 punti l'anno per 1-3 punti di ribasso: il ribasso massimo viene dal crollo di febbraio-marzo 2020, più rapido di qualunque controllo mensile); satellite solo se batte la base a 12 mesi (nessun miglioramento). Restano nella griglia `relativo` e `difesa` (punti di azioni in meno rispetto al passivo), così la taratura mensile può adottarle se i dati cambiano.

@@ -273,6 +273,22 @@ class Advisor(unittest.TestCase):
             par = self.adv.tuned_params(dict(rischio="medio"), Path(tmp) / "manca.json")
             self.assertIn("predefinite", par["fonte"])
 
+    def test_relative_filter_and_defense(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "t.json"
+            f.write_text(json.dumps(dict(generato="2026-12-13", dati_dal="2011-01-03", dati_al="2026-12-09", profili=dict(
+                medio=dict(scelti=dict(satelliti=0.3, n=5, ingresso=60, uscita=None, trend=False, ribilancia=63, tattica=0,
+                                       obbligazioni=[2, "forza"], relativo=True, difesa=0.1))))), encoding="utf-8")
+            old, self.adv.TUNING_PATH = self.adv.TUNING_PATH, f
+            try:
+                out = self.build(capitale_eur=60000)
+            finally:
+                self.adv.TUNING_PATH = old
+        self.assertEqual(out["allocazione_tattica"]["Azioni"], out["allocazione_strategica"]["Azioni"] - 10)
+        for v in out["satelliti_vs_base"]:
+            self.assertTrue(v["batte"], v)
+        self.assertTrue(all(not d["motivo"].startswith("negli ultimi 12 mesi") or "batte" not in d for d in out["scartati"]))
+
     def test_transition_plan_phases_and_funding(self):
         from datetime import date
         self.assertEqual(self.adv.next_quarter(date(2026, 12, 11)).isoformat(), "2027-04-01")

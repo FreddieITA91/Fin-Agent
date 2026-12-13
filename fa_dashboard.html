@@ -465,12 +465,13 @@ function scanner(el){
 
 // ---------------------------------------------------------------- (Decisioni: ora nella scheda Consulente)
 // ---------------------------------------------------------------- Stress test e taratura
-const PNAME = {satelliti:"Quota satellite dell'azionario", n:"Numero massimo di satelliti", ingresso:"Forza minima per entrare (percentile)", uscita:"Forza sotto cui un satellite esce", trend:"Satelliti solo sopra la media a 200 sedute", ribilancia:"Ribilanciamento", tattica:"Correzione tattica per regime", obbligazioni:"Obbligazioni", banda:"Banda di tolleranza sui pesi"};
+const PNAME = {satelliti:"Quota satellite dell'azionario", n:"Numero massimo di satelliti", ingresso:"Forza minima per entrare (percentile)", uscita:"Forza sotto cui un satellite esce", trend:"Satelliti solo sopra la media a 200 sedute", ribilancia:"Ribilanciamento", tattica:"Correzione tattica per regime", obbligazioni:"Obbligazioni", banda:"Banda di tolleranza sui pesi", relativo:"Satellite solo se batte la base (12 mesi)", difesa:"Azioni in meno rispetto al passivo"};
 function pval(k, v){
   if (k==="satelliti") return pct(v,0,false);
   if (k==="uscita") return v==null ? "come l'ingresso (nessuna isteresi)" : v+"°";
   if (k==="ingresso") return v+"°";
-  if (k==="trend") return v ? "sì" : "no";
+  if (k==="trend" || k==="relativo") return v ? "sì" : "no";
+  if (k==="difesa") return v ? Math.round(v*100)+" punti, alla liquidità" : "nessuna";
   if (k==="ribilancia") return v>=63 ? "trimestrale" : "mensile";
   if (k==="tattica") return v ? v+" punti" : "nessuna";
   if (k==="banda") return v ? `±${Math.round(v*100)}% del peso` : "nessuna (sempre al peso esatto)";
@@ -483,7 +484,7 @@ function stressHTML(){
   const F = T.periodo_intero, M = k => F[k].metriche, W = T.verifica_in_avanti;
   const row = (lab, m) => `<tr><td>${lab}</td><td class="n">${pct(m.cagr)}</td><td class="n">${pct(m.vol,1,false)}</td><td class="n">${pct(m.dd)}</td><td class="n">${pct(m.w3_med)}</td><td class="n">${pct(m.w3_p10)}</td><td class="n">${pct(m.peggior_anno)}</td><td class="n">${nf(m.sharpe,2)}</td><td class="n">${nf(m.rotazione*100,0)}%</td><td class="n">${m.tasse_annue!=null?pct(m.tasse_annue,2,false):"–"}</td></tr>`;
   const head = `<tr><th></th><th class="n">Rendimento annuo</th><th class="n">Volatilità</th><th class="n">Ribasso massimo</th><th class="n">3 anni: mediana</th><th class="n">3 anni: peggior 10%</th><th class="n">Peggiori 12 mesi</th><th class="n">Sharpe</th><th class="n">Rotazione annua</th><th class="n">Imposte pagate all'anno</th></tr>`;
-  const lab = {tarati:"Regole tarate (in uso)", attuali:"Regole precedenti (v4.2)", passivo:"Solo ETF di base, nessuna tattica"};
+  const lab = {tarati:"Regole tarate (in uso)", attuali:"Regole precedenti (v4.2)", passivo:"Passivo: stessa allocazione, solo ETF mondiale"};
   let h = `
   <p class="small">Le regole del consulente sono state riapplicate mese per mese dal ${dday(T.dati_dal)} al ${dday(T.dati_al)} sul profilo di rischio <b>${esc(T.profilo)}</b> (${Object.entries(T.allocazione).map(([k,v]) => ({az:"azioni",ob:"obbligazioni",mm:"liquidità",oro:"oro"}[k])+" "+pct(v,0,false)).join(", ")}), usando ogni volta solo i prezzi disponibili a quella data: ${T.combinazioni} combinazioni di parametri a confronto.</p>`;
   const ln = Object.keys(lab).filter(k => F[k]).map((k,i) => ({x:F[k].curva.map(c=>c[0]), y:F[k].curva.map(c=>(c[1]-1)*100), color:["var(--c1)","var(--acc)","var(--mute)"][i], dash:i===2?"4 3":null, label:lab[k]}));
@@ -541,6 +542,8 @@ function consulente(el){
       <td><b>${esc(p.azione)}</b>${p.attuale?`<br><span class="small">ora ${eur(p.attuale)} → ${eurs(p.differenza)}</span>`:""}</td></tr>`).join("")}</table></div>`;
   if (C.fuori_modello.length) h += `<h3>Posizioni attuali fuori dal modello</h3><div class="tbl"><table><tr><th>Strumento</th><th class="n">Valore</th><th>Giudizio dello strumento</th><th>Azione del consulente</th></tr>${C.fuori_modello.map(o => `<tr><td>${instr(o.t, o.nome, o.isin)}<div class="small">${esc(o.motivo)}</div></td><td class="n">${eur(o.valore)}</td><td>${dec(o.giudizio)}</td><td><b>${esc(o.azione)}</b></td></tr>`).join("")}</table></div>
     <p class="small">Il <b>giudizio</b> valuta lo strumento da solo; il <b>consulente</b> tiene pochi strumenti, uno per settore: uno strumento può essere «Accumula» e restare fuori dal modello se un altro occupa il suo posto con merito maggiore.</p>`;
+  const act = activeHTML();
+  if (act) h += `<h2>Il motore contro il passivo</h2>` + act;
   // 3. allocazione e rischio
   const keys = [...new Set([...Object.keys(C.allocazione_strategica), ...Object.keys(C.allocazione_tattica)])];
   h += `<div class="grid2"><div class="card"><h3 style="margin-top:0">Allocazione</h3>${keys.map(k => { const a = C.allocazione_strategica[k]||0, t = C.allocazione_tattica[k]||0;
@@ -555,13 +558,13 @@ function consulente(el){
   if (above.length) h += fold(`Buoni ma cari: prezzo sopra la fascia (${above.length})`, `<div class="tbl"><table><tr><th>Strumento</th><th class="n">Punteggio</th><th class="n">Prezzo</th><th class="n">Acquistabile sotto</th><th class="n">Distanza</th></tr>${above.slice(0,15).map(x => `<tr><td>${instr(x.t, x.nome, x.isin)}</td><td class="n">${nf(x.punteggio,0)}</td><td class="n">${px(x.prezzo,x.valuta)}</td><td class="n">${px(x.fascia_acquisto.a)}</td><td class="n">${pct(x.fascia_acquisto.a/x.prezzo-1)}</td></tr>`).join("")}</table></div>`);
   // 5. approfondimenti
   if (S.curva) {
-    const ln = [{x:S.curva.map(c=>c[0]), y:S.curva.map(c=>(c[1]-1)*100), color:"var(--c1)", label:"Portafoglio consigliato"}];
-    if (Rf && Rf.curva) ln.push({x:Rf.curva.map(c=>c[0]), y:Rf.curva.map(c=>(c[1]-1)*100), color:"var(--mute)", dash:"4 3", label:"Solo ETF di base"});
-    h += fold("Come sarebbe andato (pesi di oggi)", `<div class="card">${lineChart(ln, {pct:true, zero:0, h:230})}
+    const ln = [{x:S.curva.map(c=>c[0]), y:S.curva.map(c=>(c[1]-1)*100), color:"var(--c1)", label:"Pesi consigliati oggi"}];
+    if (Rf && Rf.curva) ln.push({x:Rf.curva.map(c=>c[0]), y:Rf.curva.map(c=>(c[1]-1)*100), color:"var(--mute)", dash:"4 3", label:"Stessi pesi, satelliti sostituiti dalla base"});
+    h += fold("Prova a pesi fermi: i satelliti di oggi contro la base", `<div class="card">${lineChart(ln, {pct:true, zero:0, h:200})}
       <div class="tbl"><table><tr><th></th><th class="n">Rendimento annuo</th><th class="n">Volatilità</th><th class="n">Ribasso massimo</th><th class="n">Ultimo anno</th></tr>
-      <tr><td>Portafoglio consigliato</td><td class="n">${pct(S.cagr)}</td><td class="n">${pct(S.volatilita,1,false)}</td><td class="n">${pct(S.dd_max)}</td><td class="n">${pct(S.rendimento_1a)}</td></tr>
-      ${Rf?`<tr><td>Solo ETF di base</td><td class="n">${pct(Rf.cagr)}</td><td class="n">${pct(Rf.volatilita,1,false)}</td><td class="n">${pct(Rf.dd_max)}</td><td class="n">${pct(Rf.rendimento_1a)}</td></tr>`:""}</table></div>
-      <p class="small">Simulazione in euro dal ${dday(S.dal)} al ${dday(S.al)} con i pesi di oggi, senza costi né imposte: controllo di coerenza, non previsione (i satelliti sono scelti anche per la forza recente).</p></div>`);
+      <tr><td>Pesi consigliati oggi</td><td class="n">${pct(S.cagr)}</td><td class="n">${pct(S.volatilita,1,false)}</td><td class="n">${pct(S.dd_max)}</td><td class="n">${pct(S.rendimento_1a)}</td></tr>
+      ${Rf?`<tr><td>Satelliti sostituiti dalla base</td><td class="n">${pct(Rf.cagr)}</td><td class="n">${pct(Rf.volatilita,1,false)}</td><td class="n">${pct(Rf.dd_max)}</td><td class="n">${pct(Rf.rendimento_1a)}</td></tr>`:""}</table></div>
+      <p class="small">Non è il motore: applica i pesi di oggi agli ultimi 3 anni senza mai cambiarli, senza costi né imposte. Dice solo se i satelliti scelti oggi, tenuti fermi, avrebbero reso più della base. Il motore invece li cambia a ogni ribilanciamento: il suo risultato è nella sezione «Il motore contro il passivo».</p></div>`);
   }
   h += fold("Stress test a ritroso e taratura", stressHTML());
   if (C.scartati.length) h += fold("Considerati ma non inclusi", `<div class="tbl"><table><tr><th>Strumento</th><th>Giudizio</th><th class="n">Punteggio</th><th>Perché no</th></tr>${C.scartati.map(x => `<tr><td>${instr(x.t, x.nome, x.isin)}</td><td>${dec(x.giudizio)}</td><td class="n">${nf(x.punteggio,0)}</td><td class="small">${esc(x.motivo)}</td></tr>`).join("")}</table></div>`);
@@ -576,6 +579,44 @@ function consulente(el){
   h += fold("Mercati e macro", `<div class="kpis">${D.macro.map(m => `<div class="kpi"><span>${esc(m.nome)}</span><b>${nf(m.valore, m.valore>=1000?0:2)}${m.unita==="%"?"%":""}</b><span>${m.un_anno_fa!=null?"un anno fa "+nf(m.un_anno_fa,2)+(m.unita==="%"?"%":""):""} · ${dday(m.data)}</span></div>`).join("")}</div>`);
   if (D.revisione_ai) h += fold("Revisione dell'analista AI", `<div class="card"><p class="small">${esc(D.revisione_ai.data||"")}</p><div class="ai">${esc(D.revisione_ai.testo||"")}</div></div>`);
   el.innerHTML = h;
+}
+
+
+// ---------------------------------------------------------------- Motore attivo contro passivo
+function yearly(curve){ const last = {}; curve.forEach(([d,v]) => last[d.slice(0,4)] = v); const ys = Object.keys(last).sort(); const out = {};
+  ys.forEach((y,i) => { if (i) out[y] = last[y]/last[ys[i-1]]-1; }); return out; }
+function ddCurve(curve){ let pk = 0; return curve.map(([d,v]) => { pk = Math.max(pk, v); return [d, (v/pk-1)*100]; }); }
+function activeHTML(){
+  const T = D.taratura, C = D.consulente;
+  if (!T || !T.periodo_intero || !T.periodo_intero.passivo) return "";
+  const F = T.periodo_intero, A = F.tarati, P = F.passivo, a = A.metriche, b = P.metriche;
+  const W = T.verifica_in_avanti || {}, O = W.fuori_campione || {};
+  const attivo = T.attivo_preferito !== false, win = attivo ? a.batte_passivo_3a : null;
+  const cls = (x, y) => x > y + 0.001 ? "pos" : x < y - 0.001 ? "neg" : "";
+  let h = `<p class="small">Le regole in uso riapplicate dal ${dday(a.dal)} al ${dday(a.al)} con i prezzi disponibili a ogni data, dopo commissioni e imposte italiane, confrontate con il <b>passivo</b>: stessa allocazione del profilo, tutto l'azionario in un ETF mondiale, nessuna scelta attiva. ${T.correzione_sopravvivenza?`Alle azioni singole è tolto il ${pct(T.correzione_sopravvivenza,0,false)} l'anno: sono le sopravvissute di oggi e il test, senza correzione, le favorirebbe.`:""}</p>`;
+  if (!attivo) h += `<div class="card note"><b>Nessuna regola attiva batte il passivo in modo convincente</b> (più rendimento senza più ribasso, o stesso rendimento con meno ribasso, vincendo la maggioranza dei periodi di 3 anni): il consulente propone il portafoglio passivo.</div>`;
+  const k = (lab, va, vb, f, better) => !attivo ? `<div class="kpi"><span>${lab}</span><b>${f(va)}</b><span>regole in uso = passivo</span></div>` : `<div class="kpi"><span>${lab}</span><b class="${better===true?"pos":better===false?"neg":""}">${f(va)}</b><span>passivo ${f(vb)}</span></div>`;
+  h += `<div class="kpis">${k("Rendimento annuo", a.cagr, b.cagr, x => pct(x), a.cagr > b.cagr)}
+    ${k("Ribasso massimo", a.dd, b.dd, x => pct(x), a.dd >= b.dd - 0.005)}
+    ${k("Peggior 10% dei 3 anni", a.w3_p10, b.w3_p10, x => pct(x), a.w3_p10 > b.w3_p10)}
+    ${k("Volatilità", a.vol, b.vol, x => pct(x,1,false), a.vol <= b.vol)}
+    <div class="kpi"><span>Periodi di 3 anni vinti</span><b class="${win==null?"":win>=0.6?"pos":win>=0.5?"":"neg"}">${win!=null?pct(win,0,false):"–"}</b><span>obiettivo almeno 60%</span></div>
+    ${O.tarati&&O.passivo?`<div class="kpi"><span>Dal ${W.taratura_fino_al.slice(0,4)}, regole tarate prima</span><b class="${cls(O.tarati.cagr, O.passivo.cagr)}">${pct(O.tarati.cagr)}</b><span>passivo ${pct(O.passivo.cagr)} · ribasso ${pct(O.tarati.dd,0)} / ${pct(O.passivo.dd,0)}${JSON.stringify(W.parametri_tarati_prima)===JSON.stringify(P.parametri)?" · con i soli dati fino al "+W.taratura_fino_al.slice(0,4)+" la taratura sceglieva il passivo":""}</span></div>`:""}</div>`;
+  const ln = [{x:A.curva.map(c=>c[0]), y:A.curva.map(c=>(c[1]-1)*100), color:"var(--c1)", label:"Motore attivo (regole in uso)"},
+              {x:P.curva.map(c=>c[0]), y:P.curva.map(c=>(c[1]-1)*100), color:"var(--mute)", dash:"4 3", label:"Passivo"}];
+  const da = ddCurve(A.curva), dp = ddCurve(P.curva);
+  const ld = [{x:da.map(c=>c[0]), y:da.map(c=>c[1]), color:"var(--c1)", label:"Ribasso dal massimo, attivo"}, {x:dp.map(c=>c[0]), y:dp.map(c=>c[1]), color:"var(--mute)", dash:"4 3", label:"passivo"}];
+  const ya = yearly(A.curva), yp = yearly(P.curva), ys = Object.keys(ya).filter(y => y in yp);
+  const wins = ys.filter(y => ya[y] > yp[y]).length;
+  h += `<div class="card">${lineChart(ln, {pct:true, zero:0, h:230})}${lineChart(ld, {pct:true, zero:0, h:120})}
+    <div class="tbl"><table class="small"><tr><th>Anno</th>${ys.map(y => `<th class="n">${y}</th>`).join("")}</tr>
+    <tr><td>Attivo</td>${ys.map(y => `<td class="n">${pc(ya[y])}</td>`).join("")}</tr>
+    <tr><td>Passivo</td>${ys.map(y => `<td class="n">${pc(yp[y])}</td>`).join("")}</tr>
+    <tr><td><b>Differenza</b></td>${ys.map(y => `<td class="n"><b class="${ya[y]>=yp[y]?"pos":"neg"}">${pc(ya[y]-yp[y])}</b></td>`).join("")}</tr></table></div>
+    <p class="small">Anni vinti: ${wins} su ${ys.length}${ys.length&&ys[ys.length-1]===String(new Date().getFullYear())?" (l'ultimo è parziale)":""}. Nessuna regola batte il passivo ogni anno: l'obiettivo è batterlo sulla maggior parte dei periodi di 3 anni, oppure rendere uguale con meno ribasso. Il ribasso massimo di entrambi viene dal crollo di febbraio-marzo 2020, troppo rapido per qualunque regola mensile.</p></div>`;
+  const V = (C && C.satelliti_vs_base) || [];
+  if (V.length) h += `<div class="card"><b>Spia: i satelliti di oggi battono la base?</b> (rendimento in euro da 12 a 1 mese fa)<table class="small">${V.map(v => `<tr><td>${instr(v.t, v.nome, (BY[v.t]||{}).isin)}</td><td class="n">${pc(v.r12)}</td><td class="small">contro ${esc(v.base)} ${pc(v.base_r12)}</td><td>${v.batte==null?"–":v.batte?'<b class="pos">sì</b>':'<b class="neg">no</b>'}</td></tr>`).join("")}</table>${C.parametri&&C.parametri.relativo?'<p class="small">Regola attiva: un satellite che non batte la base esce al prossimo ribilanciamento.</p>':'<p class="small">La taratura non ha adottato il filtro «satellite solo se batte la base»: nello stress test non migliorava il risultato. La spia resta come controllo.</p>'}</div>`;
+  return h;
 }
 
 // ---------------------------------------------------------------- Portafoglio attuale

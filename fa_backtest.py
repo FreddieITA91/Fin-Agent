@@ -133,7 +133,12 @@ def features(mk: Market, i):
         sma200 = float(c[-200:].mean())
         m12_1 = c[-22] / c[-253] - 1
         dev = c[-1] / sma200 - 1
-        out[t] = dict(comp=0.6 * m12_1 / vol + 0.4 * dev / vol, sopra=c[-1] > sma200, vol=vol)
+        e = mk.eur[i - 272:i + 1, j]
+        r12e = float(e[-22] / e[-253] - 1) if not np.isnan(e[[-22, -253]]).any() else None
+        out[t] = dict(comp=0.6 * m12_1 / vol + 0.4 * dev / vol, sopra=c[-1] > sma200, vol=vol, r12e=r12e)
+    base = out.get("SWDA.MI", {}).get("r12e")
+    for t, o in out.items():  # rendimento 12-1 mesi in euro meno quello della base azionaria mondiale
+        o["rel"] = o["r12e"] - base if o["r12e"] is not None and base is not None else None
     for fam in ("az", "ob", "altro", "mm"):
         ts = [t for t in out if mk.fam(t) == fam]
         vals = sorted(out[t]["comp"] for t in ts)
@@ -209,6 +214,11 @@ BONDS_FIXED = ["SEGA.MI", "IEAC.MI"]
 GOLD = ["SGLD.MI", "CMOD.MI", "PHAU.MI"]
 
 
+def protected(pp: Prepared, i, P):
+    f = pp.feats[i].get("SWDA.MI")
+    return bool(P.get("protezione")) and f is not None and not f["sopra"]
+
+
 def weights_at(pp: Prepared, i, P, tgt, held_sats):
     mk, f = pp.mk, pp.feats[i]
     alloc = dict(tgt)
@@ -224,6 +234,15 @@ def weights_at(pp: Prepared, i, P, tgt, held_sats):
             d = min(d, alloc[src])
             alloc[src] -= d
             alloc["az"] += d
+    if P.get("difesa"):  # parte del vantaggio atteso spesa per meno rischio: punti di azioni spostati sulla liquidità
+        d = min(P["difesa"], alloc["az"])
+        alloc["az"] -= d
+        alloc["mm"] += d
+    prot = protected(pp, i, P)
+    if prot:  # protezione della base: azionario mondiale sotto la media a 200 sedute -> parte delle azioni in liquidità
+        d = alloc["az"] * P["protezione"]
+        alloc["az"] -= d
+        alloc["mm"] += d
     w = {}
     # liquidità
     if "XEON.MI" in f or mk.first.get("XEON.MI", 10 ** 9) <= i:
@@ -253,7 +272,7 @@ def weights_at(pp: Prepared, i, P, tgt, held_sats):
     sats = []
     if sleeve > 0:
         idx, cm = pp.corr[i]
-        ok = lambda t: (not P["trend"] or f[t]["sopra"])
+        ok = lambda t: (not P["trend"] or f[t]["sopra"]) and (not P.get("relativo") or (f[t].get("rel") or -1) > 0)
         sectors = set()
 
         def sector(t):
@@ -304,9 +323,17 @@ def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, 
     ETF no (redditi di capitale contro redditi diversi). Le plusvalenze non realizzate restano differite."""
     mk = pp.mk
     step = P["ribilancia"] // 21
-    dates = [d for d in pp.dates if (start is None or d >= start) and (end is None or d < end)][::step]
-    if len(dates) < 4:
+    monthly = [d for d in pp.dates if (start is None or d >= start) and (end is None or d < end)]
+    if len(monthly) < 4 * step:
         return None
+    # ribilancio programmato, più un controllo mensile: se lo stato della protezione cambia si interviene subito
+    dates, state = [], None
+    for k, d in enumerate(monthly):
+        st = protected(pp, d, P)
+        if k % step == 0 or st != state:
+            dates.append(d)
+        state = st
+    haircut = getattr(pp, "haircut", 0.0)
     last = end if end is not None else len(mk.days) - 1
     vals = [1.0]
     days = [dates[0]]
@@ -348,6 +375,11 @@ def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, 
         px = mk.eur[a:b + 1, cols]
         rel = px / px[0]
         rel = np.where(np.isnan(rel), 1.0, rel)
+        if haircut:  # le azioni di oggi sono le sopravvissute: si toglie una stima del vantaggio non replicabile
+            decay = (1 - haircut) ** (np.arange(len(rel)) / 252)
+            for k, t in enumerate(ts):
+                if mk.meta.get(t, {}).get("classe") == "Azione":
+                    rel[:, k] *= decay
         wv = np.array([w[t] for t in ts])
         path = rel @ wv
         vals.extend((value * path[1:]).tolist())
@@ -362,7 +394,17 @@ def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, 
                 tasse=tax_paid / years if years else 0)
 
 
-def metrics(sim, mk: Market):
+def versus(sim, ref):
+    """Confronto con il passivo sulle stesse sedute: quota di finestre di 3 anni (passo trimestrale) vinte."""
+    a, b = sim["v"], ref["v"]
+    n = min(len(a), len(b))
+    if n < 800 or sim["i"][0] != ref["i"][0]:
+        return None
+    wins = [a[s + 756] / a[s] > b[s + 756] / b[s] for s in range(0, n - 756, 63)]
+    return float(np.mean(wins)) if wins else None
+
+
+def metrics(sim, mk: Market, ref=None):
     v = sim["v"]
     r = v[1:] / v[:-1] - 1
     years = len(r) / 252
@@ -381,7 +423,8 @@ def metrics(sim, mk: Market):
                 sharpe=float(r.mean() / r.std() * math.sqrt(252)) if r.std() > 0 else None,
                 w3_med=float(np.median([x[0] for x in w3])) if w3 else None, w3_p10=float(np.percentile([x[0] for x in w3], 10)) if w3 else None,
                 w3_dd_med=float(np.median([x[1] for x in w3])) if w3 else None, peggior_anno=float(worst12) if worst12 is not None else None,
-                rotazione=float(sim["turnover"]), tasse_annue=float(sim.get("tasse", 0)), dal=mk.days[int(sim["i"][0])], al=mk.days[int(sim["i"][-1])])
+                rotazione=float(sim["turnover"]), tasse_annue=float(sim.get("tasse", 0)), dal=mk.days[int(sim["i"][0])], al=mk.days[int(sim["i"][-1])],
+                batte_passivo_3a=versus(sim, ref) if ref is not None else None)
 
 
 def crisis_returns(sim, mk: Market):
@@ -399,16 +442,18 @@ def crisis_returns(sim, mk: Market):
 # ------------------------------------------------------------------ taratura
 
 LIMITS = {"basso": dict(dd=0.18, vol=0.08), "medio": dict(dd=0.25, vol=0.11), "alto": dict(dd=0.33, vol=0.15)}
-GRID = dict(satelliti=[0.0, 0.1, 0.2, 0.3, 0.4], n=[3, 5, 8], ingresso=[60, 75, 90], uscita=[None, 40, 60], banda=[0, 0.25, 0.5], trend=[False, True],
-            ribilancia=[21, 63], tattica=[0, 5, 10], obbligazioni=[(1, "forza"), (2, "forza"), (2, "fisso")])
-BASELINE = dict(satelliti=0.2, n=5, ingresso=75, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=(2, "forza"), banda=0)
-PASSIVE = dict(satelliti=0.0, n=3, ingresso=90, uscita=None, trend=False, ribilancia=21, tattica=0, obbligazioni=(2, "fisso"), banda=0)
+GRID = dict(satelliti=[0.0, 0.1, 0.2, 0.3, 0.4], n=[3, 5, 8], ingresso=[60, 75, 90], uscita=[None, 60], banda=[0, 0.5], trend=[False, True],
+            ribilancia=[63], tattica=[0, 5, 10], obbligazioni=[(2, "forza"), (2, "fisso")], relativo=[False, True], difesa=[0, 0.05, 0.10],
+            protezione=[0])  # protezione con media a 200 sedute: provata, costa 1,5-3,5 punti l'anno per pochi punti di ribasso
+BASELINE = dict(satelliti=0.2, n=5, ingresso=75, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=(2, "forza"), banda=0, relativo=False, protezione=0, difesa=0)
+PASSIVE = dict(satelliti=0.0, n=3, ingresso=90, uscita=None, trend=False, ribilancia=63, tattica=0, obbligazioni=(2, "fisso"), banda=0, relativo=False, protezione=0, difesa=0)
+HAIRCUT = 0.03  # vantaggio annuo stimato delle azioni sopravvissute, tolto nelle simulazioni con azioni singole
 
 
 def canon(P):
     P = dict(P)
     if P["satelliti"] == 0:
-        P.update(n=3, ingresso=90, uscita=None, trend=False)
+        P.update(n=3, ingresso=90, uscita=None, trend=False, relativo=False)
     if P["uscita"] is not None and P["uscita"] >= P["ingresso"]:
         P["uscita"] = None  # una soglia d'uscita non inferiore a quella d'ingresso equivale a nessuna isteresi
     return P
@@ -418,15 +463,29 @@ def key(P):
     return json.dumps(canon(P), sort_keys=True)
 
 
-def objective(m, risk):
+def objective(m, risk, ref=None):
     """Più rendimento, ma misurato in modo robusto: mediana e 10° percentile dei rendimenti su 3 anni,
-    con penalità se ribasso massimo o volatilità superano quanto tollerato dal profilo e per la rotazione."""
+    con penalità se ribasso massimo o volatilità superano quanto tollerato dal profilo e per la rotazione.
+    Con il passivo di riferimento (ref) il traguardo è batterlo: penalità se il ribasso massimo è peggiore
+    del suo e se il motore vince meno del 60% delle finestre di 3 anni."""
     lim = LIMITS[risk]
     s = 0.5 * m["w3_med"] + 0.5 * m["w3_p10"]
     s -= 2.0 * max(0.0, abs(m["dd"]) - lim["dd"])
     s -= 1.0 * max(0.0, m["vol"] - lim["vol"])
     s -= 0.002 * m["rotazione"]
+    if ref is not None:
+        s -= 2.0 * max(0.0, abs(m["dd"]) - abs(ref["dd"]) - 0.005)
+        if m.get("batte_passivo_3a") is not None:
+            s -= 0.05 * max(0.0, 0.6 - m["batte_passivo_3a"])
     return s
+
+
+def beats(m, ref):
+    """Il motore attivo è da preferire al passivo? Più rendimento senza più ribasso, oppure
+    lo stesso rendimento con un ribasso chiaramente minore; e vince la maggioranza delle finestre di 3 anni."""
+    more = m["cagr"] >= ref["cagr"] + 0.005 and abs(m["dd"]) <= abs(ref["dd"]) + 0.005
+    safer = m["cagr"] >= ref["cagr"] - 0.002 and abs(m["dd"]) <= abs(ref["dd"]) - 0.03
+    return (more or safer) and (m.get("batte_passivo_3a") or 0) >= 0.5
 
 
 def neighbours(P):
@@ -448,13 +507,15 @@ def tune(pp: Prepared, risk, start=None, end=None, pp_etf: Prepared | None = Non
         P = canon(dict(zip(GRID, vals)))
         combos.setdefault(key(P), P)
     res, res_etf = {}, {}
+    ref = simulate(pp, PASSIVE, tgt, start, end)
+    ref_m = metrics(ref, pp.mk)
     for k, P in combos.items():
-        res[k] = (P, metrics(simulate(pp, P, tgt, start, end), pp.mk))
+        res[k] = (P, metrics(simulate(pp, P, tgt, start, end), pp.mk, ref))
         if pp_etf is not None:
-            res_etf[k] = (P, metrics(simulate(pp_etf, P, tgt, start, end), pp.mk))
-    raw = {k: objective(m, risk) for k, (P, m) in res.items()}
+            res_etf[k] = (P, metrics(simulate(pp_etf, P, tgt, start, end), pp.mk, ref))
+    raw = {k: objective(m, risk, ref_m) for k, (P, m) in res.items()}
     if res_etf:
-        raw = {k: 0.5 * raw[k] + 0.5 * objective(res_etf[k][1], risk) for k in raw}
+        raw = {k: 0.5 * raw[k] + 0.5 * objective(res_etf[k][1], risk, ref_m) for k in raw}
     plateau = {}
     for k, (P, m) in res.items():
         nb = [raw[key(q)] for q in neighbours(P) if key(q) in raw]
@@ -463,6 +524,10 @@ def tune(pp: Prepared, risk, start=None, end=None, pp_etf: Prepared | None = Non
     # spareggio: tra le combinazioni praticamente equivalenti (entro 0,2 punti) vince il ribasso massimo minore
     near = [k for k, v in plateau.items() if v >= top - 0.002]
     best = max(near, key=lambda k: (round(res[k][1]["dd"], 3), plateau[k]))
+    if not beats(res[best][1], ref_m):  # nessuna regola attiva batte il passivo in modo convincente: si resta passivi
+        best = key(canon(PASSIVE))
+        if best not in res:
+            res[best] = (canon(PASSIVE), metrics(ref, pp.mk, ref))
     return res[best][0], res, raw, plateau, res_etf
 
 
@@ -471,9 +536,10 @@ def run(cache: Path, out: Path, split="2019-01-02"):
     data = load(cache)
     mk = Market(data)
     pp = Prepared(mk)
+    pp.haircut = HAIRCUT
     pp_etf = Prepared.__new__(Prepared)  # stesse caratteristiche, satelliti solo tra gli ETF
     pp_etf.__dict__.update(pp.__dict__)
-    pp_etf.only_etf, pp_etf.eqrank, pp_etf.corr = True, {}, {}
+    pp_etf.only_etf, pp_etf.eqrank, pp_etf.corr, pp_etf.haircut = True, {}, {}, 0.0
     for i in pp.dates:
         pp_etf._rank(i, pp.feats[i], pp.core)
     isplit = next(i for i, d in enumerate(mk.days) if d >= split)
@@ -484,15 +550,22 @@ def run(cache: Path, out: Path, split="2019-01-02"):
         tgt = target(risk)
         # 1. taratura sul periodo iniziale e verifica in avanti
         p_is, _, _, _, _ = tune(pp, risk, end=isplit, pp_etf=pp_etf)
-        oos = {name: metrics(simulate(pp, P, tgt, start=isplit), mk)
+        ref_oos = simulate(pp, PASSIVE, tgt, start=isplit)
+        oos = {name: metrics(simulate(pp, P, tgt, start=isplit), mk, ref_oos)
                for name, P in (("tarati", p_is), ("attuali", BASELINE), ("passivo", PASSIVE))}
+        oos_curve = {}
+        for name, P in (("tarati", p_is), ("passivo", PASSIVE)):
+            sim = simulate(pp, P, tgt, start=isplit)
+            st = max(1, len(sim["v"]) // 300)
+            oos_curve[name] = [[mk.days[int(d)], round(float(x), 4)] for d, x in zip(sim["i"][::st], sim["v"][::st])]
         # 2. taratura su tutto il periodo (parametri da usare oggi)
         best, res, raw, plateau, res_etf = tune(pp, risk, pp_etf=pp_etf)
         ranked = sorted(plateau, key=plateau.get, reverse=True)
         full = {}
+        ref_full = simulate(pp, PASSIVE, tgt)
         for name, P in (("tarati", best), ("attuali", BASELINE), ("passivo", PASSIVE)):
             sim = simulate(pp, P, tgt, log=(name == "tarati"))
-            m = metrics(sim, mk)
+            m = metrics(sim, mk, ref_full)
             step = max(1, len(sim["v"]) // 400)
             full[name] = dict(parametri=canon(P), metriche=m, crisi=crisis_returns(sim, mk),
                               curva=[[mk.days[int(d)], round(float(x), 4)] for d, x in zip(sim["i"][::step], sim["v"][::step])])
@@ -508,15 +581,17 @@ def run(cache: Path, out: Path, split="2019-01-02"):
                 if kk in res:
                     m = res[kk][1]
                     me = res_etf[kk][1] if kk in res_etf else None
-                    row.append(dict(valore=list(v) if isinstance(v, tuple) else v, cagr=m["cagr"], dd=m["dd"], w3_p10=m["w3_p10"], punteggio=raw[kk],
+                    row.append(dict(valore=list(v) if isinstance(v, tuple) else v, cagr=m["cagr"], dd=m["dd"], w3_p10=m["w3_p10"], punteggio=raw.get(kk),
+                                    batte=m.get("batte_passivo_3a"),
                                     cagr_etf=me["cagr"] if me else None, dd_etf=me["dd"] if me else None))
             sens[k] = row
         report["profili"][risk] = dict(
             allocazione=tgt, scelti=canon(best), limiti=LIMITS[risk],
-            solo_etf={name: metrics(simulate(pp_etf, P, tgt), mk) for name, P in (("tarati", best), ("attuali", BASELINE))},
-            verifica_in_avanti=dict(taratura_fino_al=split, parametri_tarati_prima=canon(p_is), fuori_campione=oos),
+            solo_etf={name: metrics(simulate(pp_etf, P, tgt), mk, ref_full) for name, P in (("tarati", best), ("attuali", BASELINE))},
+            attivo_preferito=canon(best) != canon(PASSIVE), correzione_sopravvivenza=HAIRCUT,
+            verifica_in_avanti=dict(taratura_fino_al=split, parametri_tarati_prima=canon(p_is), fuori_campione=oos, curve=oos_curve),
             periodo_intero=full, sensibilita=sens, combinazioni=len(res),
-            prime=[dict(parametri=res[k][0], punteggio=round(plateau[k], 4), cagr=res[k][1]["cagr"], dd=res[k][1]["dd"]) for k in ranked[:10]])
+            prime=[dict(parametri=res[k][0], punteggio=round(plateau[k], 4), cagr=res[k][1]["cagr"], dd=res[k][1]["dd"], batte=res[k][1]["batte_passivo_3a"]) for k in ranked[:10]])
         print(risk, canon(best), {k: round(v, 3) for k, v in full["tarati"]["metriche"].items() if isinstance(v, float)}, f"{time.time() - t0:.0f}s", flush=True)
     report["durata_s"] = round(time.time() - t0, 1)
     out.write_text(json.dumps(report, ensure_ascii=False, default=lambda o: list(o) if isinstance(o, tuple) else str(o)), encoding="utf-8")

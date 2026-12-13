@@ -28,7 +28,8 @@ DEFAULT_PROFILE = {
 }
 
 # Valori usati se manca fa_tuning.json (le regole della versione 4.2)
-UNTUNED = dict(satelliti=0.2, n=5, ingresso=0, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=[2, "forza"], banda=0)
+UNTUNED = dict(satelliti=0.2, n=5, ingresso=0, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=[2, "forza"], banda=0,
+               relativo=False, protezione=0, difesa=0)
 BONDS_FIXED = ["SEGA.MI", "IEAC.MI"]
 TUNING_PATH = None  # impostato dal ciclo (fa_run.tuning_path); se assente, fa_tuning.json accanto al codice
 
@@ -373,6 +374,26 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
                 tattica = f"regime propenso al rischio: {pts} punti da {src.lower()} alle azioni"
 
     rets = Returns(series)
+
+    def r12(t):
+        """Rendimento in euro da 12 a 1 mese fa (come nello stress test)."""
+        pr = rets.prices(t)
+        v = [pr[d] for d in sorted(pr)]
+        return v[-22] / v[-253] - 1 if len(v) >= 253 else None
+    sw = [rets.prices("SWDA.MI")[d] for d in sorted(rets.prices("SWDA.MI"))] if "SWDA.MI" in series else []
+    protezione = None
+    if par.get("protezione") and len(sw) >= 200 and sw[-1] < sum(sw[-200:]) / 200:
+        pts = round(tgt.get("Azioni", 0) * par["protezione"])
+        tgt["Azioni"] -= pts
+        tgt["Liquidità e monetario"] = tgt.get("Liquidità e monetario", 0) + pts
+        protezione = f"azionario mondiale sotto la media a 200 sedute: {pts} punti dalle azioni alla liquidità"
+    if par.get("difesa"):
+        pts = min(round(par["difesa"] * 100), tgt.get("Azioni", 0))
+        tgt["Azioni"] -= pts
+        tgt["Liquidità e monetario"] = tgt.get("Liquidità e monetario", 0) + pts
+        tattica = (tattica + "; " if tattica else "") + f"difesa: {pts} punti di azioni in meno rispetto al passivo, per avere meno ribasso a parità di rendimento"
+    if protezione:
+        tattica = (tattica + "; " if tattica else "") + protezione
     cands = [x for x in results if x["ue"] and x["adeguatezza"] >= 35 and x["t"] not in excl and x["classe"] not in excl]
     by_macro = {}
     for x in cands:
@@ -458,6 +479,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
     core_c = [x for x in eq if x["diversificato"] and x["area"] == "Mondo"]
     sat_share = par["satelliti"]
     sats = []
+    sat_vs = []
     if core_c and eq_w > 0:
         best = max(x["punteggio"] for x in core_c)
         cost = lambda x: ((x["fondamentali"] or {}).get("costo_annuo") or 0.5, -((x["fondamentali"] or {}).get("patrimonio") or 0))
@@ -468,13 +490,20 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
         sleeve = eq_w * sat_share
         n_sat = min(eq_slots - 1, int(par["n"]), int(sleeve * capital // min_amt))
         exit_at = par["ingresso"] if par["uscita"] is None else par["uscita"]
+        base_r = r12(core[0]["t"])
+
+        def rel_ok(x):
+            if not par.get("relativo") or base_r is None:
+                return True
+            r = r12(x["t"])
+            return r is not None and r > base_r
 
         def trend_ok(x):
             tm = x["tecnico"]
             return not par["trend"] or (tm.get("sma200") and tm["prezzo"] > tm["sma200"])
 
         def eligible(x):
-            if x in core_c or not trend_ok(x):
+            if x in core_c or not trend_ok(x) or not rel_ok(x):
                 return False
             if x["t"] in held:  # isteresi: chi è già dentro resta finché la forza non scende sotto la soglia d'uscita
                 return x["giudizio"] not in ("Vendi", "Evita", "Non adatto") and (x.get("forza_relativa") or 0) >= exit_at and x["punteggio"] >= 54
@@ -486,6 +515,8 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
             fr = x.get("forza_relativa") or 0
             if not trend_ok(x):
                 why = "prezzo sotto la media a 200 sedute: il modello tiene satelliti solo in tendenza positiva"
+            elif not rel_ok(x):
+                why = f"negli ultimi 12 mesi ha reso {(r12(x['t']) or 0) * 100:+.1f}% contro {base_r * 100:+.1f}% della base {core[0]['t']}: un satellite deve battere la base".replace(".", ",")
             elif x["giudizio"] in ("Vendi", "Evita", "Non adatto"):
                 why = f"giudizio {x['giudizio']}"
             elif fr < exit_at:
@@ -533,6 +564,11 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
             if x["t"] in held and i == 0:
                 why = "ETF azionario mondiale già in portafoglio: resta la base"
             pick(x, "Base azionaria", core_w / len(core), why)
+        sat_vs = []
+        for x in sats:
+            rx = r12(x["t"])
+            sat_vs.append(dict(t=x["t"], nome=x["nome"], r12=rx, base=core[0]["t"], base_r12=base_r,
+                               batte=None if rx is None or base_r is None else rx > base_r))
         for x in sats:
             pick(x, "Satellite", sat_w[x["t"]], f"giudizio {x['giudizio']} con punteggio {x['punteggio']:.0f}, {x['gruppo'].lower()}")
     elif eq_w > 0:
@@ -626,7 +662,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
                 quota_satellite=round(sat_share, 3), parametri={k: v for k, v in par.items()}, allocazione_strategica=target, allocazione_tattica={k: round(v, 1) for k, v in tgt.items()},
                 tattica=tattica, liquidita_conto=round(cash_left / total_w * capital, 2) if total_w else 0,
                 portafoglio=sorted(picks, key=lambda p: (ROLES.index(p["ruolo"]), -p["peso"])), fuori_modello=out_model,
-                scartati=discarded[:15], statistiche=stats, riferimento=ref_stats, costo_annuo_etf=round(ter, 3),
+                scartati=discarded[:15], satelliti_vs_base=sat_vs, statistiche=stats, riferimento=ref_stats, costo_annuo_etf=round(ter, 3),
                 per_area=dict(sorted(areas.items(), key=lambda kv: -kv[1])),
                 osservati=len(results) - len(picks), movimenti=movimenti, crisi_oggi=crisi, piano=piano,
                 controllo_rischio=risk_check(stats, port, lim))

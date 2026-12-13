@@ -526,8 +526,8 @@
   {
    "id": "H1",
    "titolo": "Quota azionaria regolata dai rendimenti attesi (valutazioni, formula di Merton)",
-   "esito": "vedi sotto",
-   "dati": ""
+   "esito": "scartata",
+   "dati": "Dato: CAPE di Shiller e tassi a 10 anni (mensili dal 1871, aggiornati a dicembre 2026). Rendimento atteso in eccesso = 1/CAPE meno il rendimento reale dei titoli a 10 anni, confrontato con gli ultimi 20 anni e usato con un mese di ritardo. Spostare ±5/±10/±20 punti tra azioni e obbligazioni: migliora l'intero periodo con le azioni (10,3-10,6% contro 10,2%) ma peggiora con soli ETF e dal 2019 (11,4-11,7% contro 12,1%): le azioni sono care dal 2013 e hanno continuato a salire. Oggi il segnale direbbe −1,7 deviazioni (mercato caro)."
   },
   {
    "id": "Obiettivo",

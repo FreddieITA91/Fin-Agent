@@ -234,6 +234,13 @@ def weights_at(pp: Prepared, i, P, tgt, held_sats):
             d = min(d, alloc[src])
             alloc[src] -= d
             alloc["az"] += d
+    if P.get("valutazione") and getattr(pp, "ecy", None):  # quota azionaria spostata dai rendimenti attesi (CAPE, Campbell-Shiller)
+        z = pp.ecy.get(mk.days[i][:7])
+        if z is not None:
+            d = max(-1.0, min(1.0, z)) * P["valutazione"] / 100
+            d = max(-alloc["az"], min(d, alloc["ob"]))
+            alloc["az"] += d
+            alloc["ob"] -= d
     if P.get("difesa"):  # parte del vantaggio atteso spesa per meno rischio: punti di azioni spostati sulla liquidità
         d = min(P["difesa"], alloc["az"])
         alloc["az"] -= d

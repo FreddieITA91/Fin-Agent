@@ -127,4 +127,4 @@ Ordine suggerito, dal più concreto: H5 (tasse) → H3 (ribilanciamento strategi
 | H4 diversificatori | scartata | Oro al 10%: meglio in 3 prove su 4, peggio con soli ETF (effetto del rialzo dell'oro dal 2019). Tendenza ricostruita al 5-10%: −0,3/−0,6 punti di rendimento per 0,2-0,5 punti di ribasso in meno. |
 | H6 regole scritte | adottata | Sezione «Le mie regole» in Verifica e metodo, generata dal profilo e dalla taratura. |
 | Obiettivo del profilo | corretto | I collaudi usavano «bilanciato» (60% azioni); ora la taratura usa l'obiettivo del profilo («crescita», 80%). L'impostazione scelta resta l'unica che batte il passivo in tutte e quattro le prove (10,2% contro 9,7%; dal 2019 12,1% contro 11,9%). |
-| H1 valutazioni | in corso | Serve lo storico del CAPE (Shiller, file Excel): lettura da integrare. |
+| H1 valutazioni | scartata | CAPE di Shiller e tassi a 10 anni (CSV mensile aggiornato). Spostare ±5/±10/±20 punti tra azioni e obbligazioni migliora l'intero periodo con azioni singole ma peggiora con soli ETF e dal 2019 (11,4-11,7% contro 12,1%). Oggi il segnale indica mercato caro (−1,7 deviazioni). Opzione `valutazione` disponibile nel collaudo. |

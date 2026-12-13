@@ -101,6 +101,12 @@ h3.grp{margin:18px 0 6px;padding-left:8px;border-left:4px solid #6e7781}h3.grp.c
 @media (max-width:760px){.plh{display:none}.prow>summary,.prow.cash>.sum{grid-template-columns:1fr 1fr 1fr;grid-template-areas:"ps ps ps" "pv pv pv" "pn pt pd";row-gap:6px}
  .prow .ps{grid-area:ps}.prow .pv{grid-area:pv}.prow .pn{grid-area:pn;text-align:left}.prow .pt{grid-area:pt;text-align:left}.prow .pd{grid-area:pd}.prow i{display:block}}
 .edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.upd .sts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.st{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;flex:1 1 220px}
+.st>b{font-size:16px}.st.ok>b{color:var(--ok)}.st.ko>b{color:var(--warn)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.step{display:flex;gap:10px;align-items:flex-start;background:var(--chip);border-radius:10px;padding:10px 12px}
+.step .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+.btn.big{display:inline-block;margin-top:8px;padding:9px 14px;text-decoration:none;font-weight:700}.btn.alt{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+@media (max-width:760px){.steps{grid-template-columns:1fr}.btn.big{display:block;text-align:center}}
 input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 6px;text-align:right;font:inherit}
 .btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
 @media (max-width:600px){.kpis{grid-template-columns:1fr 1fr;gap:8px}.kpi{padding:8px 10px}.kpi b{font-size:17px}.kpi span{font-size:11px}details.fold>summary h2{font-size:17px}}
@@ -650,26 +656,31 @@ document.addEventListener("toggle", e => { const d = e.target; if (!(d.matches &
 // ---------------------------------------------------------------- Aggiornamento del portafoglio
 function updateHTML(){
   const P = D.portafoglio, repo = D.repo_stato, gh = repo ? `https://github.com/${repo}` : null;
-  const A = (P||{}).aggiornamento || {}, V = A.variazioni, I = A.importazione, L = A.rettifica;
-  let h = "";
-  if (I && I.errore) h += `<div class="card note"><b>Ultimo estratto non importato</b> (${dt(I.quando)}): ${esc(I.errore)}. Il PDF è stato cancellato; carica l'estratto «Patrimonio netto» più recente.</div>`;
+  const A = (P||{}).aggiornamento || {}, V = A.variazioni, I = A.importazione, M = A.movimenti, L = A.rettifica;
+  const run = "https://github.com/FreddieITA91/Fin-Agent/actions/workflows/finagent.yml";
+  const pos = (P||{}).posizioni || [], withCost = pos.filter(p => p.prezzo_medio || p.prezzo_medio_eur).length;
+  const st = (ok, lab, txt) => `<div class="st ${ok?"ok":"ko"}"><b>${ok?"✓":"!"}</b><span><b>${lab}</b><br>${txt}</span></div>`;
+  let h = `<div class="card upd"><h3 style="margin-top:0">Aggiorna i dati</h3>
+    <div class="sts">
+      ${st(!!P && !(I && I.errore), "Posizioni e liquidità", P ? `estratto PDF del ${dday((A.aggiornato||"").slice(0,10))}${I&&I.errore?` · ultimo PDF non importato: ${esc(I.errore)}`:""}` : "nessun estratto caricato")}
+      ${st(pos.length && withCost === pos.length, "Prezzi medi di carico", pos.length ? `${withCost} su ${pos.length}${M&&!M.errore?` · operazioni CSV fino al ${dday(M.fino_al)}`:""}${M&&M.errore?` · ultimo CSV non importato: ${esc(M.errore)}`:""}` : "–")}
+      ${L&&L.applicata?st(true, "Liquidità", `inserita a mano: ${eur(L.liquidita_eur,2)} il ${dday(L.data)}`):""}
+    </div>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><div><b>Scarica dall'app Trade Republic</b><br><span class="small">• <b>Estratto del patrimonio netto</b> (PDF): posizioni e liquidità<br>• <b>Esportazione delle operazioni</b> (CSV): prezzi medi, date, dividendi<br>Uno o tutti e due: dopo ogni compravendita bastano entrambi.</span></div></div>
+      <div class="step"><span class="n">2</span><div><b>Caricali qui</b><br><span class="small">Si apre GitHub: trascina o scegli i file (anche insieme), poi <b>Commit changes</b>.</span><br>${gh?`<a class="btn big" href="${gh}/upload/main/estratti" target="_blank" rel="noopener">⬆ Carica PDF e/o CSV</a>`:'<span class="small">configura FA_STATE_REPOSITORY</span>'}</div></div>
+      <div class="step"><span class="n">3</span><div><b>Attendi o avvia subito</b><br><span class="small">Il ciclo parte da solo entro 15-20 minuti; per averlo in circa 3 minuti avvialo a mano (<b>Run workflow</b>). I file vengono cancellati dopo l'importazione.</span><br><a class="btn big alt" href="${run}" target="_blank" rel="noopener">↻ Avvia l'aggiornamento</a></div></div>
+    </div></div>`;
   if (A.da_verificare && A.da_verificare.length) h += `<div class="card note"><b>Da verificare dopo l'importazione</b>: ${A.da_verificare.map(d => `${esc(d.nome)} ${isinTag(d.isin)} → <b>${esc(d.ticker||"?")}</b> (${esc(d.nota)})`).join("; ")}.</div>`;
-  let body = `<div class="card"><p class="small"><b>Situazione:</b> ${P?`estratto del ${dday((A.aggiornato||"").slice(0,10))}`:"nessun portafoglio"}${I&&I.importato?` · ultima importazione ${dt(I.quando)}`:""}${A.movimenti?(A.movimenti.errore?` · <span class="neg">esportazione operazioni non importata: ${esc(A.movimenti.errore)}</span>`:` · operazioni importate fino al ${dday(A.movimenti.fino_al)} (${A.movimenti.prezzi} prezzi medi${A.movimenti.non_coincidenti?`, ${A.movimenti.non_coincidenti} posizioni con quantità diverse dall'estratto`:""})`):""}${L?` · liquidità ${L.applicata?`impostata a mano a ${eur(L.liquidita_eur,2)} il ${dday(L.data)}`:"impostata a mano ma superata da un estratto più recente"}`:""}.</p>
-    <ol class="small" style="padding-left:18px">
-    <li><b>Operazioni su Trade Republic:</b> scarica il PDF <b>Estratto del patrimonio netto</b> e ${gh?`<a href="${gh}/upload/main/estratti" target="_blank" rel="noopener">caricalo qui</a>`:"caricalo nella cartella <code>estratti</code> del repository privato"} (trascina il file, poi <b>Commit changes</b>). Entro 15-20 minuti il ciclo parte da solo: importa posizioni e liquidità, ricalcola consulente e piano, cancella il PDF.</li>
-    <li><b>Prezzi medi e date di acquisto, in automatico:</b> nell'app Trade Republic esporta le operazioni (file CSV) e caricalo nella stessa cartella. Il ciclo ricostruisce il costo medio di ogni posizione e lo usa solo se le quantità coincidono con l'estratto; poi cancella il file, che contiene bonifici e movimenti della carta.</li>
-    <li><b>Solo liquidità cambiata</b> (versamento, prelievo, dividendi): scrivila qui sotto. Vale finché un estratto più recente non la sostituisce; anche qui il ciclo riparte da solo.</li>
-    <li><b>Prezzi medi di carico:</b> servono per risultato e imposte; si scrivono una volta e restano validi.</li></ol>
-    <p class="small">Per avere tutto subito: <a href="https://github.com/FreddieITA91/Fin-Agent/actions/workflows/finagent.yml" target="_blank" rel="noopener">avvia il ciclo a mano</a> (Run workflow).</p>
-    <div class="edit"><label class="small">Liquidità sul conto oggi (€) <input class="pmc" id="cashIn" inputmode="decimal" size="10" value="${P?nf(P.liquidita,2):""}"></label>
-    <button class="btn" id="cashCopy">Copia</button>${gh?` <a class="small" href="${gh}/new/main/config?filename=liquidita.json" target="_blank" rel="noopener">crea il file</a> · <a class="small" href="${gh}/edit/main/config/liquidita.json" target="_blank" rel="noopener">modificalo</a>`:""} <span class="small" id="cashMsg"></span></div></div>`;
+  let body = "";
   if (V && V.movimenti && V.movimenti.length) body += `<div class="card"><h3 style="margin-top:0">Variazioni rilevate dal ${dday(V.dal)} al ${dday(V.al)}</h3><table class="small">${V.movimenti.map(m => `<tr><td><b class="${m.tipo==="nuova"||m.tipo==="aumentata"?"pos":"neg"}">${esc(m.tipo)}</b></td><td>${instr(m.t, m.nome, m.isin)}</td><td class="n">${nf(m.prima,m.prima%1?3:0)} → ${nf(m.dopo,m.dopo%1?3:0)}</td></tr>`).join("")}</table>${V.liquidita_prima!=null?`<p class="small">Liquidità: ${eur(V.liquidita_prima,2)} → ${eur(V.liquidita_dopo,2)}</p>`:""}</div>`;
-  if (P) { const pos = P.posizioni, missing = pos.filter(p => !p.prezzo_medio && !p.prezzo_medio_eur).length;
-    body += `<div class="card"><h3 style="margin-top:0">Prezzi medi di carico ${missing?`<span class="wt small">${missing} mancanti</span>`:""}</h3>
-    <p class="small">Su Trade Republic apri ogni titolo: il prezzo medio in euro è sotto la posizione. Scrivili qui, premi <b>Copia</b> e incolla il testo nel file <code>config/prezzi_medi.json</code>${gh?` (<a href="${gh}/new/main/config?filename=prezzi_medi.json" target="_blank" rel="noopener">crea il file</a> la prima volta, <a href="${gh}/edit/main/config/prezzi_medi.json" target="_blank" rel="noopener">modificalo</a> poi)`:""}.</p>
-    <div class="tbl"><table class="small"><tr><th>Strumento</th><th class="n">Quantità</th><th class="n">Prezzo medio €</th></tr>${pos.map(p => `<tr><td><b>${esc(p.t)}</b> ${esc(p.nome)} ${isinTag(p.isin)}</td><td class="n">${nf(p.quantita,p.quantita%1?3:0)}</td><td class="n"><input class="pmc" data-k="${esc(p.isin||p.t)}" inputmode="decimal" size="9" value="${p.prezzo_medio_eur??""}" placeholder="${p.prezzo_medio?"impostato":""}"></td></tr>`).join("")}</table></div>
-    <p><button class="btn" id="pmcCopy">Copia il contenuto del file</button> <span class="small" id="pmcMsg"></span></p></div>`; }
-  return h + fold("Aggiorna il portafoglio: estratto, liquidità, prezzi medi", body);
+  body += `<div class="card"><h3 style="margin-top:0">Liquidità cambiata senza nuovo estratto</h3><p class="small">Versamento, prelievo o dividendi: scrivi la liquidità di oggi, premi <b>Copia</b> e incolla il testo nel file ${gh?`<a href="${gh}/new/main/config?filename=liquidita.json" target="_blank" rel="noopener">liquidita.json</a> (se esiste già: <a href="${gh}/edit/main/config/liquidita.json" target="_blank" rel="noopener">modificalo</a>)`:"<code>config/liquidita.json</code>"}, poi <b>Commit changes</b>. Vale finché non carichi un estratto più recente.</p>
+    <div class="edit"><label class="small">Liquidità sul conto (€) <input class="pmc" id="cashIn" inputmode="decimal" size="10" value="${P?nf(P.liquidita,2):""}"></label><button class="btn" id="cashCopy">Copia</button> <span class="small" id="cashMsg"></span></div></div>`;
+  if (P) body += `<div class="card"><h3 style="margin-top:0">Correggere un prezzo medio a mano</h3>
+    <p class="small">Di solito non serve: li ricava il CSV. Un valore scritto qui ha la precedenza. Premi <b>Copia</b> e incolla nel file ${gh?`<a href="${gh}/new/main/config?filename=prezzi_medi.json" target="_blank" rel="noopener">prezzi_medi.json</a> (se esiste già: <a href="${gh}/edit/main/config/prezzi_medi.json" target="_blank" rel="noopener">modificalo</a>)`:"<code>config/prezzi_medi.json</code>"}.</p>
+    <div class="tbl"><table class="small"><tr><th>Strumento</th><th class="n">Quantità</th><th class="n">Prezzo medio attuale</th><th class="n">Correzione €</th></tr>${pos.map(p => `<tr><td><b>${esc(p.t)}</b> ${esc(p.nome)} ${isinTag(p.isin)}</td><td class="n">${nf(p.quantita,p.quantita%1?3:0)}</td><td class="n">${p.prezzo_medio_eur?eur(p.prezzo_medio_eur,2):p.prezzo_medio?px(p.prezzo_medio):"–"}</td><td class="n"><input class="pmc" data-k="${esc(p.isin||p.t)}" inputmode="decimal" size="9"></td></tr>`).join("")}</table></div>
+    <p><button class="btn" id="pmcCopy">Copia il contenuto del file</button> <span class="small" id="pmcMsg"></span></p></div>`;
+  return h + fold("Dettagli: variazioni, liquidità a mano, correzione prezzi medi", body);
 }
 const num = s => { const r = String(s).trim(); return parseFloat(r.includes(",") ? r.replace(/\./g,"").replace(",", ".") : r); };
 function bindEditors(el){

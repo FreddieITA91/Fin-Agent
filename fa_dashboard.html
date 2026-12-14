@@ -851,6 +851,13 @@ function studioHTML(){
 }
 function activeHTML(){
   const T = D.taratura, C = D.consulente;
+  const KP = (C && C.parametri) || {};
+  if (KP.scelta_profilo && KP.taratura_preferisce_passivo && D.studio_attivo) {
+    const S = D.studio_attivo, P = S.passivo, ch = S.scelta;
+    const c = S.varianti.find(v => v.satelliti===ch.satelliti && v.n===ch.n && v.ribilancia===ch.ribilancia && v.relativo===ch.relativo) || {};
+    const f1 = x => (x>=0?"+":"")+nf(x,1)+"%";
+    return `<div class="card note"><b>Motore attivo per tua scelta, con margine stretto.</b> Con l'obiettivo ${esc(S.obiettivo)} l'impostazione in uso ha reso ${f1(c.cagr)} l'anno contro ${f1(P.cagr)} del passivo (ribasso massimo ${f1(c.dd)} contro ${f1(P.dd)}), meglio nel ${nf(c.win,0)}% dei periodi di 3 anni; dal 2019 ${f1(c.cagr_2019)} contro ${f1(P.cagr_2019)}; con soli ETF ${f1(c.cagr_etf)}. La taratura automatica${T&&T.generato?` del ${dday(T.generato)}`:""} chiede almeno mezzo punto l'anno in più per preferire l'attivo e oggi sceglierebbe il passivo: se la differenza si riduce ancora, conviene tornare passivi. Dettagli in Verifica e metodo.</div>`;
+  }
   if (!T || !T.periodo_intero || !T.periodo_intero.passivo) return "";
   const F = T.periodo_intero, A = F.tarati, P = F.passivo, a = A.metriche, b = P.metriche;
   const W = T.verifica_in_avanti || {}, O = W.fuori_campione || {};

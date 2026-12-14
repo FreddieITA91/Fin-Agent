@@ -41,6 +41,7 @@ def tuned_params(profile, path=None):
     from pathlib import Path
     path = path or TUNING_PATH or Path(__file__).resolve().parent / "fa_tuning.json"
     src, out = "regole predefinite (taratura non disponibile)", dict(UNTUNED)
+    tun = {}
     try:
         tun = json.loads(Path(path).read_text(encoding="utf-8"))
         prof = tun["profili"][profile.get("rischio", "medio")]
@@ -48,6 +49,19 @@ def tuned_params(profile, path=None):
         src = f"stress test del {tun['generato']} ({tun['dati_dal'][:4]}-{tun['dati_al'][:4]})"
     except (FileNotFoundError, KeyError, ValueError):
         pass
+    passive_pref = False
+    try:
+        passive_pref = tun["profili"][profile.get("rischio", "medio")].get("attivo_preferito") is False
+    except (KeyError, TypeError, AttributeError):
+        pass
+    if profile.get("parametri_attivi"):  # impostazione attiva scelta e motivata nel profilo: prevale sulla taratura
+        pa = dict(profile["parametri_attivi"])
+        out.update(pa)
+        out["fonte"] = ("impostazione attiva scelta nel profilo (studio delle impostazioni)"
+                        + (f"; la taratura del {tun.get('generato', '?')} preferirebbe il passivo: margine stretto, da sorvegliare" if passive_pref else f"; taratura del {tun.get('generato', '?')}"))
+        out["scelta_profilo"] = True
+        out["taratura_preferisce_passivo"] = passive_pref
+        return out
     over = dict(satelliti=profile.get("quota_satellite"), tattica=profile.get("tattica_punti"), n=profile.get("numero_satelliti"),
                 ingresso=profile.get("forza_ingresso"), uscita=profile.get("forza_uscita"), trend=profile.get("filtro_trend"))
     forced = {k: v for k, v in over.items() if v is not None}

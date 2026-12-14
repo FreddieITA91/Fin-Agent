@@ -162,4 +162,48 @@ def summary(state: Path):
         return None
     out = _session(sessions[0])
     out["archivio"] = [_session(d) for d in sessions[1:4]]
+    out["firma"] = _firma(out)
     return out
+
+
+def _firma(summary_):
+    """Impronta del contenuto del consiglio: cambia a ogni contributo, avanzamento di round o sintesi."""
+    import hashlib
+    raw = json.dumps({k: v for k, v in summary_.items() if k != "firma"}, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def refresh_page(state: Path, site: Path, url: str) -> bool:
+    """Aggiorna solo il consiglio nella pagina pubblicata, senza rifare il ciclo.
+
+    Scarica data.enc dalla pagina, lo decifra con FA_PAGE_KEY, sostituisce D.consiglio e ripubblica in site/.
+    Restituisce False (e non scrive nulla) se il consiglio non è cambiato dall'ultima pubblicazione.
+    """
+    import gzip
+    import os
+    import time
+    import urllib.request
+    import fa_page
+    req = urllib.request.Request(url.rstrip("/") + f"/data.enc?t={int(time.time())}",
+                                 headers={"User-Agent": "fin-agent-consiglio", "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        blob = json.loads(r.read().decode("utf-8"))
+    data = json.loads(gzip.decompress(fa_page.decrypt(blob, os.environ.get("FA_PAGE_KEY", ""))).decode("utf-8"))
+    new = summary(state)
+    if new is None or (data.get("consiglio") or {}).get("firma") == new["firma"]:
+        return False
+    new["aggiornato"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M+00:00")
+    data["consiglio"] = new
+    fa_page.publish(data, site)
+    return True
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description="Aggiorna nella pagina pubblicata solo la sezione del consiglio")
+    ap.add_argument("--state", type=Path, required=True)
+    ap.add_argument("--site", type=Path, required=True)
+    ap.add_argument("--url", required=True, help="indirizzo della pagina GitHub Pages")
+    a = ap.parse_args()
+    changed = refresh_page(a.state, a.site, a.url)
+    print(json.dumps(dict(cambiato=changed)))

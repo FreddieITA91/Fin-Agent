@@ -376,6 +376,30 @@ Conto corrente 250,50 EUR
             sm = K.summary(st)
             self.assertEqual(sm["contributi"]["1"]["chatgpt"]["proposte"][0]["titolo"], "Meno satelliti")
             self.assertEqual(len(sm["archivio"]), 1)
+            self.assertEqual(K.summary(st)["firma"], sm["firma"])               # stabile senza modifiche
+            (st / "consiglio" / "2026-12-28" / "r1_claude.md").write_text("# R1\n## Sintesi\nok\n", encoding="utf-8")
+            self.assertNotEqual(K.summary(st)["firma"], sm["firma"])            # cambia a ogni contributo
+
+    def test_consiglio_refresh_page(self):
+        import fa_consiglio as K, fa_page, gzip, tempfile, os
+        from unittest import mock
+        from datetime import date
+        with tempfile.TemporaryDirectory() as tmp:
+            st, site = Path(tmp) / "st", Path(tmp) / "site"
+            data = dict(generato="x", strumenti=[dict(t="A", tecnico={}, fondamentali={})], consulente={}, portafoglio={})
+            K.maybe_open(st, data, date(2026, 12, 14))
+            data["consiglio"] = K.summary(st)
+            with mock.patch.dict(os.environ, {"FA_PAGE_KEY": "chiave-di-prova-123"}):
+                blob = json.dumps(fa_page.encrypt(gzip.compress(json.dumps(data).encode()), "chiave-di-prova-123")).encode()
+                resp = mock.MagicMock(); resp.__enter__.return_value.read.return_value = blob
+                with mock.patch("urllib.request.urlopen", return_value=resp):
+                    self.assertFalse(K.refresh_page(st, site, "https://x/"))      # invariato: niente da pubblicare
+                    self.assertFalse((site / "data.enc").exists())
+                    (st / "consiglio" / "2026-12-14" / "r1_chatgpt.md").write_text("# R1\n## Sintesi\nok\n", encoding="utf-8")
+                    self.assertTrue(K.refresh_page(st, site, "https://x/"))
+                out = json.loads(gzip.decompress(fa_page.decrypt(json.loads((site / "data.enc").read_text()), "chiave-di-prova-123")))
+            self.assertIn("chatgpt", out["consiglio"]["contributi"]["1"])
+            self.assertEqual(out["strumenti"][0]["t"], "A")                       # il resto dei dati resta com'era
 
     def test_tax_netting(self):
         import fa_advisor as A

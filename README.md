@@ -95,3 +95,7 @@ Claude (attività programmata di Claude Code) e ChatGPT (automazione di Codex co
 `consiglio/ISTRUZIONI.md` dello stato: tre round (analisi indipendente, rielaborazione, confronto), poi Claude Code
 scrive `sintesi.md`, collauda le proposte condivise e apre pull request che il titolare approva o respinge.
 Nessuna API a pagamento: si usano gli abbonamenti. `FA_CONSIGLIO=apri` forza una sessione, `FA_CONSIGLIO=0` la disattiva.
+Il workflow `consiglio-pagina.yml` controlla ogni mezz'ora i file del consiglio e, se sono cambiati (nuovo contributo,
+round avanzato, sintesi), ripubblica la pagina sostituendo solo il tab «Consiglio AI» (`python3 fa_consiglio.py --state
+state --site site --url <pagina>`), senza rifare il ciclo. Nel tab: sala del consiglio con avanzamento dei round,
+conversazione round per round, appunti con tutte le proposte e posizioni dei partecipanti, verbale finale.

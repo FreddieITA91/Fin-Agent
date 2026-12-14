@@ -1,0 +1,84 @@
+name: FinAgent - pagina del consiglio
+
+# Aggiorna nella pagina solo il tab «Consiglio AI» appena un partecipante consegna un contributo,
+# il round avanza o arriva la sintesi, senza rifare il ciclo completo. Controlla ogni mezz'ora:
+# se nel repository dello stato il consiglio non è cambiato dall'ultima pubblicazione, non fa nulla.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finagent-cycle   # stesso gruppo del ciclo completo: mai due pubblicazioni insieme
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      changed: ${{ steps.refresh.outputs.changed }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Check out council files
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: ${{ secrets.FA_STATE_REPOSITORY }}
+          token: ${{ secrets.FA_STATE_TOKEN }}
+          path: state
+          sparse-checkout: consiglio
+          persist-credentials: false
+
+      - name: Refresh council section
+        id: refresh
+        env:
+          FA_PAGE_KEY: ${{ secrets.FA_PAGE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m pip install --quiet "cryptography>=42"
+          url=$(gh api "repos/${{ github.repository }}/pages" --jq .html_url 2>/dev/null || true)
+          [ -n "$url" ] || url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          out=$(python3 fa_consiglio.py --state state --site site --url "$url")
+          echo "$out"
+          if echo "$out" | grep -q '"cambiato": true'; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Upload page
+        if: steps.refresh.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: site
+
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+    concurrency:
+      group: finagent-pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        continue-on-error: true  # GitHub Pages a volte risponde «try again later» o va in timeout
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+
+      - name: Wait before retrying
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

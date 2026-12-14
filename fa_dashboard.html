@@ -811,8 +811,18 @@ function ipsHTML(){
     ${li(`Fonte: ${esc(K.fonte||"")}.`)}
   </ul></div></div>`;
 }
+function consiglioHTML(){
+  const K = D.consiglio; if (!K) return `<h2>Consiglio delle AI</h2><p class="small">Nessuna sessione ancora: la prima si apre con il prossimo ciclo, poi ogni due settimane.</p>`;
+  const st = K.stato || {}, gh = D.repo_stato ? `https://github.com/${D.repo_stato}/tree/main/consiglio/${K.sessione}` : null;
+  const fase = st.fase==="chiusa" ? "chiusa" : st.fase==="finale" ? "passo finale di Claude Code (sintesi, collaudi, pull request)" : `dibattito, round ${st.round} di 3`;
+  const parts = (st.partecipanti||[]).map(p => `${esc(p)}: ${[1,2,3].map(r => K.contributi.includes(`r${r}_${p}.md`)?`R${r} ✓`:`R${r} –`).join(" ")}`).join(" · ");
+  return `<h2>Consiglio delle AI</h2><div class="card"><p class="small">Ogni due settimane Claude e ChatGPT esaminano strategia e risultati in 3 round (analisi indipendente, rielaborazione, confronto); poi Claude Code collauda le proposte condivise e apre pull request che approvi tu. Il motore resta senza AI.</p>
+    <p><b>Sessione del ${dday(K.sessione)}</b>: ${esc(fase)}${gh?` · <a href="${gh}" target="_blank" rel="noopener">apri su GitHub</a>`:""}<br><span class="small">${parts}</span></p>
+    ${(st.pull_request||[]).length?`<p class="small">Pull request da valutare: ${st.pull_request.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.split("/").slice(-3).join("/"))}</a>`).join(" · ")}</p>`:""}
+    ${K.sintesi?`<details class="fold"><summary>Sintesi della sessione</summary><div class="ai">${esc(K.sintesi)}</div></details>`:""}</div>`;
+}
 function verificaMetodo(el){
-  el.innerHTML = `${ipsHTML()}<div id="verifica-esito"></div>${D.studio_attivo?`<h2 style="margin-top:28px">Impostazione del motore attivo</h2>${studioHTML().replace(/^<h3>[^<]*<\/h3>/,"")}`:""}<h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;
+  el.innerHTML = `${ipsHTML()}${consiglioHTML()}<div id="verifica-esito"></div>${D.studio_attivo?`<h2 style="margin-top:28px">Impostazione del motore attivo</h2>${studioHTML().replace(/^<h3>[^<]*<\/h3>/,"")}`:""}<h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;
   verifica($("#verifica-esito")); metodo($("#metodo"));
 }
 

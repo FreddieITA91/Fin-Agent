@@ -1,0 +1,139 @@
+"""Consiglio delle AI: ogni due settimane il ciclo apre una sessione nel repository privato dello stato.
+
+La sessione è una cartella consiglio/AAAA-MM-GG/ con:
+- fascicolo.json   dati raccolti ed elaborati dal motore (compatti, senza i grafici)
+- fascicolo.md     guida al fascicolo e alle fonti (codice pubblico, file di stato)
+- STATO.json       a che punto è il dibattito
+- r1_<ai>.md, r2_<ai>.md, r3_<ai>.md   i contributi dei partecipanti, round per round
+- sintesi.md       la sintesi finale e le modifiche proposte (scritta da Claude Code)
+
+Le regole del dibattito sono in consiglio/ISTRUZIONI.md. Il motore non usa AI: questo modulo prepara
+solo i file e legge lo stato per la pagina. Nessuna chiamata a servizi esterni.
+"""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+PARTECIPANTI = ["claude", "chatgpt"]
+INTERVALLO_GIORNI = 14
+ROUND_SCADENZA_ORE = 30  # se un partecipante non scrive entro questo tempo, il round si chiude con chi c'è
+
+
+def _compact_instrument(x):
+    tm = x.get("tecnico") or {}
+    f = x.get("fondamentali") or {}
+    return dict(t=x["t"], nome=x.get("nome"), isin=x.get("isin"), classe=x.get("classe"), gruppo=x.get("gruppo"),
+                giudizio=x.get("giudizio"), punteggio=x.get("punteggio"), opportunita=x.get("opportunita"),
+                salute=x.get("salute"), adeguatezza=x.get("adeguatezza"), forza_relativa=x.get("forza_relativa"),
+                in_portafoglio=x.get("in_portafoglio"), consulente=x.get("consulente"),
+                r1m=tm.get("r1m"), r6m=tm.get("r6m"), r12m=tm.get("r12m"), vol1a=tm.get("vol1a"),
+                dd_max_1a=tm.get("dd_max_1a"), dal_massimo=tm.get("dal_massimo"),
+                pe_fwd=f.get("pe_fwd"), costo_annuo=f.get("costo_annuo"),
+                probabilita_batte_60s=(x.get("probabilita") or {}).get("p_x60"),
+                strategia=(x.get("strategia") or {}).get("scelta"))
+
+
+def _trim(v, n=25):
+    if isinstance(v, list):
+        return [_trim(x, n) for x in v[:n]]
+    if isinstance(v, dict):
+        return {k: _trim(x, n) for k, x in v.items() if k not in ("serie", "grafico", "curve", "curva")}
+    return v
+
+
+def fascicolo(data):
+    """Tutto ciò che serve per giudicare strategia e risultati, senza grafici e serie storiche."""
+    tar = data.get("taratura") or {}
+    return dict(
+        generato=data.get("generato"), versione_motore=data.get("versione"),
+        profilo={k: v for k, v in (data.get("profilo") or {}).items()},
+        allocazione_obiettivo=data.get("allocazione_obiettivo"), regime=data.get("regime"),
+        macro=[{k: v for k, v in m.items() if k != "serie"} for m in data.get("macro") or []],
+        portafoglio=data.get("portafoglio"), consulente=data.get("consulente"),
+        allerte=data.get("allerte"), novita=data.get("novita"),
+        studio_impostazioni=data.get("studio_attivo"),
+        taratura=_trim({k: v for k, v in tar.items() if k not in ("combinazioni",)}, 40),
+        verifica_giudizi=data.get("verifica"), collaudo_forza_relativa=data.get("collaudo"),
+        strumenti=[_compact_instrument(x) for x in data.get("strumenti") or []],
+        scanner=_trim(data.get("scanner"), 20),
+        notizie=(data.get("notizie") or [])[:30], fonti=data.get("fonti"), gap=data.get("gap"),
+    )
+
+
+GUIDA = """# Fascicolo della sessione {sessione}
+
+Generato dal ciclo del {generato}. Il motore FinAgent non usa AI: tutto ciò che trovi qui è calcolato con regole.
+
+## Dove guardare
+- `fascicolo.json` (questa cartella): profilo, regime, portafoglio, consulente (modello, piano, tasse, controllo
+  del rischio, parametri in uso), studio delle impostazioni e ipotesi già collaudate, taratura, verifica dei
+  giudizi passati, collaudo della forza relativa, {n} strumenti con giudizi e dati tecnici, scanner, notizie.
+- Codice del motore (pubblico): repository `FreddieITA91/Fin-Agent`, in particolare `fa_advisor.py` (consulente,
+  piano, tasse), `fa_backtest.py` (collaudo e taratura), `fa_analysis.py`/`fa_decision.py` (giudizi),
+  `fa_scanner.py`, `README.md`, `studi/`.
+- Stato privato (questo repository): `config/` (profilo, portafoglio, prezzi medi), `taratura/fa_tuning.json`,
+  `storico/` (registro dei giudizi e confronto con il ciclo precedente), sessioni precedenti in `consiglio/`.
+
+## Numeri chiave di oggi
+{chiave}
+"""
+
+
+def _key_numbers(data):
+    C = data.get("consulente") or {}
+    P = data.get("portafoglio") or {}
+    S = data.get("studio_attivo") or {}
+    par = C.get("parametri") or {}
+    lines = [f"- Capitale {C.get('capitale')} €, regime {((data.get('regime') or {}).get('etichetta'))}.",
+             f"- Parametri in uso: {json.dumps({k: v for k, v in par.items() if k != 'fonte'}, ensure_ascii=False)}",
+             f"- Fonte dei parametri: {par.get('fonte')}",
+             f"- Portafoglio: valore {P.get('totale')} €, risultato {P.get('risultato')} € sul costo {P.get('costo')} €.",
+             f"- Piano: {(C.get('piano') or {}).get('ordini')} ordini, tasse {((C.get('piano') or {}).get('fisco') or {}).get('imposte_con_compensazione')} €."]
+    if S.get("passivo"):
+        lines.append(f"- Passivo (obiettivo {S.get('obiettivo')}): {S['passivo']}")
+    return "\n".join(lines)
+
+
+def maybe_open(state: Path, data, today: date | None = None, force=False):
+    """Apre una sessione se l'ultima ha almeno INTERVALLO_GIORNI giorni (o se force). Restituisce il nome o None."""
+    today = today or date.today()
+    root = state / "consiglio"
+    sessions = sorted(p.name for p in root.glob("20??-??-??") if p.is_dir()) if root.exists() else []
+    if sessions and not force:
+        last = date.fromisoformat(sessions[-1])
+        if (today - last).days < INTERVALLO_GIORNI:
+            return None
+    name = today.isoformat()
+    d = root / name
+    if d.exists():
+        return None
+    d.mkdir(parents=True)
+    fas = fascicolo(data)
+    (d / "fascicolo.json").write_text(json.dumps(fas, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    (d / "fascicolo.md").write_text(GUIDA.format(sessione=name, generato=data.get("generato"), n=len(fas["strumenti"]),
+                                                  chiave=_key_numbers(data)), encoding="utf-8")
+    now = datetime.now(timezone.utc).isoformat(timespec="minutes")
+    st = dict(sessione=name, aperta=now, round=1, round_aperto=now, partecipanti=PARTECIPANTI,
+              scadenza_round_ore=ROUND_SCADENZA_ORE, fase="dibattito", precedente=sessions[-1] if sessions else None)
+    (d / "STATO.json").write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+    return name
+
+
+def summary(state: Path):
+    """Ultima sessione per la pagina: stato, contributi presenti e sintesi (se c'è)."""
+    root = state / "consiglio"
+    sessions = sorted(p for p in root.glob("20??-??-??") if p.is_dir()) if root.exists() else []
+    if not sessions:
+        return None
+    d = sessions[-1]
+    try:
+        st = json.loads((d / "STATO.json").read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        st = {}
+    files = sorted(p.name for p in d.glob("r[123]_*.md"))
+    sint = d / "sintesi.md"
+    return dict(sessione=d.name, stato=st, contributi=files,
+                sintesi=sint.read_text(encoding="utf-8")[:20000] if sint.exists() else None,
+                sessioni=[p.name for p in sessions][-6:])

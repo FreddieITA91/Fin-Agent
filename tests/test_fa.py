@@ -360,6 +360,18 @@ Conto corrente 250,50 EUR
         self.assertEqual(kinds, {"IE00BK5BQV03": "aumentata", "IT0000000001": "nuova", "IT0003132476": "chiusa"})
         self.assertEqual(len(new["da_verificare"]), 1)
 
+    def test_consiglio_sessions(self):
+        import fa_consiglio as K, tempfile
+        from datetime import date
+        with tempfile.TemporaryDirectory() as tmp:
+            st = Path(tmp)
+            data = dict(generato="x", strumenti=[dict(t="A", tecnico={}, fondamentali={})], consulente={}, portafoglio={})
+            self.assertEqual(K.maybe_open(st, data, date(2026, 12, 14)), "2026-12-14")
+            self.assertIsNone(K.maybe_open(st, data, date(2026, 12, 21)))       # meno di 14 giorni
+            self.assertEqual(K.maybe_open(st, data, date(2026, 12, 28)), "2026-12-28")
+            sm = K.summary(st)
+            self.assertEqual(sm["sessione"], "2026-12-28"); self.assertEqual(sm["stato"]["round"], 1)
+
     def test_tax_netting(self):
         import fa_advisor as A
         from datetime import date

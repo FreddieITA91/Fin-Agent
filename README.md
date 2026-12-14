@@ -87,3 +87,11 @@ Regole provate e scartate dai dati 2011-2026: uscita dall'azionario con prezzo s
 
 ### Impostazione attiva scelta (dicembre 2026)
 `fa_studio_attivo.json` confronta 32 impostazioni (quota satelliti 10-40%, fino a 5 o 8 satelliti, ribilanciamento mensile o trimestrale, filtro sulla base) sull'intero periodo e dal 2019, con e senza azioni singole. Scelta: satelliti 20% dell'azionario, fino a 8, ribilanciamento trimestrale, importo minimo 500 € (impostati nel profilo). Batte il passivo in tutte e quattro le prove; il ribilanciamento mensile rende meno in ogni impostazione per tasse e commissioni. Le motivazioni sono nella pagina, sezione «Il motore contro il passivo».
+
+### Consiglio delle AI (ogni due settimane)
+Il motore non usa AI. Ogni 14 giorni il ciclo apre nel repository privato una sessione `consiglio/AAAA-MM-GG/`
+(`fa_consiglio.py`): `fascicolo.json` con i dati raccolti ed elaborati (senza grafici), `fascicolo.md`, `STATO.json`.
+Claude (attività programmata di Claude Code) e ChatGPT (automazione di Codex con GitHub) seguono
+`consiglio/ISTRUZIONI.md` dello stato: tre round (analisi indipendente, rielaborazione, confronto), poi Claude Code
+scrive `sintesi.md`, collauda le proposte condivise e apre pull request che il titolare approva o respinge.
+Nessuna API a pagamento: si usano gli abbonamenti. `FA_CONSIGLIO=apri` forza una sessione, `FA_CONSIGLIO=0` la disattiva.

@@ -216,6 +216,13 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         collaudo=table, verifica=dict(riepilogo=summary, recenti=recent, registrati=len(records), aggiunti_oggi=added),
         fonti=snap.get("fonti", {}), gap=gaps, revisione_ai=load_json(state / "dashboard" / "ai-review.json", None),
     )
+    try:  # consiglio delle AI: apre una sessione ogni due settimane (solo file, nessuna chiamata esterna)
+        import fa_consiglio
+        if os.environ.get("FA_CONSIGLIO", "1") != "0":
+            fa_consiglio.maybe_open(state, data, now.date(), force=os.environ.get("FA_CONSIGLIO") == "apri")
+        data["consiglio"] = fa_consiglio.summary(state)
+    except Exception as exc:
+        gaps["consiglio"] = f"{type(exc).__name__}: {exc}"[:240]
     site.mkdir(parents=True, exist_ok=True)
     return data
 

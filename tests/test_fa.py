@@ -371,6 +371,11 @@ Conto corrente 250,50 EUR
             self.assertEqual(K.maybe_open(st, data, date(2026, 12, 28)), "2026-12-28")
             sm = K.summary(st)
             self.assertEqual(sm["sessione"], "2026-12-28"); self.assertEqual(sm["stato"]["round"], 1)
+            (st / "consiglio" / "2026-12-28" / "r1_chatgpt.md").write_text(
+                "# R1\n```yaml\nproposte:\n  - id: chatgpt-1-1\n    titolo: Meno satelliti\n    priorita: alta\n```\n", encoding="utf-8")
+            sm = K.summary(st)
+            self.assertEqual(sm["contributi"]["1"]["chatgpt"]["proposte"][0]["titolo"], "Meno satelliti")
+            self.assertEqual(len(sm["archivio"]), 1)
 
     def test_tax_netting(self):
         import fa_advisor as A

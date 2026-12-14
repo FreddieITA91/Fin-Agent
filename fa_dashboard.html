@@ -68,6 +68,12 @@ svg.ch{width:100%;height:auto;display:block}svg.ch text{fill:var(--mute);font-si
 a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .pill{display:inline-flex;gap:6px;align-items:center;font-size:13px}
 .ai{white-space:pre-wrap;font-size:14px}
+.kround{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 18px}.kround>.card{margin:0}
+.kwho{display:flex;align-items:center;gap:8px;margin-bottom:6px}.kwho b{font-size:15px}.ktag{font-size:11px;padding:2px 8px;border-radius:10px;color:#fff}
+.kprop{border-left:3px solid var(--line);padding:4px 0 4px 10px;margin:6px 0;font-size:13.5px}.kprop.alta{border-color:#cf222e}.kprop.media{border-color:#bf8700}.kprop.bassa{border-color:#6e7781}
+.md h1,.md h2,.md h3,.md h4{font-size:15px;margin:12px 0 4px}.md p{margin:6px 0}.md ul{margin:4px 0 4px 18px;padding:0}.md pre{white-space:pre-wrap;font-size:12px;background:var(--soft,rgba(127,127,127,.08));padding:8px;border-radius:6px}
+.ksteps{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.ksteps span{font-size:12px;padding:4px 10px;border-radius:12px;border:1px solid var(--line)}.ksteps span.ok{background:#1a7f37;color:#fff;border-color:#1a7f37}.ksteps span.now{border-color:var(--acc);color:var(--acc);font-weight:600}
+@media (max-width:760px){.kround{grid-template-columns:1fr}}
 .brief li{margin:4px 0}.opn{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .opn .g{grid-column:1/-1;font-size:12px;color:var(--mute);font-weight:600;margin-top:6px}
 .opn div.o{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;display:flex;justify-content:space-between;gap:6px}
@@ -142,6 +148,7 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
     <button data-s="mercati">Mercati</button>
     <button data-s="confronto">Confronto</button>
     <button data-s="verifica">Verifica e metodo</button>
+    <button data-s="consiglio">Consiglio AI</button>
   </nav>
 </div></header>
 <main class="wrap">
@@ -149,6 +156,7 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
   <section id="mercati"></section>
   <section id="confronto"></section>
   <section id="verifica"></section>
+  <section id="consiglio"></section>
 </main>
 </div>
 <script>
@@ -207,16 +215,16 @@ function start(data){
   const rg = D.regime.etichetta;
   $("#regchip").innerHTML = `<span class="dec" style="background:${rg.startsWith("Propenso")?"#1a7f37":rg.startsWith("Avverso")?"#cf222e":"#6e7781"}">${esc(rg)}</span>`;
   document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.s));
-  const alias = k => ({oggi:"portafoglio", consulente:"portafoglio", scanner:"mercati", strumenti:"mercati", metodo:"verifica"})[k] || k;
+  const alias = k => ({oggi:"portafoglio", consulente:"portafoglio", scanner:"mercati", strumenti:"mercati", metodo:"verifica", consulenti:"consiglio", ai:"consiglio"})[k] || k;
   window.addEventListener("hashchange", () => { const k = alias(location.hash.slice(1)); if (k && document.getElementById(k)) show(k); });
-  const h = alias(location.hash.slice(1)); show(["portafoglio","mercati","confronto","verifica"].includes(h) ? h : "portafoglio");
+  const h = alias(location.hash.slice(1)); show(["portafoglio","mercati","confronto","verifica","consiglio"].includes(h) ? h : "portafoglio");
 }
 const rendered = {};
 function show(id){
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.s===id));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id===id));
   history.replaceState(null, "", "#"+id);
-  if (!rendered[id]) { ({portafoglio:principale, mercati, confronto, verifica:verificaMetodo})[id]($("#"+id)); rendered[id] = true; }
+  if (!rendered[id]) { ({portafoglio:principale, mercati, confronto, verifica:verificaMetodo, consiglio})[id]($("#"+id)); rendered[id] = true; }
 }
 
 
@@ -811,18 +819,63 @@ function ipsHTML(){
     ${li(`Fonte: ${esc(K.fonte||"")}.`)}
   </ul></div></div>`;
 }
-function consiglioHTML(){
-  const K = D.consiglio; if (!K) return `<h2>Consiglio delle AI</h2><p class="small">Nessuna sessione ancora: la prima si apre con il prossimo ciclo, poi ogni due settimane.</p>`;
-  const st = K.stato || {}, gh = D.repo_stato ? `https://github.com/${D.repo_stato}/tree/main/consiglio/${K.sessione}` : null;
-  const fase = st.fase==="chiusa" ? "chiusa" : st.fase==="finale" ? "passo finale di Claude Code (sintesi, collaudi, pull request)" : `dibattito, round ${st.round} di 3`;
-  const parts = (st.partecipanti||[]).map(p => `${esc(p)}: ${[1,2,3].map(r => K.contributi.includes(`r${r}_${p}.md`)?`R${r} ✓`:`R${r} –`).join(" ")}`).join(" · ");
-  return `<h2>Consiglio delle AI</h2><div class="card"><p class="small">Ogni due settimane Claude e ChatGPT esaminano strategia e risultati in 3 round (analisi indipendente, rielaborazione, confronto); poi Claude Code collauda le proposte condivise e apre pull request che approvi tu. Il motore resta senza AI.</p>
-    <p><b>Sessione del ${dday(K.sessione)}</b>: ${esc(fase)}${gh?` · <a href="${gh}" target="_blank" rel="noopener">apri su GitHub</a>`:""}<br><span class="small">${parts}</span></p>
-    ${(st.pull_request||[]).length?`<p class="small">Pull request da valutare: ${st.pull_request.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.split("/").slice(-3).join("/"))}</a>`).join(" · ")}</p>`:""}
-    ${K.sintesi?`<details class="fold"><summary>Sintesi della sessione</summary><div class="ai">${esc(K.sintesi)}</div></details>`:""}</div>`;
+const KWHO = {claude:["Claude","ricercatore quantitativo","#b35c2e"], chatgpt:["ChatGPT","risk manager, avvocato del passivo","#10a37f"]};
+const KROUND = {1:["Round 1 · analisi indipendente","Ognuno legge il fascicolo senza vedere l'altro."],2:["Round 2 · rielaborazione","Ognuno critica l'analisi dell'altro e rivede le proprie proposte."],3:["Round 3 · confronto e risoluzione","Elenco finale: accordo, accordo con modifiche o disaccordo su ogni proposta."]};
+function md(t){
+  const lines = esc(t||"").split("\n"); let h = "", list = false, pre = false;
+  const inl = x => x.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>");
+  for (const l of lines){
+    if (l.startsWith("```")) { if (list){h+="</ul>";list=false;} h += pre ? "</pre>" : "<pre>"; pre = !pre; continue; }
+    if (pre) { h += l+"\n"; continue; }
+    const hd = l.match(/^(#{1,4})\s+(.*)/), li = l.match(/^\s*[-*]\s+(.*)/);
+    if (li) { if (!list){h+="<ul>";list=true;} h += `<li>${inl(li[1])}</li>`; continue; }
+    if (list){h+="</ul>";list=false;}
+    if (hd) h += `<h${hd[1].length+1}>${inl(hd[2])}</h${hd[1].length+1}>`;
+    else if (l.trim()) h += `<p>${inl(l)}</p>`;
+  }
+  return h + (list?"</ul>":"") + (pre?"</pre>":"");
+}
+function kProps(ps){
+  if (!ps || !ps.length) return "";
+  return ps.map(p => `<div class="kprop ${esc((p.priorita||"").toLowerCase())}"><b>${esc(p.titolo||p.id)}</b> <span class="small">· ${esc(p.tipo||"")}${p.priorita?` · priorità ${esc(p.priorita)}`:""}</span>
+    ${p.effetto_atteso?`<div class="small">Effetto atteso: ${esc(p.effetto_atteso)}</div>`:""}${p.posizione_altri?`<div class="small">Posizione sugli altri: ${esc(p.posizione_altri)}</div>`:""}</div>`).join("");
+}
+function kSession(K){
+  const st = K.stato || {}, parts = st.partecipanti || ["claude","chatgpt"], gh = D.repo_stato ? `https://github.com/${D.repo_stato}/tree/main/consiglio/${K.sessione}` : null;
+  const step = st.fase==="chiusa" ? 5 : st.fase==="finale" ? 4 : (st.round||1);
+  const steps = ["Fascicolo","Round 1","Round 2","Round 3","Passo finale"].map((n,i) => `<span class="${i<step?"ok":i===step?"now":""}">${i<step?"✓ ":""}${n}</span>`).join("");
+  let h = `<div class="card"><p><b>Sessione del ${dday(K.sessione)}</b>${gh?` · <a href="${gh}" target="_blank" rel="noopener">file su GitHub</a>`:""}</p><div class="ksteps">${steps}</div>
+    ${st.note?`<p class="small">Note: ${esc(typeof st.note==="string"?st.note:JSON.stringify(st.note))}</p>`:""}</div>`;
+  for (const r of [1,2,3]){
+    const C = (K.contributi||{})[r] || {};
+    if (!Object.keys(C).length && r > (st.round||1)) continue;
+    h += `<h3>${KROUND[r][0]}</h3><p class="small">${KROUND[r][1]}</p><div class="kround">` + parts.map(w => {
+      const [nm, role, col] = KWHO[w] || [w,"",""], c = C[w];
+      return `<div class="card"><div class="kwho"><span class="ktag" style="background:${col||"#6e7781"}">${esc(nm)}</span><span class="small">${esc(role)}</span></div>
+        ${c ? `${kProps(c.proposte)}<details class="fold"><summary class="small"><b>▸ Leggi tutto il parere</b></summary><div class="md">${md((c.testo||"").replace(/```yaml[\s\S]*?```/g,""))}</div></details>` : `<p class="small">In attesa del contributo${r===(st.round||1)&&st.fase==="dibattito"?" (round in corso)":""}.</p>`}</div>`;
+    }).join("") + `</div>`;
+  }
+  h += `<h3>Risultato e passo finale di Claude Code</h3>`;
+  if (K.sintesi) {
+    h += `<div class="card">${(st.pull_request||[]).length?`<p><b>Pull request da valutare</b> (le approvi o respingi tu): ${st.pull_request.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.split("/").slice(-4).join("/"))}</a>`).join(" · ")}</p>`:`<p class="small">Nessuna pull request aperta in questa sessione.</p>`}
+      <div class="md">${md(K.sintesi)}</div></div>`;
+  } else {
+    const fin = Object.values((K.contributi||{})[3]||{}).flatMap(c => c.proposte||[]).filter(p => /parametro|regola|dato/.test(p.tipo||""));
+    h += `<div class="card"><p class="small">${st.fase==="finale"?"Il dibattito è chiuso: alla prossima esecuzione Claude Code":"Finiti i tre round, Claude Code"} scrive la sintesi, prende al massimo tre proposte condivise (parametri, regole, dati) in ordine di priorità, le implementa in un ramo separato, le collauda con le quattro prove contro le regole in uso e il passivo, e apre una pull request per ognuna con i numeri e l'esito («supera» o «non supera»). Le proposte su pagina e processo restano come lavoro suggerito. Nulla cambia nel motore finché non approvi.</p>
+      ${fin.length?`<p class="small"><b>Candidate dal round 3</b> (diventano lavoro solo se condivise da entrambi):</p>${kProps(fin)}`:""}</div>`;
+  }
+  return h;
+}
+function consiglio(el){
+  const K = D.consiglio;
+  let h = `<h2>Consiglio delle AI</h2><p class="small">Ogni due settimane due AI con ruoli opposti esaminano strategia e risultati del motore in tre round, poi Claude Code collauda le proposte condivise. Il motore resta senza AI: le modifiche arrivano solo come pull request che approvi tu.</p>`;
+  if (!K) { el.innerHTML = h + `<div class="card"><p>Nessuna sessione ancora: la prima si apre con il prossimo ciclo, poi ogni 14 giorni.</p></div>`; return; }
+  h += kSession(K);
+  if ((K.archivio||[]).length) h += `<h3>Sessioni precedenti</h3>` + K.archivio.map(a => `<details class="fold"><summary><b>▸ Sessione del ${dday(a.sessione)}</b> <span class="small">· ${esc((a.stato||{}).fase||"")}</span></summary>${kSession(a)}</details>`).join("");
+  el.innerHTML = h;
 }
 function verificaMetodo(el){
-  el.innerHTML = `${ipsHTML()}${consiglioHTML()}<div id="verifica-esito"></div>${D.studio_attivo?`<h2 style="margin-top:28px">Impostazione del motore attivo</h2>${studioHTML().replace(/^<h3>[^<]*<\/h3>/,"")}`:""}<h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;
+  el.innerHTML = `${ipsHTML()}<div id="verifica-esito"></div>${D.studio_attivo?`<h2 style="margin-top:28px">Impostazione del motore attivo</h2>${studioHTML().replace(/^<h3>[^<]*<\/h3>/,"")}`:""}<h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;
   verifica($("#verifica-esito")); metodo($("#metodo"));
 }
 

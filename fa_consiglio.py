@@ -121,19 +121,45 @@ def maybe_open(state: Path, data, today: date | None = None, force=False):
     return name
 
 
-def summary(state: Path):
-    """Ultima sessione per la pagina: stato, contributi presenti e sintesi (se c'è)."""
-    root = state / "consiglio"
-    sessions = sorted(p for p in root.glob("20??-??-??") if p.is_dir()) if root.exists() else []
-    if not sessions:
-        return None
-    d = sessions[-1]
+def proposals(text):
+    """Proposte dal blocco YAML di un contributo (lettura semplice: prima riga di ogni campo)."""
+    import re
+    m = re.search(r"```yaml\s*\n(.*?)```", text or "", re.S)
+    out, cur = [], None
+    for line in (m.group(1) if m else "").splitlines():
+        k = re.match(r"\s*-\s+id:\s*(.*)", line)
+        if k:
+            cur = dict(id=k.group(1).strip().strip("'\"")); out.append(cur); continue
+        kv = re.match(r"\s{2,}([a-z_]+):\s*(.*)", line)
+        if cur is not None and kv and kv.group(1) not in cur:
+            v = kv.group(2).strip().strip("'\"")
+            if v in ("|", ">", "|-", ">-"):
+                v = ""
+            cur[kv.group(1)] = v[:400]
+    return out
+
+
+def _session(d: Path):
     try:
         st = json.loads((d / "STATO.json").read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError):
         st = {}
-    files = sorted(p.name for p in d.glob("r[123]_*.md"))
+    contributi = {}
+    for f in sorted(d.glob("r[123]_*.md")):
+        r, who = f.stem.split("_", 1)
+        txt = f.read_text(encoding="utf-8")
+        contributi.setdefault(r[1], {})[who] = dict(testo=txt[:30000], proposte=proposals(txt))
     sint = d / "sintesi.md"
-    return dict(sessione=d.name, stato=st, contributi=files,
-                sintesi=sint.read_text(encoding="utf-8")[:20000] if sint.exists() else None,
-                sessioni=[p.name for p in sessions][-6:])
+    return dict(sessione=d.name, stato=st, contributi=contributi,
+                sintesi=sint.read_text(encoding="utf-8")[:30000] if sint.exists() else None)
+
+
+def summary(state: Path):
+    """Ultime sessioni per la pagina (la più recente per prima): stato, contributi round per round, sintesi."""
+    root = state / "consiglio"
+    sessions = sorted((p for p in root.glob("20??-??-??") if p.is_dir()), reverse=True) if root.exists() else []
+    if not sessions:
+        return None
+    out = _session(sessions[0])
+    out["archivio"] = [_session(d) for d in sessions[1:4]]
+    return out

@@ -493,7 +493,9 @@ def objective(m, risk, ref=None):
     con penalità se ribasso massimo o volatilità superano quanto tollerato dal profilo e per la rotazione.
     Con il passivo di riferimento (ref) il traguardo è batterlo: penalità se il ribasso massimo è peggiore
     del suo e se il motore vince meno del 60% delle finestre di 3 anni."""
-    lim = LIMITS[risk]
+    lim = dict(LIMITS[risk])
+    if ref is not None:  # il rischio dell'allocazione scelta (il passivo) è già accettato: si penalizza solo ciò che va oltre
+        lim = dict(dd=max(lim["dd"], abs(ref["dd"])), vol=max(lim["vol"], ref["vol"]))
     s = 0.5 * m["w3_med"] + 0.5 * m["w3_p10"]
     s -= 2.0 * max(0.0, abs(m["dd"]) - lim["dd"])
     s -= 1.0 * max(0.0, m["vol"] - lim["vol"])

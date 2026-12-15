@@ -115,6 +115,8 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .kverb h3{margin-top:2px}
 .kempty{text-align:center;color:var(--mute);padding:26px;border:1px dashed var(--line);border-radius:12px}
 @media (max-width:760px){.kmsg{max-width:100%}.kseats{grid-template-columns:1fr}.kvs{display:none}.kseat.chatgpt{flex-direction:row;text-align:left}.ktrack .st{width:54px;font-size:10px}}
+.kfun{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:13px;margin:5px 0}.kfun .meter{height:12px}.kfun .meter i{background:var(--kcl)}.kfun.chatgpt .meter i{background:var(--kgp)}
+.kes{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:4px;background:var(--chip);color:var(--mute);white-space:nowrap}.kes.ok{background:rgba(26,127,55,.16);color:var(--ok)}.kes.ko{background:rgba(207,34,46,.14);color:var(--ko)}.kes.wt{background:rgba(154,103,0,.16);color:var(--warn)}
 .kav.xs{width:20px;height:20px;font-size:9px;border-radius:6px;display:inline-grid;vertical-align:middle}
 .brief li{margin:4px 0}.opn{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .opn .g{grid-column:1/-1;font-size:12px;color:var(--mute);font-weight:600;margin-top:6px}
@@ -935,6 +937,22 @@ function kNotebook(K, parts){
   return `<p class="small">Tutte le proposte della sessione, nell'ultima versione (una proposta rivista in un round successivo mantiene lo stesso id). In basso le posizioni dell'altro partecipante dal round 3.</p>
     <div class="knotes">${notes.map(n => kNote(n.last.p, {hist:n.hist, others:n.others})).join("")}</div>`;
 }
+function kRegistro(R){
+  if (!R || !(R.voci||[]).length) return `<div class="kempty">Il registro si riempie con le proposte delle sessioni.</div>`;
+  const tappe = [["proposte","Proposte"],["condivise","Condivise"],["collaudate","Collaudate"],["superate","Superano le 4 prove"],["adottate","Adottate da te"]];
+  const ws = Object.keys(R.conti);
+  const tot = k => ws.reduce((a,w) => a + (R.conti[w][k]||0), 0), decise = tot("decise");
+  const kpi = tappe.map(([k,l]) => `<div class="kpi"><b>${tot(k)}</b><span>${l}</span></div>`).join("");
+  const fun = ws.map(w => { const c = R.conti[w], [nm] = KWHO[w] || [w], mx = Math.max(1, c.proposte);
+    return `<div class="card"><div class="kmeta">${kAv(w,"sm")}<b>${esc(nm)}</b><span>${c.decise} decise su ${c.proposte}${c.decise?` · tasso di successo ${nf(100*c.superate/c.decise,0)}%`:""}</span></div>
+      ${tappe.map(([k,l]) => `<div class="kfun ${esc(w)}"><span>${l}</span><span class="meter"><i style="width:${100*(c[k]||0)/mx}%"></i></span><b class="n">${c[k]||0}</b></div>`).join("")}</div>`; }).join("");
+  const cl = e => e==="supera" ? "ok" : /non supera|non condivisa/.test(e) ? "ko" : e==="in discussione" ? "wt" : "";
+  const rows = [...R.voci].reverse().filter(v => KV.who==="all" || v.autore===KV.who).map(v => `<tr><td>${dday(v.sessione)}</td><td>${kAv(v.autore,"xs")} <b>${esc(v.titolo)}</b><div class="small">${esc(v.id)} · ${esc(v.tipo||"")}${v.priorita?` · ${esc(v.priorita)}`:""}${v.nota?` · ${esc(v.nota)}`:""}</div></td>
+    <td><span class="kes ${cl(v.esito)}">${esc(v.esito)}</span></td><td>${v.adottata===true?'<span class="kes ok">adottata</span>':v.adottata===false?'<span class="kes ko">respinta</span>':"–"}</td><td>${v.pr?`<a href="${esc(v.pr)}" target="_blank" rel="noopener">PR</a>`:""}</td></tr>`).join("");
+  return `<p class="small">Quanto rende il consiglio: ogni proposta, da quando viene scritta a quando (forse) entra nel motore. ${R.sessioni} session${R.sessioni===1?"e":"i"}, ${decise} proposte con esito. ${decise<10?"<b>Numeri ancora indicativi</b>: servono 3-4 sessioni chiuse prima di decidere se cambiare il formato (più partecipanti, altri ruoli).":"Se poche proposte superano le prove, il limite sono i dati e non i punti di vista."}</p>
+    <div class="kpis">${kpi}</div><div class="grid2">${fun}</div>
+    <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Sessione</th><th>Proposta</th><th>Esito</th><th>Decisione</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 function kSession(K, archive){
   const st = K.stato || {}, parts = st.partecipanti || ["claude","chatgpt"], gh = D.repo_stato ? `https://github.com/${D.repo_stato}/tree/main/consiglio/${K.sessione}` : null;
   const cur = st.round || 1, step = st.fase==="chiusa" ? 5 : st.fase==="finale" ? 4 : cur, C = K.contributi || {};
@@ -954,10 +972,11 @@ function kSession(K, archive){
     <div class="ktrack">${track}</div>
     <div class="kseats">${seat(parts[0])}<span class="kvs">VS</span>${parts[1]?seat(parts[1]):""}</div>
     ${st.note?`<p class="small" style="margin:10px 0 0">Note: ${esc(typeof st.note==="string"?st.note:JSON.stringify(st.note))}</p>`:""}</div>`;
-  if (!archive) h += `<div class="kbar"><button data-kv="conv" class="${KV.view==="conv"?"on":""}">💬 Conversazione</button><button data-kv="notes" class="${KV.view==="notes"?"on":""}">📌 Appunti e proposte</button><button data-kv="verb" class="${KV.view==="verb"?"on":""}">📜 Verbale</button><span class="sep"></span>
+  if (!archive) h += `<div class="kbar"><button data-kv="conv" class="${KV.view==="conv"?"on":""}">💬 Conversazione</button><button data-kv="notes" class="${KV.view==="notes"?"on":""}">📌 Appunti e proposte</button><button data-kv="verb" class="${KV.view==="verb"?"on":""}">📜 Verbale</button><button data-kv="reg" class="${KV.view==="reg"?"on":""}">📊 Registro</button><span class="sep"></span>
     ${["all",...parts].map(w => `<button data-kw="${w}" class="${KV.who===w?"on":""}">${w==="all"?"Tutti":esc((KWHO[w]||[w])[0])}</button>`).join("")}</div>`;
   const view = archive ? "conv" : KV.view, who = archive ? "all" : KV.who, shown = parts.filter(w => who==="all" || w===who);
   if (view === "notes") return h + kNotebook(K, parts);
+  if (view === "reg") return h + kRegistro(K.registro);
   if (view === "conv") {
     let any = false;
     for (const r of [1,2,3]){

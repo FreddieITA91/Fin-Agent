@@ -162,8 +162,48 @@ def summary(state: Path):
         return None
     out = _session(sessions[0])
     out["archivio"] = [_session(d) for d in sessions[1:4]]
+    out["registro"] = registro(sessions)
     out["firma"] = _firma(out)
     return out
+
+
+def registro(sessions):
+    """Registro delle proposte di tutte le sessioni con il loro esito (da esiti.json, scritto nel passo finale).
+
+    Serve a misurare quanto rende il consiglio: quante proposte diventano condivise, collaudate, superano le
+    quattro prove e vengono adottate dal titolare, per partecipante.
+    """
+    voci = []
+    for d in sorted(sessions):
+        s = _session(d)
+        fase = (s["stato"] or {}).get("fase")
+        try:
+            esiti = {e.get("id"): e for e in json.loads((d / "esiti.json").read_text(encoding="utf-8")).get("proposte", [])}
+        except (FileNotFoundError, ValueError, AttributeError):
+            esiti = {}
+        ultime = {}
+        for r in sorted(s["contributi"]):
+            for c in s["contributi"][r].values():
+                for p in c.get("proposte", []):
+                    if p.get("id"):
+                        ultime[p["id"]] = dict(p, round=int(r))
+        for pid, p in ultime.items():
+            e = esiti.get(pid, {})
+            esito = e.get("esito") or ("in discussione" if fase in ("dibattito", "finale") else "senza esito")
+            voci.append(dict(sessione=d.name, id=pid, autore=pid.split("-")[0], titolo=p.get("titolo", pid),
+                             tipo=p.get("tipo"), priorita=p.get("priorita"), round=p["round"], esito=esito,
+                             condivisa=e.get("condivisa"), collaudata=e.get("collaudata"), pr=e.get("pr"),
+                             adottata=e.get("adottata"), nota=e.get("nota")))
+    conti = {}
+    for v in voci:
+        c = conti.setdefault(v["autore"], dict(proposte=0, decise=0, condivise=0, collaudate=0, superate=0, adottate=0))
+        c["proposte"] += 1
+        c["decise"] += v["esito"] not in ("in discussione", "senza esito")
+        c["condivise"] += bool(v["condivisa"])
+        c["collaudate"] += bool(v["collaudata"])
+        c["superate"] += v["esito"] == "supera"
+        c["adottate"] += v["adottata"] is True
+    return dict(voci=voci, conti=conti, sessioni=len(sessions))
 
 
 def _firma(summary_):

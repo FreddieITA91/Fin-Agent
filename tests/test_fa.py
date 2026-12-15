@@ -440,6 +440,12 @@ Conto corrente 250,50 EUR
             self.assertEqual(K.summary(st)["firma"], sm["firma"])               # stabile senza modifiche
             (st / "consiglio" / "2026-12-28" / "r1_claude.md").write_text("# R1\n## Sintesi\nok\n", encoding="utf-8")
             self.assertNotEqual(K.summary(st)["firma"], sm["firma"])            # cambia a ogni contributo
+            reg = K.summary(st)["registro"]
+            self.assertEqual(reg["voci"][0]["esito"], "in discussione")
+            (st / "consiglio" / "2026-12-28" / "esiti.json").write_text(json.dumps({"proposte": [dict(
+                id="chatgpt-1-1", condivisa=True, collaudata=True, esito="supera", pr="https://x/1", adottata=True)]}), encoding="utf-8")
+            c = K.summary(st)["registro"]["conti"]["chatgpt"]
+            self.assertEqual((c["proposte"], c["condivise"], c["superate"], c["adottate"]), (1, 1, 1, 1))
 
     def test_consiglio_refresh_page(self):
         import fa_consiglio as K, fa_page, gzip, tempfile, os

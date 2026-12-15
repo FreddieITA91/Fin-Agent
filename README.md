@@ -103,3 +103,6 @@ Il workflow `consiglio-pagina.yml` controlla ogni mezz'ora i file del consiglio 
 round avanzato, sintesi), ripubblica la pagina sostituendo solo il tab «Consiglio AI» (`python3 fa_consiglio.py --state
 state --site site --url <pagina>`), senza rifare il ciclo. Nel tab: sala del consiglio con avanzamento dei round,
 conversazione round per round, appunti con tutte le proposte e posizioni dei partecipanti, verbale finale.
+Registro delle proposte (vista «Registro»): per ogni proposta di ogni sessione l'esito dal passo finale
+(`esiti.json`: condivisa, collaudata, supera/non supera, pull request, adottata) e per partecipante il percorso
+proposte → condivise → collaudate → superano le quattro prove → adottate. Tetto: 3 proposte a testa per round.

@@ -77,7 +77,9 @@ La pagina ha quattro schede: «Portafoglio» (posizioni, obiettivo del consulent
 
 Prezzi medi e date di acquisto si ricavano in automatico dall'esportazione delle operazioni di Trade Republic (CSV) caricata in `estratti/`: `fa_movimenti.py` ricostruisce quantità e costo medio ponderato in euro (commissioni incluse; vendite, frazionamenti, quote gratuite, trasferimenti), li usa solo dove la quantità coincide con l'ultimo estratto PDF, scrive `config/carico.json` (solo dati per ISIN) e cancella il CSV. In alternativa, o per correggere, il prezzo medio si inserisce a mano. Nella scheda «Portafoglio» → «Prezzi medi di carico» si scrivono i prezzi medi in euro mostrati da Trade Republic, si copia il testo generato e lo si incolla in `config/prezzi_medi.json` del repository privato (`{"ISIN": prezzo}`): il ciclo li usa per risultato e imposte del piano, anche dopo le importazioni successive.
 
-Ogni ciclo salva in `storico/ultimo_ciclo.json` modello, giudizi rilevanti e ordini: la scheda «Consulente» mostra le novità rispetto al ciclo del giorno precedente. Il piano confronta anche, sugli ultimi anni, passaggio al modello subito, in fasi o nessun cambiamento.
+**Una sola decisione per strumento.** Per ciò che è posseduto o nel modello vale solo il campo `decisione` del consulente (Compra, Aumenta, Tieni, Riduci, Vendi tutto, con la fase del piano): lo usano tabella, dettaglio, novità, allerte, «Mercati» e «Confronto». Il giudizio di `fa_decision.py` guarda lo strumento da solo: resta nel registro e nella verifica, e nella pagina compare come voto (forte, neutra, debole) senza verbi operativi.
+
+Ogni ciclo salva in `storico/ultimo_ciclo.json` modello, decisioni, giudizi rilevanti e ordini: la scheda «Portafoglio» mostra le novità rispetto al ciclo del giorno precedente, una riga per strumento. Un giudizio che cambia senza cambiare la decisione non è una novità. Il piano confronta anche, sugli ultimi anni, passaggio al modello subito, in fasi o nessun cambiamento.
 
 ## Obiettivo del motore e come è misurato
 

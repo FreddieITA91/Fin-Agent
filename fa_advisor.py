@@ -306,6 +306,22 @@ def tax_netting(orders, picks, held, meta, profile, fee, today):
                 in_scadenza=expiring, raccolta=harvest, plusvalenze_azioni_scoperte=round(max(0.0, uncovered), 2))
 
 
+def final_decision(azione, in_model, order=None):
+    """La decisione unica per uno strumento posseduto o nel modello: è l'unica indicazione operativa che pagina,
+    novità e allerte mostrano. Il giudizio del motore decisionale (strumento da solo) resta una misura interna."""
+    if not in_model:
+        code, label = ("tieni", "Tieni, non aumentare") if azione.startswith("Tenere") else ("vendi", "Vendi tutto")
+    elif azione.startswith("Acquistare"):
+        code, label = "compra", "Compra"
+    elif azione.startswith("Aumentare"):
+        code, label = "compra", "Aumenta"
+    elif azione.startswith("Ridurre"):
+        code, label = "vendi", "Riduci"
+    else:
+        code, label = "tieni", "Tieni"
+    return dict(codice=code, etichetta=label, fase=order["fase"] if order else None, quando=order["quando"] if order else None)
+
+
 def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
     """Piano di passaggio dal portafoglio attuale al modello, come lo imposterebbe un consulente:
     - fase 1 (subito): si esce da ciò che il motore boccia o che ha perso la tendenza; si compra con la liquidità
@@ -710,7 +726,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
             sat_vs.append(dict(t=x["t"], nome=x["nome"], r12=rx, base=core[0]["t"], base_r12=base_r,
                                batte=None if rx is None or base_r is None else rx > base_r))
         for x in sats:
-            pick(x, "Satellite", sat_w[x["t"]], f"giudizio {x['giudizio']} con punteggio {x['punteggio']:.0f}, {x['gruppo'].lower()}")
+            pick(x, "Satellite", sat_w[x["t"]], f"tra gli strumenti più forti fuori dalla base: punteggio {x['punteggio']:.0f}, {x['gruppo'].lower()}")
     elif eq_w > 0:
         cash_left += eq_w
 
@@ -757,14 +773,12 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
         elif x is None:
             act = "Tenere senza aumentare"
         elif same:
-            act = f"Spostare gradualmente su {same['t']}"
+            act = f"Spostare su {same['t']}"
         elif g in ("Alleggerisci", "Evita", "Non adatto"):
-            act = "Ridurre gradualmente"
+            act = "Vendere"
         else:
             act = "Tenere senza aumentare"
-        good = g in ("Compra", "Accumula", "Mantieni")
-        spiegazione = (f"Giudizio del singolo strumento «{g}» ({(x or {}).get('punteggio', 0):.0f}), ma il consulente non lo tiene nel modello: {why}."
-                       if good else f"{why[0].upper()}{why[1:]}." if why else "")
+        spiegazione = f"{why[0].upper()}{why[1:]}." if why else ""
         cmp_t = same["t"] if same else next((p["t"] for p in picks if p["ruolo"] == "Base azionaria"), None)
 
         def ret12(tt):
@@ -791,6 +805,13 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
     from datetime import date
     piano = transition_plan(picks, out_model, held, meta, profile, par, (port or {}).get("liquidita", 0.0) if port else capital,
                             today or date.today())
+    first = {}
+    for f in (piano or {}).get("fasi", []):
+        for o in f["ordini"]:
+            first.setdefault(o["t"], dict(fase=f["fase"], quando=f["quando"]))
+    for coll, inside in ((picks, True), (out_model, False)):
+        for o in coll:
+            o["decisione"] = final_decision(o["azione"], inside, first.get(o["t"]))
     if piano and port and port.get("totale"):
         cur_w = {p["t"]: p["valore"] / port["totale"] for p in port.get("posizioni", [])}
         cur_w["_cash"] = (port.get("liquidita") or 0) / port["totale"]

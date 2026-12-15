@@ -306,6 +306,22 @@ def tax_netting(orders, picks, held, meta, profile, fee, today):
                 in_scadenza=expiring, raccolta=harvest, plusvalenze_azioni_scoperte=round(max(0.0, uncovered), 2))
 
 
+def final_decision(azione, in_model, order=None):
+    """La decisione unica per uno strumento posseduto o nel modello: è l'unica indicazione operativa che pagina,
+    novità e allerte mostrano. Il giudizio del motore decisionale (strumento da solo) resta una misura interna."""
+    if not in_model:
+        code, label = ("tieni", "Tieni, non aumentare") if azione.startswith("Tenere") else ("vendi", "Vendi tutto")
+    elif azione.startswith("Acquistare"):
+        code, label = "compra", "Compra"
+    elif azione.startswith("Aumentare"):
+        code, label = "compra", "Aumenta"
+    elif azione.startswith("Ridurre"):
+        code, label = "vendi", "Riduci"
+    else:
+        code, label = "tieni", "Tieni"
+    return dict(codice=code, etichetta=label, fase=order["fase"] if order else None, quando=order["quando"] if order else None)
+
+
 def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
     """Piano di passaggio dal portafoglio attuale al modello, come lo imposterebbe un consulente:
     - fase 1 (subito): si esce da ciò che il motore boccia o che ha perso la tendenza; si compra con la liquidità
@@ -467,7 +483,7 @@ def risk_check(stats, port, limits):
     return out
 
 
-def build(results, series, meta, profile, target, regime, port=None, today=None):
+def build(results, series, meta, profile, target, regime, port=None, today=None, uscenti=()):
     """Portafoglio modello: pochi strumenti, ciascuno con un ruolo, pesi coerenti con l'allocazione del profilo.
 
     Regole (dichiarate anche nella pagina):
@@ -620,6 +636,11 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
         best = max(x["punteggio"] for x in core_c)
         cost = lambda x: ((x["fondamentali"] or {}).get("costo_annuo") or 0.5, -((x["fondamentali"] or {}).get("patrimonio") or 0))
         pool = sorted([x for x in core_c if x["punteggio"] >= best - 8], key=lambda x: (x["t"] not in held, cost(x)))
+        # la base del modello resta la stessa (nello stress test è fissa): cambiarla per pochi punti di punteggio
+        # vorrebbe dire vendere la posizione più grande. Si cambia solo con giudizio negativo.
+        kept = sorted([x for x in core_c if x["t"] in uscenti and x["giudizio"] not in ("Vendi", "Evita", "Non adatto")],
+                      key=lambda x: (x["t"] not in held, cost(x)))
+        pool = kept + [x for x in pool if x not in kept]
         core = [pool[0]]
         max_div = profile.get("max_peso_fondo_diversificato", 0.5)
         # satelliti
@@ -644,7 +665,12 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
             if x["t"] in held:  # isteresi: chi è già dentro resta finché la forza non scende sotto la soglia d'uscita
                 return x["giudizio"] not in ("Vendi", "Evita", "Non adatto") and (x.get("forza_relativa") or 0) >= exit_at and x["punteggio"] >= 54
             return x["giudizio"] in ("Compra", "Accumula") and (x.get("forza_relativa") or 0) >= par["ingresso"]
-        sat_pool = sorted([x for x in eq if eligible(x)], key=lambda x: -rank(x))
+        # conferma: un satellite già nel modello resta finché supera le soglie, come nello stress test (weights_at), e non
+        # viene scalzato da uno sfidante pari o appena migliore. `margine_conferma` (punti di merito) allenta la regola.
+        margin = profile.get("margine_conferma")
+        margin = math.inf if margin is None else float(margin)
+        merit = lambda x: rank(x) + (margin if x["t"] in uscenti else 0)
+        sat_pool = sorted([x for x in eq if eligible(x)], key=lambda x: (-merit(x), -rank(x)))
         for x in eq:  # per le posizioni attuali escluse, il motivo esplicito
             if x["t"] not in held or x in sat_pool or x in core_c:
                 continue
@@ -663,12 +689,12 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
         sectors = set()
         for x in sat_pool:
             if len(sats) >= n_sat:
-                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=f"posti satellite esauriti: {', '.join(y['t'] for y in sats)} hanno merito maggiore"))
+                discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=f"posti satellite esauriti: {', '.join(y['t'] for y in sats)} " + ("sono già nel modello o hanno merito maggiore" if any(y['t'] in uscenti for y in sats) else "hanno merito maggiore")))
                 continue
             if x["settore"] and x["settore"] in sectors:
                 holder = next(y for y in sats if y["settore"] == x["settore"])
                 discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"],
-                                      motivo=f"settore {x['settore'].lower()} già rappresentato da {holder['t']} (merito {rank(holder):.0f} contro {rank(x):.0f}; il modello tiene un satellite per settore)"))
+                                      motivo=f"settore {x['settore'].lower()} già rappresentato da {holder['t']} ({'già nel modello, resta finché supera le soglie' if holder['t'] in uscenti else f'merito {rank(holder):.0f} contro {rank(x):.0f}'}; il modello tiene un satellite per settore)"))
                 continue
             rc = rets.corr(core[0]["t"], x["t"])
             if rc > 0.92:
@@ -700,8 +726,8 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
                        f"; unica base: sotto {split_min:,.0f} € di capitale (posizioni più liquidità) una seconda base di un altro emittente costerebbe più di quanto protegge".replace(",", ".")
                        if core_w > max_div and capital < split_min else "") if i == 0 else
                    f"seconda base di un altro emittente: nessun fondo oltre il {max_div * 100:.0f}% del portafoglio")
-            if x["t"] in held and i == 0:
-                why = "ETF azionario mondiale già in portafoglio: resta la base" + (
+            if (x["t"] in held or x["t"] in uscenti) and i == 0:
+                why = f"ETF azionario mondiale già {'in portafoglio' if x['t'] in held else 'base del modello'}: resta la base" + (
                     f"; unica base sotto {split_min:,.0f} € di capitale (posizioni più liquidità)".replace(",", ".") if core_w > max_div and capital < split_min else "")
             pick(x, "Base azionaria", core_w / len(core), why)
         sat_vs = []
@@ -710,7 +736,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
             sat_vs.append(dict(t=x["t"], nome=x["nome"], r12=rx, base=core[0]["t"], base_r12=base_r,
                                batte=None if rx is None or base_r is None else rx > base_r))
         for x in sats:
-            pick(x, "Satellite", sat_w[x["t"]], f"giudizio {x['giudizio']} con punteggio {x['punteggio']:.0f}, {x['gruppo'].lower()}")
+            pick(x, "Satellite", sat_w[x["t"]], f"tra gli strumenti più forti fuori dalla base: punteggio {x['punteggio']:.0f}, {x['gruppo'].lower()}")
     elif eq_w > 0:
         cash_left += eq_w
 
@@ -757,14 +783,12 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
         elif x is None:
             act = "Tenere senza aumentare"
         elif same:
-            act = f"Spostare gradualmente su {same['t']}"
+            act = f"Spostare su {same['t']}"
         elif g in ("Alleggerisci", "Evita", "Non adatto"):
-            act = "Ridurre gradualmente"
+            act = "Vendere"
         else:
             act = "Tenere senza aumentare"
-        good = g in ("Compra", "Accumula", "Mantieni")
-        spiegazione = (f"Giudizio del singolo strumento «{g}» ({(x or {}).get('punteggio', 0):.0f}), ma il consulente non lo tiene nel modello: {why}."
-                       if good else f"{why[0].upper()}{why[1:]}." if why else "")
+        spiegazione = f"{why[0].upper()}{why[1:]}." if why else ""
         cmp_t = same["t"] if same else next((p["t"] for p in picks if p["ruolo"] == "Base azionaria"), None)
 
         def ret12(tt):
@@ -791,6 +815,13 @@ def build(results, series, meta, profile, target, regime, port=None, today=None)
     from datetime import date
     piano = transition_plan(picks, out_model, held, meta, profile, par, (port or {}).get("liquidita", 0.0) if port else capital,
                             today or date.today())
+    first = {}
+    for f in (piano or {}).get("fasi", []):
+        for o in f["ordini"]:
+            first.setdefault(o["t"], dict(fase=f["fase"], quando=f["quando"]))
+    for coll, inside in ((picks, True), (out_model, False)):
+        for o in coll:
+            o["decisione"] = final_decision(o["azione"], inside, first.get(o["t"]))
     if piano and port and port.get("totale"):
         cur_w = {p["t"]: p["valore"] / port["totale"] for p in port.get("posizioni", [])}
         cur_w["_cash"] = (port.get("liquidita") or 0) / port["totale"]

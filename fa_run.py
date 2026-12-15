@@ -147,10 +147,14 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                 p["alternativa"] = x["alternativa"]
                 p["livelli"] = x["livelli"]
     Adv.TUNING_PATH = tuning_path(state)
-    advice = Adv.build(results, series, meta, profile, target, reg, port, now.date())
+    last = (load_json(state / "storico" / "ultimo_ciclo.json", None) or {}).get("attuale") or {}
+    uscenti = {t for t, p in (last.get("modello") or {}).items() if p.get("ruolo") in ("Satellite", "Base azionaria")}
+    advice = Adv.build(results, series, meta, profile, target, reg, port, now.date(), uscenti=uscenti)
     roles = {p["t"]: p["ruolo"] for p in advice["portafoglio"]}
+    final = {o["t"]: o["decisione"] for o in advice["portafoglio"] + advice["fuori_modello"]}
     for x in results:
         x["consulente"] = roles.get(x["t"])
+        x["decisione"] = final.get(x["t"])  # vale più del giudizio: None se lo strumento è solo in osservazione
     isin = lambda t: (meta.get(t) or {}).get("isin")
     for coll in (results, advice["portafoglio"], advice["fuori_modello"], advice["scartati"],
                  [o for f in (advice.get("piano") or {}).get("fasi", []) for o in f["ordini"]],
@@ -228,13 +232,16 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
 
 
 def novita(path, today, advice, results, reg, stamp=None):
-    """Confronto con il ciclo precedente (di un altro giorno): modello, giudizi rilevanti, ordini, regime.
+    """Confronto con il ciclo precedente (di un altro giorno): modello, decisioni, ordini, regime; una voce per strumento.
+    Per ciò che è posseduto o nel modello conta solo la decisione del consulente: se il giudizio dello strumento da solo
+    cambia ma la decisione no, non è una novità. Il giudizio si confronta solo per gli strumenti in osservazione.
     Lo stato di oggi si salva in storico/ultimo_ciclo.json; rieseguire il ciclo lo stesso giorno
     confronta sempre con l'ultimo giorno diverso."""
     rel = {x["t"] for x in results if x["in_portafoglio"] or x.get("consulente") or x["giudizio"] == "Compra"}
     now = dict(data=today, regime=reg["etichetta"],
                modello={p["t"]: dict(peso=p["peso"], ruolo=p["ruolo"], nome=p["nome"]) for p in advice["portafoglio"]},
                giudizi={x["t"]: [x["giudizio"], x["nome"]] for x in results if x["t"] in rel},
+               decisioni={o["t"]: dict(o["decisione"], nome=o["nome"]) for o in advice["portafoglio"] + advice["fuori_modello"]},
                ordini=sorted(f"{o['tipo']}|{o['t']}" for f in (advice.get("piano") or {}).get("fasi", [])[:1] for o in f["ordini"]))
     saved = load_json(path, None) or {}
     prev = saved.get("precedente") if saved.get("attuale", {}).get("data") == today else saved.get("attuale")
@@ -243,19 +250,37 @@ def novita(path, today, advice, results, reg, stamp=None):
     if not prev:
         return None
     pm, nm = prev.get("modello", {}), now["modello"]
-    items = []
-    for t in nm.keys() - pm.keys():
-        items.append(dict(tipo="entra", t=t, nome=nm[t]["nome"], testo=f"entra nel modello come {nm[t]['ruolo'].lower()} ({nm[t]['peso'] * 100:.0f}%)"))
-    for t in pm.keys() - nm.keys():
-        items.append(dict(tipo="esce", t=t, nome=pm[t]["nome"], testo="esce dal modello"))
-    for t in nm.keys() & pm.keys():
+    voci = {}
+
+    def add(tipo, t, nome, testo):
+        if t in voci:
+            voci[t]["testo"] += "; " + testo
+        else:
+            voci[t] = dict(tipo=tipo, t=t, nome=nome, testo=testo)
+
+    def label(d):
+        return f"«{d['etichetta']}»" + (f" ({d['quando'][0].lower()}{d['quando'][1:]})" if d.get("quando") else "")
+    for t in sorted(nm.keys() - pm.keys()):
+        add("entra", t, nm[t]["nome"], f"entra nel modello come {nm[t]['ruolo'].lower()} ({nm[t]['peso'] * 100:.0f}%)")
+    for t in sorted(pm.keys() - nm.keys()):
+        add("esce", t, pm[t]["nome"], "esce dal modello")
+    for t in sorted(nm.keys() & pm.keys()):
         d = nm[t]["peso"] - pm[t]["peso"]
         if abs(d) >= 0.02:
-            items.append(dict(tipo="peso", t=t, nome=nm[t]["nome"], testo=f"peso {pm[t]['peso'] * 100:.0f}% → {nm[t]['peso'] * 100:.0f}%"))
+            add("peso", t, nm[t]["nome"], f"peso {pm[t]['peso'] * 100:.0f}% → {nm[t]['peso'] * 100:.0f}%")
+    nd, pd = now["decisioni"], prev.get("decisioni") or {}
+    for t, d in nd.items():
+        old = pd.get(t)
+        # la fase conta solo per le vendite: quella degli acquisti si sposta con la liquidità disponibile
+        if old and (old["etichetta"] != d["etichetta"] or (d["codice"] == "vendi" and old.get("fase") != d.get("fase"))):
+            add("decisione", t, d["nome"], f"decisione {label(old)} → {label(d)}")
+        elif not old and t in voci:  # entra ora, o il ciclo precedente non salvava ancora le decisioni
+            add("decisione", t, d["nome"], f"decisione {label(d)}")
     pg = prev.get("giudizi", {})
     for t, (g, nome) in now["giudizi"].items():
-        if t in pg and pg[t][0] != g:
-            items.append(dict(tipo="giudizio", t=t, nome=nome, testo=f"giudizio {pg[t][0]} → {g}"))
+        if t in pg and pg[t][0] != g and t not in nd:
+            add("giudizio", t, nome, f"in osservazione, giudizio {pg[t][0]} → {g}")
+    items = list(voci.values())
     new_orders = sorted(set(now["ordini"]) - set(prev.get("ordini", [])))
     return dict(dal=prev["data"], regime=[prev.get("regime"), now["regime"]] if prev.get("regime") != now["regime"] else None,
                 voci=items[:40], ordini_nuovi=[dict(tipo=o.split("|")[0], t=o.split("|")[1]) for o in new_orders])
@@ -314,7 +339,9 @@ def build_alerts(results, port, series=None):
         tm = x["tecnico"]
         held = x["in_portafoglio"]
         if held and x["giudizio"] in ("Vendi", "Alleggerisci"):
-            out.append(dict(livello="alto", t=x["t"], testo=f"{x['nome']}: giudizio {x['giudizio']} (punteggio {x['punteggio']:.0f})"))
+            d = x.get("decisione")
+            out.append(dict(livello="alto", t=x["t"], testo=f"{x['nome']}: da controllare, {x.get('motivo') or 'punteggio %.0f' % x['punteggio']}"
+                            + (f"; decisione: {d['etichetta']}" if d else "")))
         if tm["r1s"] is not None and abs(tm["r1s"]) > max(0.07, 2.5 * tm["vol60"] * math.sqrt(5 / 252)):
             out.append(dict(livello="alto" if held else "medio", t=x["t"],
                             testo=f"{x['nome']}: movimento anomalo in una settimana {pct(tm['r1s'])}"))

@@ -27,7 +27,7 @@ def _compact_instrument(x):
     return dict(t=x["t"], nome=x.get("nome"), isin=x.get("isin"), classe=x.get("classe"), gruppo=x.get("gruppo"),
                 giudizio=x.get("giudizio"), punteggio=x.get("punteggio"), opportunita=x.get("opportunita"),
                 salute=x.get("salute"), adeguatezza=x.get("adeguatezza"), forza_relativa=x.get("forza_relativa"),
-                in_portafoglio=x.get("in_portafoglio"), consulente=x.get("consulente"),
+                in_portafoglio=x.get("in_portafoglio"), consulente=x.get("consulente"), decisione=x.get("decisione"),
                 r1m=tm.get("r1m"), r6m=tm.get("r6m"), r12m=tm.get("r12m"), vol1a=tm.get("vol1a"),
                 dd_max_1a=tm.get("dd_max_1a"), dal_massimo=tm.get("dal_massimo"),
                 pe_fwd=f.get("pe_fwd"), costo_annuo=f.get("costo_annuo"),

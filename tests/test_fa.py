@@ -296,7 +296,7 @@ class Advisor(unittest.TestCase):
         picks = [dict(t="CORE", nome="c", ruolo="Base azionaria", classe="ETF azionario", differenza=3000.0, azione="Aumentare in 3 tranche mensili", fascia=None),
                  dict(t="BOND", nome="b", ruolo="Obbligazioni", classe="ETF obbligazionario", differenza=1000.0, azione="Acquistare", fascia=None)]
         out = [dict(t="BAD", nome="x", valore=1500.0, giudizio="Vendi", azione="Vendere", motivo="giudizio Vendi"),
-               dict(t="GOOD", nome="y", valore=1000.0, giudizio="Accumula", azione="Spostare gradualmente su CORE", motivo="posti esauriti"),
+               dict(t="GOOD", nome="y", valore=1000.0, giudizio="Accumula", azione="Spostare su CORE", motivo="posti esauriti"),
                dict(t="NEW", nome="z", valore=300.0, giudizio=None, azione="Tenere senza aumentare", motivo="storico breve")]
         held = {"BAD": dict(valore=1500.0, costo=1000.0), "GOOD": dict(valore=1000.0)}
         plan = self.adv.transition_plan(picks, out, held, {"BAD": dict(classe="Azione")}, dict(importo_minimo_eur=1000), {}, 1500.0, date(2026, 12, 11))
@@ -305,6 +305,67 @@ class Advisor(unittest.TestCase):
         bad = next(o for f in plan["fasi"] for o in f["ordini"] if o["t"] == "BAD")
         self.assertEqual(bad["imposta"], 130.0)                          # 26% di 500 di plusvalenza
         self.assertGreaterEqual(plan["liquidita_residua"], -1)          # gli acquisti non superano le risorse
+
+    def test_final_decision_is_unique_and_drives_news(self):
+        import fa_run as R
+        held = [dict(t="FIN", nome="FIN", macro="Azioni", settore="Finanza", valore=600.0, peso=0.3, costo=650.0),
+                dict(t="CORE1", nome="CORE1", macro="Azioni", settore="", valore=1400.0, peso=0.7, costo=1300.0)]
+        fin = next(x for x in self.results if x["t"] == "FIN")
+        fin["tecnico"]["sma200"] = fin["prezzo"] * 1.1   # sotto la media a 200: fuori dal modello qualunque sia il giudizio
+        profile = dict(self.adv.DEFAULT_PROFILE, forza_ingresso=60, numero_satelliti=5, quota_satellite=0.3, capitale_eur=20000, filtro_trend=True)
+        for x in self.results:
+            x["in_portafoglio"] = x["t"] in ("FIN", "CORE1")
+
+        def cycle(path, day, g, s):
+            fin.update(giudizio=g, punteggio=s)
+            adv = self.adv.build(self.results, self.series, self.meta, profile, self.adv.target_allocation(profile), dict(etichetta="Neutrale"),
+                                 dict(posizioni=held, liquidita=18000.0, totale=20000.0), date(2026, 12, 14))
+            return adv, R.novita(path, day, adv, self.results, dict(etichetta="Neutrale"))
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "c.json"
+            cycle(f, "2026-12-14", "Alleggerisci", 49.0)
+            adv, news = cycle(f, "2026-12-15", "Mantieni", 51.0)
+            d = next(o for o in adv["fuori_modello"] if o["t"] == "FIN")
+            self.assertEqual((d["decisione"]["etichetta"], d["decisione"]["fase"]), ("Vendi tutto", 1))
+            self.assertNotIn("Mantieni", d["motivo"])
+            self.assertEqual([v for v in news["voci"] if v["t"] == "FIN"], [])   # il giudizio cambia, la decisione no
+            saved = json.loads(f.read_text(encoding="utf-8"))
+            saved["attuale"]["decisioni"]["FIN"].update(etichetta="Tieni", codice="tieni", fase=None, quando=None)
+            f.write_text(json.dumps(saved), encoding="utf-8")
+            _, news = cycle(f, "2026-12-16", "Mantieni", 51.0)
+            self.assertEqual([v["testo"] for v in news["voci"] if v["t"] == "FIN"], ["decisione «Tieni» → «Vendi tutto» (subito)"])
+            # stato salvato dalla versione precedente, senza decisioni: nessun errore e nessun giudizio contrastante
+            del saved["attuale"]["decisioni"]
+            saved["attuale"]["giudizi"]["FIN"] = ["Alleggerisci", "FIN"]
+            f.write_text(json.dumps(saved), encoding="utf-8")
+            _, news = cycle(f, "2026-12-17", "Mantieni", 51.0)
+            self.assertEqual([v for v in news["voci"] if v["t"] == "FIN"], [])
+
+    def test_satellite_in_model_is_not_replaced_by_a_tie(self):
+        prof = dict(self.adv.DEFAULT_PROFILE, forza_ingresso=60, numero_satelliti=5, quota_satellite=0.3, capitale_eur=60000)
+        tech = {x["t"]: x for x in self.results if x["settore"] == "Tecnologia"}
+
+        def sats(a, b, uscenti, **extra):
+            tech["TECH1"].update(punteggio=a, forza_relativa=90)
+            tech["TECH2"].update(punteggio=b, forza_relativa=90)
+            out = self.adv.build(self.results, self.series, self.meta, dict(prof, **extra), self.adv.target_allocation(prof),
+                                 dict(etichetta="Neutrale"), uscenti=uscenti)
+            return {p["t"] for p in out["portafoglio"]} & set(tech)
+        self.assertEqual(sats(80.0, 80.1, set()), {"TECH2"})
+        self.assertEqual(sats(80.0, 80.1, {"TECH1"}), {"TECH1"})                        # chi è nel modello resta
+        self.assertEqual(sats(80.0, 88.0, {"TECH1"}, margine_conferma=5), {"TECH2"})    # con un margine, lo sfidante netto entra
+        self.assertEqual(sats(80.0, 83.0, {"TECH1"}, margine_conferma=5), {"TECH1"})
+        core = {x["t"]: x for x in self.results if x["diversificato"] and x["area"] == "Mondo" and x["classe"] == "ETF azionario"}
+        core["CORE1"]["punteggio"], core["CORE2"]["punteggio"] = 60, 90                 # oltre gli 8 punti di distanza dal migliore
+
+        def base(uscenti):
+            out = self.adv.build(self.results, self.series, self.meta, prof, self.adv.target_allocation(prof), dict(etichetta="Neutrale"), uscenti=uscenti)
+            return next(p["t"] for p in out["portafoglio"] if p["ruolo"] == "Base azionaria")
+        self.assertEqual((base(set()), base({"CORE1"})), ("CORE2", "CORE1"))             # la base non si vende per un punteggio
+        core["CORE1"]["giudizio"] = "Vendi"
+        self.assertEqual(base({"CORE1"}), "CORE2")
+        tech["TECH1"]["giudizio"] = "Osserva"                                           # soglie non più superate: esce
+        self.assertEqual(sats(80.0, 80.1, {"TECH1"}), {"TECH2"})
 
     def test_buy_range(self):
         tm = dict(prezzo=100.0, vol60=0.2, vol1a=0.2, sma50=95.0)

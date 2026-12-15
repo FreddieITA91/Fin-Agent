@@ -341,6 +341,32 @@ class Advisor(unittest.TestCase):
             _, news = cycle(f, "2026-12-17", "Mantieni", 51.0)
             self.assertEqual([v for v in news["voci"] if v["t"] == "FIN"], [])
 
+    def test_satellite_in_model_is_not_replaced_by_a_tie(self):
+        prof = dict(self.adv.DEFAULT_PROFILE, forza_ingresso=60, numero_satelliti=5, quota_satellite=0.3, capitale_eur=60000)
+        tech = {x["t"]: x for x in self.results if x["settore"] == "Tecnologia"}
+
+        def sats(a, b, uscenti, **extra):
+            tech["TECH1"].update(punteggio=a, forza_relativa=90)
+            tech["TECH2"].update(punteggio=b, forza_relativa=90)
+            out = self.adv.build(self.results, self.series, self.meta, dict(prof, **extra), self.adv.target_allocation(prof),
+                                 dict(etichetta="Neutrale"), uscenti=uscenti)
+            return {p["t"] for p in out["portafoglio"]} & set(tech)
+        self.assertEqual(sats(80.0, 80.1, set()), {"TECH2"})
+        self.assertEqual(sats(80.0, 80.1, {"TECH1"}), {"TECH1"})                        # chi è nel modello resta
+        self.assertEqual(sats(80.0, 88.0, {"TECH1"}, margine_conferma=5), {"TECH2"})    # con un margine, lo sfidante netto entra
+        self.assertEqual(sats(80.0, 83.0, {"TECH1"}, margine_conferma=5), {"TECH1"})
+        core = {x["t"]: x for x in self.results if x["diversificato"] and x["area"] == "Mondo" and x["classe"] == "ETF azionario"}
+        core["CORE1"]["punteggio"], core["CORE2"]["punteggio"] = 60, 90                 # oltre gli 8 punti di distanza dal migliore
+
+        def base(uscenti):
+            out = self.adv.build(self.results, self.series, self.meta, prof, self.adv.target_allocation(prof), dict(etichetta="Neutrale"), uscenti=uscenti)
+            return next(p["t"] for p in out["portafoglio"] if p["ruolo"] == "Base azionaria")
+        self.assertEqual((base(set()), base({"CORE1"})), ("CORE2", "CORE1"))             # la base non si vende per un punteggio
+        core["CORE1"]["giudizio"] = "Vendi"
+        self.assertEqual(base({"CORE1"}), "CORE2")
+        tech["TECH1"]["giudizio"] = "Osserva"                                           # soglie non più superate: esce
+        self.assertEqual(sats(80.0, 80.1, {"TECH1"}), {"TECH2"})
+
     def test_buy_range(self):
         tm = dict(prezzo=100.0, vol60=0.2, vol1a=0.2, sma50=95.0)
         lv = dict(invalidazione=92.0, obiettivo=115.0, obiettivo_analisti=None)

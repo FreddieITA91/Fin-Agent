@@ -147,7 +147,9 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                 p["alternativa"] = x["alternativa"]
                 p["livelli"] = x["livelli"]
     Adv.TUNING_PATH = tuning_path(state)
-    advice = Adv.build(results, series, meta, profile, target, reg, port, now.date())
+    last = (load_json(state / "storico" / "ultimo_ciclo.json", None) or {}).get("attuale") or {}
+    uscenti = {t for t, p in (last.get("modello") or {}).items() if p.get("ruolo") in ("Satellite", "Base azionaria")}
+    advice = Adv.build(results, series, meta, profile, target, reg, port, now.date(), uscenti=uscenti)
     roles = {p["t"]: p["ruolo"] for p in advice["portafoglio"]}
     final = {o["t"]: o["decisione"] for o in advice["portafoglio"] + advice["fuori_modello"]}
     for x in results:
@@ -269,7 +271,8 @@ def novita(path, today, advice, results, reg, stamp=None):
     nd, pd = now["decisioni"], prev.get("decisioni") or {}
     for t, d in nd.items():
         old = pd.get(t)
-        if old and (old["etichetta"], old.get("fase")) != (d["etichetta"], d.get("fase")):
+        # la fase conta solo per le vendite: quella degli acquisti si sposta con la liquidità disponibile
+        if old and (old["etichetta"] != d["etichetta"] or (d["codice"] == "vendi" and old.get("fase") != d.get("fase"))):
             add("decisione", t, d["nome"], f"decisione {label(old)} → {label(d)}")
         elif not old and t in voci:  # entra ora, o il ciclo precedente non salvava ancora le decisioni
             add("decisione", t, d["nome"], f"decisione {label(d)}")

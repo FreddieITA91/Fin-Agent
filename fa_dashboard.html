@@ -803,6 +803,30 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-kgo]
 const TGT = '<svg class="tgt" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" role="img" aria-label="Obiettivo"><circle cx="6" cy="6" r="5"/><circle cx="6" cy="6" r="1.7" fill="currentColor"/></svg>';
 const stack = (v, tot, btn, goal, goalTot, fermo) => { const d = goal - v;
   return `<span class="pr"><span class="pval">${eur(v)}</span><span class="pw">${tot?pct(v/tot,1,false):"–"} del totale</span>${btn}<span class="po ${fermo||Math.abs(d)<1?"":d>0?"pos":"neg"}" title="Importo e peso obiettivo">${TGT}${eur(goal)} · ${goalTot?pct(goal/goalTot,1,false):"–"}</span></span>`; };
+// ---------------------------------------------------------------- andamento del portafoglio
+const AP = [["1m","1M",31],["3m","3M",92],["6m","6M",183],["1a","1A",366],["tutto","Tutto",0]];
+let APK = "tutto";
+function andamentoHTML(){
+  const A = D.andamento;
+  if (!A || !A.punti || A.punti.length < 2) return `<h3 style="margin-top:0">Andamento del portafoglio</h3><p class="empty">Storico non ancora disponibile. Ogni ciclo da oggi registra il valore; per ricostruire la storia dal primo acquisto carica in <code>estratti/</code> l'esportazione delle operazioni di Trade Republic (CSV).</p>`;
+  const days = (AP.find(k => k[0]===APK)||AP[4])[2], end = new Date(A.punti[A.punti.length-1][0]);
+  const from = days ? new Date(end - days*864e5).toISOString().slice(0,10) : "";
+  let pts = A.punti.filter(p => p[0] >= from); if (pts.length < 2) pts = A.punti.slice(-2);
+  const x = pts.map(p => p[0]), last = pts[pts.length-1], first = pts[0];
+  const hasC = pts.some(p => p[2]!=null);
+  const lines = [{x, y:pts.map(p => p[1]), color:"var(--acc)", width:2, label:"Valore dei titoli"}];
+  if (hasC) lines.push({x, y:pts.map(p => p[2]), color:"var(--mute)", dash:"5 4", label:"Costo di carico (quanto hai investito nei titoli in portafoglio)"});
+  const lat = last[2]!=null ? last[1]-last[2] : null;
+  // variazione nel periodo al netto di acquisti e vendite: (valore - costo) di fine meno (valore - costo) di inizio
+  const dRes = last[2]!=null && first[2]!=null ? (last[1]-last[2]) - (first[1]-first[2]) : null;
+  return `<div class="lbar" style="margin-top:0"><h3 style="margin:0">Andamento del portafoglio</h3><div class="seg" role="group" aria-label="Periodo">${AP.map(([k,l]) => `<button type="button" data-ap="${k}" class="${k===APK?"on":""}">${l}</button>`).join("")}</div></div>
+    <div class="kpis"><div class="kpi"><span>Valore dei titoli</span><b>${eur(last[1])}</b><span>al ${dday(last[0])}${A.liquidita!=null?` · più ${eur(A.liquidita)} di liquidità`:""}</span></div>
+    ${lat!=null?`<div class="kpi"><span>Guadagno latente</span><b class="${lat>=0?"pos":"neg"}">${eurs(lat)}</b><span>${pct(lat/last[2])} sul costo</span></div>`:""}
+    ${dRes!=null?`<div class="kpi"><span>Risultato nel periodo</span><b class="${dRes>=0?"pos":"neg"}">${eurs(dRes)}</b><span>dal ${dday(first[0])}, al netto di acquisti e vendite</span></div>`:""}</div>
+    ${lineChart(lines, {h:240})}
+    <p class="small">Fonte: ${esc(A.fonte)}, dal ${dday(A.dal)}. La distanza tra le due linee è il guadagno o la perdita latente; i gradini della linea tratteggiata sono acquisti e vendite. Liquidità esclusa: versamenti e prelievi non entrano nel grafico. Risultati realizzati con le vendite: nella Scheda fiscale.${A.esclusi&&A.esclusi.length?` Senza quotazioni, esclusi da valore e costo: ${A.esclusi.map(esc).join(", ")}.`:""}</p>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-ap]"); if (!b) return; e.preventDefault(); APK = b.dataset.ap; const c = $("#andam"); if (c) c.innerHTML = andamentoHTML(); });
 function principale(el){
   const C = D.consulente, P = D.portafoglio, R = D.regime;
   if (!C) { el.innerHTML = '<p class="empty">Consulente non disponibile in questo ciclo.</p>' + (P ? portafoglioHTML(P) : ""); return; }
@@ -817,6 +841,7 @@ function principale(el){
     ${Q?`<div class="kpi"><span>Ordini nel piano</span><b>${Q.ordini}</b><span>commissioni ${eur(Q.commissioni)} · ${Q.imposte_stimate!=null?"imposte circa "+eur(Q.imposte_stimate):"imposte n.d."}</span></div>`:""}
     ${K?`<div class="kpi"><span>Rischio del modello</span><b class="${K.esito.startsWith("entro")?"pos":"neg"}">${pct(K.modello_vol,1,false)}</b><span>volatilità · limite ${pct(K.limite_vol,0,false)}</span></div>`:""}
     ${Q?`<div class="kpi"><span>Prossimo ribilanciamento</span><b>${dday(Q.prossimo_ribilanciamento)}</b><span>${C.parametri&&C.parametri.ribilancia>=63?"trimestrale":"mensile"}</span></div>`:""}</div>`;
+  h += `<div class="card" id="andam">${andamentoHTML()}</div>`;
   // l'aggiornamento dei dati sta dopo il piano; sale in cima solo se un'importazione è fallita o va verificata
   const ag = (P||{}).aggiornamento || {}, updTop = !P || (ag.importazione||{}).errore || (ag.movimenti||{}).errore || (ag.da_verificare||[]).length;
   if (updTop) h += updateHTML();
@@ -917,7 +942,7 @@ function principale(el){
     <li>Allocazione strategica dal profilo; con la tattica attiva ${C.parametri&&C.parametri.tattica?C.parametri.tattica:0} punti si spostano tra azioni e liquidità secondo il regime (valore tarato).</li>
     <li>Numero di strumenti secondo il capitale e l'importo minimo per posizione (${eur(C.importo_minimo)}); si può fissare con <code>numero_strumenti_max</code>.</li>
     <li>Un ruolo per classe: monetario, oro o materie prime, una o due obbligazioni poco correlate, una base azionaria mondiale scelta per costo e dimensione (nessun fondo oltre il ${pct(D.profilo.max_peso_fondo_diversificato,0,false)}: oltre, due basi di emittenti diversi).</li>
-    <li>Satelliti (${pct(C.quota_satellite,0,false)} dell'azionario, fino a ${C.parametri?C.parametri.n:"–"}): giudizi «Compra» con forza relativa almeno al ${C.parametri?C.parametri.ingresso:"–"}° percentile${C.parametri&&C.parametri.trend?", sopra la media a 200 sedute":""}${C.parametri&&C.parametri.relativo?", che battono la base a 12 mesi":""}. Uno per settore, poco correlati.</li>
+    <li>Satelliti (${pct(C.quota_satellite,0,false)} dell'azionario, fino a ${C.parametri?C.parametri.n:"–"}): giudizi «Compra» con forza relativa almeno al ${C.parametri?C.parametri.ingresso:"–"}° percentile${C.parametri&&C.parametri.trend?", sopra la media a 200 sedute":""}${C.parametri&&C.parametri.relativo?", che battono la base a 12 mesi":""}. Al massimo due per settore (insieme entro il 10% del portafoglio), poco correlati. Una posizione già tua che passa ancora le soglie ma resta senza posto si tiene senza aumentarla.</li>
     <li>Banda di tolleranza: ${C.parametri&&C.parametri.banda?`una posizione entro ±${Math.round(C.parametri.banda*100)}% del suo peso non si tocca`:"nessuna"}; ribilanciamento ${C.parametri&&C.parametri.ribilancia>=63?"trimestrale":"mensile"}.</li>
     <li>Gli strumenti già posseduti con giudizio non negativo hanno la precedenza; un ETF obbligazionario posseduto dello stesso tipo resta al suo posto.</li>
     <li>Solo strumenti acquistabili da un investitore retail nell'UE e adeguati al profilo.</li></ol></div>`);
@@ -1009,7 +1034,7 @@ function ipsHTML(){
     ${li(`Battere il passivo (stessa allocazione con l'ETF mondiale) dopo costi e tasse è il traguardo; se le regole attive non lo battono nel collaudo, il motore torna passivo da solo.`)}
   </ul></div><div class="card"><h3 style="margin-top:0">Come si costruisce il portafoglio</h3><ul class="small">
     ${li(`Base: un ETF azionario mondiale a basso costo (due emittenti solo sopra ${eur(Pr.soglia_due_basi_eur||50000,0)}); nessun fondo oltre il ${nf((Pr.max_peso_fondo_diversificato||0.5)*100,0)}%, nessun titolo oltre il ${nf((Pr.max_peso_posizione||0.1)*100,0)}%.`)}
-    ${li(`Satelliti: ${nf((K.satelliti||0)*100,0)}% dell'azionario, fino a ${K.n}, scelti per forza relativa (ingresso dal ${K.ingresso}° percentile${K.uscita?`, uscita sotto il ${K.uscita}°`:""})${K.trend?", solo con prezzo sopra la media a 200 sedute":""}, uno per settore, posizioni da almeno ${eur(C.importo_minimo,0)}.`)}
+    ${li(`Satelliti: ${nf((K.satelliti||0)*100,0)}% dell'azionario, fino a ${K.n}, scelti per forza relativa (ingresso dal ${K.ingresso}° percentile${K.uscita?`, uscita sotto il ${K.uscita}°`:""})${K.trend?", solo con prezzo sopra la media a 200 sedute":""}, al massimo due per settore (entro il 10% del portafoglio), posizioni da almeno ${eur(C.importo_minimo,0)}.`)}
     ${li(`Massimo ${C.numero_max} strumenti. Obbligazioni: ${K.obbligazioni&&K.obbligazioni[1]==="forza"?"le più forti tra le famiglie disponibili":"governative e societarie fisse"}; oro e materie prime nel loro ruolo; liquidità in un monetario.`)}
   </ul></div><div class="card"><h3 style="margin-top:0">Quando si opera</h3><ul class="small">
     ${li(`Ribilanciamento ${K.ribilancia===21?"mensile":"trimestrale"}${K.banda?`, con banda ±${nf(K.banda*100,0)}%: chi è vicino al suo peso non si tocca`:""}. Ogni ciclo controlla giudizi e tendenze e segnala subito una posizione da chiudere.`)}

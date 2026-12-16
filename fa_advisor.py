@@ -494,7 +494,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
     3. ogni classe ha un ruolo: un ETF monetario per la liquidità, un ETC sull'oro o un paniere di materie prime,
        uno o due ETF obbligazionari poco correlati tra loro, una base azionaria globale scelta per costo e
        dimensione, e una quota satellite (10-30% dell'azionario secondo il rischio) affidata ai migliori giudizi
-       «Compra» del motore decisionale, con prezzo nella fascia di acquisto, al massimo uno per settore e poco
+       «Compra» del motore decisionale, con prezzo nella fascia di acquisto, al massimo due per settore (entro il 10% del portafoglio) e poco
        correlati tra loro e con la base;
     4. gli strumenti già in portafoglio hanno la precedenza a parità di merito (meno costi e meno tasse);
     5. tutto il resto rimane in osservazione: serve per ricerca, confronto e verifica storica.
@@ -633,6 +633,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
     sat_share = par["satelliti"]
     sats = []
     sat_vs = []
+    frozen = []
     if core_c and eq_w > 0:
         best = max(x["punteggio"] for x in core_c)
         cost = lambda x: ((x["fondamentali"] or {}).get("costo_annuo") or 0.5, -((x["fondamentali"] or {}).get("patrimonio") or 0))
@@ -687,15 +688,18 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
             else:
                 why = f"punteggio {x['punteggio']:.0f}, sotto il minimo di 54 per restare satellite"
             discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=why))
-        sectors = set()
+        # settori: fino a `per_settore` satelliti nello stesso settore, entro `max_settore` del portafoglio (pesi sotto)
+        per_sec = int(par.get("per_settore") or profile.get("satelliti_per_settore") or 2)
+        max_sec = float(par.get("max_settore") or profile.get("max_peso_settore") or 0.10)
+        sectors = {}
         for x in sat_pool:
             if len(sats) >= n_sat:
                 discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=f"posti satellite esauriti: {', '.join(y['t'] for y in sats)} " + ("sono già nel modello o hanno merito maggiore" if any(y['t'] in uscenti for y in sats) else "hanno merito maggiore")))
                 continue
-            if x["settore"] and x["settore"] in sectors:
-                holder = next(y for y in sats if y["settore"] == x["settore"])
+            if x["settore"] and sectors.get(x["settore"], 0) >= per_sec:
+                holders = [y for y in sats if y["settore"] == x["settore"]]
                 discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"],
-                                      motivo=f"settore {x['settore'].lower()} già rappresentato da {holder['t']} ({'già nel modello, resta finché supera le soglie' if holder['t'] in uscenti else f'merito {rank(holder):.0f} contro {rank(x):.0f}'}; il modello tiene un satellite per settore)"))
+                                      motivo=f"settore {x['settore'].lower()} già rappresentato da {', '.join(y['t'] for y in holders)} (il modello tiene al massimo {per_sec} satelliti per settore; merito {rank(x):.0f} contro {min(rank(y) for y in holders):.0f})"))
                 continue
             rc = rets.corr(core[0]["t"], x["t"])
             if rc > 0.92:
@@ -707,7 +711,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
                 continue
             sats.append(x)
             if x["settore"]:
-                sectors.add(x["settore"])
+                sectors[x["settore"]] = sectors.get(x["settore"], 0) + 1
         sat_w = {}
         if sats:
             raw = {x["t"]: max(1.0, x["punteggio"] - 50) for x in sats}
@@ -715,7 +719,19 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
             for x in sats:
                 cap = profile.get("max_peso_posizione", 0.1) * (1.5 if x["classe"] != "Azione" else 1)
                 sat_w[x["t"]] = min(cap, sleeve * raw[x["t"]] / tot)
-        core_w = eq_w - sum(sat_w.values())
+            for sec in {x["settore"] for x in sats if x["settore"]}:  # tetto di settore: l'eccesso torna alla base
+                ts = [x["t"] for x in sats if x["settore"] == sec]
+                tw = sum(sat_w[t] for t in ts)
+                if tw > max_sec:
+                    for t in ts:
+                        sat_w[t] *= max_sec / tw
+        # A. posizioni già in portafoglio che passano ancora le soglie da satellite ma sono rimaste senza posto
+        # (posti esauriti, settore pieno, correlazione): si tengono senza aumentarle, fuori quota. Venderle per fare
+        # spazio costerebbe imposte e commissioni senza che il loro giudizio sia peggiorato. Il loro peso si toglie
+        # alla base azionaria, così gli obiettivi del modello restano coerenti con il capitale.
+        frozen = [x for x in sat_pool if x["t"] in held and x not in sats and x["giudizio"] != "Alleggerisci"]
+        frozen_w = sum((held[x["t"]].get("valore") or 0) / capital for x in frozen) if capital else 0
+        core_w = max(eq_w * 0.3, eq_w - sum(sat_w.values()) - frozen_w)
         split_min = float(profile.get("soglia_due_basi_eur") or 0)
         if core_w > max_div and eq_slots - len(sats) >= 2 and capital >= split_min:
             issuer = core[0]["nome"].split()[0]
@@ -742,7 +758,8 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         cash_left += eq_w
 
     # importi, quantità e azioni rispetto al portafoglio attuale
-    total_w = sum(p["peso"] for p in picks) + cash_left
+    frozen_w = sum((held[x["t"]].get("valore") or 0) / capital for x in frozen) if capital else 0
+    total_w = sum(p["peso"] for p in picks) + cash_left + frozen_w  # le posizioni tenute fuori quota restano fuori dai pesi
     for p in picks:
         p["peso"] = round(p["peso"] / total_w, 4) if total_w else 0
         p["importo"] = round(p["peso"] * capital, 2)
@@ -765,6 +782,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         else:
             p["azione"] = "Ridurre"
     out_model = []
+    frozen_ts = {x["t"] for x in frozen}
     for t, h in held.items():
         if any(p["t"] == t for p in picks):
             continue
@@ -781,6 +799,10 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
                    else (x.get("motivo") or "non adatto al profilo") if (not x["ue"] or x["adeguatezza"] < 35) else "escluso dal profilo")
         if g == "Vendi":
             act = "Vendere"
+        elif t in frozen_ts:
+            act = "Tenere senza aumentare"
+            why = (why + "; " if why else "") + ("passa ancora le soglie da satellite (giudizio, forza, punteggio, tendenza): "
+                                                 "si tiene fuori quota senza aumentarla e si vende solo quando peggiora")
         elif x is None:
             act = "Tenere senza aumentare"
         elif same:

@@ -2,7 +2,9 @@
 
 Legge state/estratti/*.csv (Esportazione_operazioni), ricostruisce per ogni ISIN la quantità e il costo
 medio ponderato in euro (commissioni incluse, come per il fisco italiano), e scrive config/carico.json con
-soli dati aggregati per ISIN: prezzo medio, data del primo acquisto della posizione aperta, dividendi incassati.
+soli dati aggregati per ISIN: prezzo medio, data del primo acquisto della posizione aperta, dividendi incassati,
+risultati realizzati e la composizione del portafoglio (quantità e costo per ISIN) dopo ogni giorno con operazioni,
+che serve al grafico dell'andamento.
 Il prezzo medio si usa solo se la quantità ricostruita coincide con quella dell'ultimo estratto PDF
 (config/portafoglio.json): così un movimento mancante non produce un prezzo sbagliato.
 Il CSV contiene dati personali (bonifici, carta, IBAN): dopo l'importazione viene cancellato.
@@ -30,7 +32,7 @@ def num(x):
 def rebuild(rows):
     """rows: dizionari del CSV. Restituisce {ISIN: dict(quantita, costo, dal, dividendi, nome)}.
     In pos["_realizzato"] mette {anno: {ISIN: dict(risultato, imposte)}} delle vendite (costo medio ponderato)."""
-    pos, realized = {}, {}
+    pos, realized, hist = {}, {}, {}
     rows = sorted(rows, key=lambda r: (r.get("datetime") or r.get("date") or ""))
     for r in rows:
         isin, cat, typ = r.get("symbol") or "", r.get("category"), r.get("type")
@@ -67,6 +69,9 @@ def rebuild(rows):
             p["dividendi"] += num(r.get("amount")) + num(r.get("tax"))
         if p["quantita"] <= 1e-9:
             p.update(quantita=0.0, costo=0.0)
+        if cat in ("TRADING", "DELIVERY", "CORPORATE_ACTION") and r.get("date"):  # composizione a fine giornata
+            hist[r["date"]] = {i: [round(v["quantita"], 6), round(v["costo"], 2)] for i, v in pos.items() if v["quantita"] > 1e-9}
+    pos["_storia"] = [[d, hist[d]] for d in sorted(hist)]
     pos["_realizzato"] = {a: {i: {k: round(v, 2) for k, v in d.items()} for i, d in per.items()} for a, per in realized.items()}
     return pos
 
@@ -106,10 +111,11 @@ def run(state: Path, keep=False) -> dict:
         portfolio = json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else {"posizioni": []}
         pos = rebuild(rows)
         realizzato = pos.pop("_realizzato", {})
+        storia = pos.pop("_storia", [])
         data, mism = apply(pos, portfolio)
         last = max((r.get("date") or "") for r in rows)
         out = dict(generato=datetime.now(timezone.utc).isoformat(timespec="seconds"), movimenti_fino_al=last,
-                   posizioni=data, non_coincidenti=mism, realizzato=realizzato)
+                   posizioni=data, non_coincidenti=mism, realizzato=realizzato, storia=storia)
         (state / "config").mkdir(parents=True, exist_ok=True)
         (state / "config" / "carico.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         return dict(importato=True, movimenti=len(rows), fino_al=last,

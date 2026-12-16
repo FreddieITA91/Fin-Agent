@@ -276,7 +276,11 @@ class Advisor(unittest.TestCase):
         self.assertAlmostEqual(sum(p["peso"] for p in out["portafoglio"]), 1.0, places=2)
         self.assertNotIn("WEAK", ts)
         sats = [p for p in out["portafoglio"] if p["ruolo"] == "Satellite"]
-        self.assertEqual(len({p["settore"] for p in sats}), len(sats), "un satellite per settore")
+        per = {}
+        for p in sats:
+            per.setdefault(p["settore"], []).append(p["peso"])
+        self.assertTrue(all(len(v) <= 2 for v in per.values()), "al massimo due satelliti per settore")
+        self.assertTrue(all(sum(v) <= 0.10 + 1e-3 for v in per.values()), "tetto del 10% per settore")
         self.assertTrue(any(p["ruolo"] == "Base azionaria" for p in out["portafoglio"]))
         self.assertGreater(out["osservati"], 0)
 
@@ -368,7 +372,8 @@ class Advisor(unittest.TestCase):
             self.assertEqual([v for v in news["voci"] if v["t"] == "FIN"], [])
 
     def test_satellite_in_model_is_not_replaced_by_a_tie(self):
-        prof = dict(self.adv.DEFAULT_PROFILE, forza_ingresso=60, numero_satelliti=5, quota_satellite=0.3, capitale_eur=60000)
+        prof = dict(self.adv.DEFAULT_PROFILE, forza_ingresso=60, numero_satelliti=5, quota_satellite=0.3, capitale_eur=60000,
+                    satelliti_per_settore=1)
         tech = {x["t"]: x for x in self.results if x["settore"] == "Tecnologia"}
 
         def sats(a, b, uscenti, **extra):
@@ -392,6 +397,29 @@ class Advisor(unittest.TestCase):
         self.assertEqual(base({"CORE1"}), "CORE2")
         tech["TECH1"]["giudizio"] = "Osserva"                                           # soglie non più superate: esce
         self.assertEqual(sats(80.0, 80.1, {"TECH1"}), {"TECH2"})
+
+    def test_held_satellite_without_slot_is_kept(self):
+        # due posti satellite (capitale piccolo): FIN, già in portafoglio e ancora sopra le soglie, resta senza posto
+        held = [dict(t="FIN", nome="FIN", macro="Azioni", settore="Finanza", valore=1500.0, peso=0.15, costo=1200.0)]
+        for x in self.results:
+            x["in_portafoglio"] = x["t"] == "FIN"
+        fin = next(x for x in self.results if x["t"] == "FIN")
+        fin.update(giudizio="Accumula", punteggio=70, forza_relativa=70)
+        profile = dict(self.adv.DEFAULT_PROFILE, forza_ingresso=60, numero_satelliti=2, quota_satellite=0.3, capitale_eur=10000,
+                       importo_minimo_eur=500)
+        out = self.adv.build(self.results, self.series, self.meta, profile, self.adv.target_allocation(profile), dict(etichetta="Neutrale"),
+                             dict(posizioni=held, liquidita=8500.0, totale=10000.0), date(2026, 12, 16))
+        self.assertNotIn("FIN", {p["t"] for p in out["portafoglio"]})
+        d = next(o for o in out["fuori_modello"] if o["t"] == "FIN")
+        self.assertEqual(d["azione"], "Tenere senza aumentare")
+        self.assertAlmostEqual(d["obiettivo_eur"], 1500.0)
+        self.assertIn("passa ancora le soglie", d["motivo"])
+        tot = sum(p["importo"] for p in out["portafoglio"]) + d["obiettivo_eur"] + out["liquidita_conto"]
+        self.assertLess(tot, 10000 * 1.02)            # il peso tenuto si toglie alla base: obiettivi coerenti con il capitale
+        fin.update(giudizio="Alleggerisci")           # giudizio peggiorato: si vende
+        out = self.adv.build(self.results, self.series, self.meta, profile, self.adv.target_allocation(profile), dict(etichetta="Neutrale"),
+                             dict(posizioni=held, liquidita=8500.0, totale=10000.0), date(2026, 12, 16))
+        self.assertNotEqual(next(o for o in out["fuori_modello"] if o["t"] == "FIN")["azione"], "Tenere senza aumentare")
 
     def test_buy_range(self):
         tm = dict(prezzo=100.0, vol60=0.2, vol1a=0.2, sma50=95.0)
@@ -571,6 +599,31 @@ proposte:
         out = R.build_alerts([dict(t="X", nome="X", in_portafoglio=True, giudizio="Mantieni", punteggio=60, giorni_trimestrale=None,
                                    tecnico=dict(r1s=None, vol60=0.2, prezzo=1), livelli=dict(invalidazione=None, rischio_pct=None))], None, {"X": dict(c=c, v=v, d=["2026-01-01"] * 80)})
         self.assertEqual(out[0]["tipo"], "volumi"); self.assertEqual(out[0]["livello"], "alto")
+
+    def test_andamento_storia(self):
+        import fa_andamento as A
+        import fa_movimenti as M
+        rows = [dict(date="2026-01-02", category="TRADING", type="BUY", symbol="X", shares="10", amount="-100", fee="-1"),
+                dict(date="2026-01-05", category="TRADING", type="BUY", symbol="Y", shares="5", amount="-50", fee="-1"),
+                dict(date="2026-01-07", category="TRADING", type="SELL", symbol="X", shares="-5", amount="60", fee="-1"),
+                dict(date="2026-01-07", category="CASH", type="DIVIDEND", symbol="Y", shares="5", amount="1", fee="")]
+        st = M.rebuild(rows)["_storia"]
+        self.assertEqual([d for d, _ in st], ["2026-01-02", "2026-01-05", "2026-01-07"])
+        self.assertEqual(st[-1][1], {"X": [5.0, 50.5], "Y": [5.0, 51.0]})
+        prices = {"X.MI": {f"2026-01-0{i}": 10.0 + i for i in range(2, 9)}, "Y.MI": {f"2026-01-0{i}": 10.0 for i in range(2, 9)}}
+        out = A.serie(dict(storia=st), {"X": "X.MI", "Y": "Y.MI"}, prices, [dict(d="2026-01-09", titoli=120.0, liquidita=5, costo=101.5)])
+        p = {d: (v, c) for d, v, c in out["punti"]}
+        self.assertEqual(p["2026-01-02"], (120.0, 101.0))
+        self.assertEqual(p["2026-01-06"], (16 * 10 + 50, 152.0))
+        self.assertEqual(p["2026-01-08"], (18 * 5 + 50, 101.5))
+        self.assertEqual(out["punti"][-1], ["2026-01-09", 120.0, 101.5])   # dal registro dei cicli dopo l'ultima operazione
+        self.assertEqual(A.serie({}, {}, {}, [dict(d="2026-01-09", titoli=1.0)]), None)
+        with tempfile.TemporaryDirectory() as tmp:
+            port = dict(posizioni=[dict(valore=100.0, costo=90.0)], liquidita=3.0)
+            A.log_today(Path(tmp), "2026-01-09", port)
+            A.log_today(Path(tmp), "2026-01-09", dict(port, liquidita=4.0))
+            log = A.read_log(Path(tmp) / "storico" / "valore.jsonl")
+            self.assertEqual(log, [dict(d="2026-01-09", titoli=100.0, liquidita=4.0, costo=90.0)])
 
     def test_movimenti_average_cost(self):
         import fa_movimenti as M

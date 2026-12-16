@@ -280,13 +280,14 @@ def weights_at(pp: Prepared, i, P, tgt, held_sats):
     if sleeve > 0:
         idx, cm = pp.corr[i]
         ok = lambda t: (not P["trend"] or f[t]["sopra"]) and (not P.get("relativo") or (f[t].get("rel") or -1) > 0)
-        sectors = set()
+        sectors = {}
+        per_sec = int(P.get("per_settore") or 2)
 
         def sector(t):
             return mk.meta[t].get("settore") or t
 
         def can_add(t):
-            if sector(t) in sectors:
+            if sectors.get(sector(t), 0) >= per_sec:
                 return False
             if t in idx and cm[idx[t], idx["SWDA.MI"]] > 0.92:
                 return False
@@ -295,14 +296,14 @@ def weights_at(pp: Prepared, i, P, tgt, held_sats):
         for t in held_sats:  # isteresi: chi è già dentro resta finché non scende sotto la soglia d'uscita
             if t in f and f[t]["pct"] >= exit_at and ok(t) and can_add(t) and len(sats) < P["n"]:
                 sats.append(t)
-                sectors.add(sector(t))
+                sectors[sector(t)] = sectors.get(sector(t), 0) + 1
         for t in pp.eqrank[i]:
             if len(sats) >= P["n"]:
                 break
             if t in sats or f[t]["pct"] < P["ingresso"] or not ok(t) or not can_add(t):
                 continue
             sats.append(t)
-            sectors.add(sector(t))
+            sectors[sector(t)] = sectors.get(sector(t), 0) + 1
     used = 0.0
     fq = P.get("fattori_quota", 0)
     if fq:  # quota fattoriale stabile (value, momentum, quality...): pesi uguali o i più forti tra i fattori disponibili
@@ -312,11 +313,20 @@ def weights_at(pp: Prepared, i, P, tgt, held_sats):
         for t in fs:
             w[t] = w.get(t, 0) + alloc["az"] * fq / len(fs)
             used += alloc["az"] * fq / len(fs)
+    sw = {}
     for t in sats:
         cap = 0.10 if mk.meta[t]["classe"] == "Azione" else 0.15
-        x = min(cap, sleeve / len(sats))
-        w[t] = x
-        used += x
+        sw[t] = min(cap, sleeve / len(sats))
+    max_sec = float(P.get("max_settore") or 0.10)
+    for sec in {sector(t) for t in sats}:  # tetto di settore, come nel consulente: l'eccesso torna alla base
+        ts = [t for t in sats if sector(t) == sec]
+        tw = sum(sw[t] for t in ts)
+        if tw > max_sec:
+            for t in ts:
+                sw[t] *= max_sec / tw
+    for t in sats:
+        w[t] = sw[t]
+        used += sw[t]
     w["SWDA.MI"] = alloc["az"] - used
     tot = sum(w.values())
     return {t: v / tot for t, v in w.items() if v > 1e-6}, sats, reg

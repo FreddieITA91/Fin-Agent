@@ -234,6 +234,16 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                                         ((advice or {}).get("piano") or {}).get("fisco"), now.date())
     except Exception as exc:  # noqa: BLE001
         gaps["fisco"] = f"{type(exc).__name__}: {exc}"[:240]
+    try:  # andamento del portafoglio: ricostruzione dalle operazioni + registro giornaliero dei cicli
+        import fa_andamento
+        fa_andamento.log_today(state, now.date().isoformat(), port)
+        carico_all = load_json(state / "config" / "carico.json", {}) or {}
+        i2t = {m["isin"]: t for t, m in meta.items() if m.get("isin")}
+        tks = {t for t in i2t.values() if t in series}
+        data["andamento"] = fa_andamento.serie(carico_all, i2t, {t: Adv.eur_prices(series, t, 2000) for t in tks},
+                                               fa_andamento.read_log(state / "storico" / "valore.jsonl"))
+    except Exception as exc:  # noqa: BLE001
+        gaps["andamento"] = f"{type(exc).__name__}: {exc}"[:240]
     try:  # educazione finanziaria: catalogo delle fonti (una volta a settimana) e appunti del consiglio
         import fa_educazione
         if os.environ.get("FA_EDUCAZIONE", "1") != "0":

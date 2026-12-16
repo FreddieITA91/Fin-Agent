@@ -829,7 +829,7 @@ function andamentoHTML(){
   const x = pts.map(p => p[0]);
   const S = AMK==="rend"
     ? [{y:pts.map(p => (p[3]/first[3]-1)*100), color:"var(--acc)", w:2.2, label:"I tuoi titoli", fmt:v => (v>=0?"+":"")+nf(v,1)+"%"}]
-        .concat(hasB ? [{y:pts.map(p => (p[4]/first[4]-1)*100), color:"var(--hold)", w:1.6, dash:"5 4", label:`Solo ETF ${CF.t.split(".")[0]} (${CF.nome})`, fmt:v => (v>=0?"+":"")+nf(v,1)+"%"}] : [])
+        .concat(hasB ? [{y:pts.map(p => (p[4]/first[4]-1)*100), color:"var(--hold)", w:1.6, dash:"5 4", label:CF.t==="MIX" ? CF.nome : `Solo ETF ${CF.t.split(".")[0]} (${CF.nome})`, fmt:v => (v>=0?"+":"")+nf(v,1)+"%"}] : [])
     : [{y:pts.map(p => p[2]!=null ? p[1]-p[2] : null), color:"var(--ink)", w:1.6, area:true, label:"Guadagno o perdita latente", fmt:v => (v>0?"+":"")+eur(v)}];
   const ev = (A.eventi||[]).filter(e => e[0] >= first[0] && e[0] <= last[0]);
   AD = {x, S, pts, ev, mode:AMK};
@@ -837,10 +837,10 @@ function andamentoHTML(){
   const kp = `<div class="kpis"><div class="kpi"><span>Valore dei titoli</span><b>${eur(last[1])}</b><span>al ${dday(last[0])}${A.liquidita!=null?` · più ${eur(A.liquidita)} di liquidità`:""}</span></div>
     ${lat!=null?`<div class="kpi"><span>Guadagno latente oggi</span><b class="${lat>=0?"pos":"neg"}">${eurs(lat)}</b><span>${pct(lat/last[2])} su ${eur(last[2])} investiti nei titoli</span></div>`:""}
     ${rP!=null?`<div class="kpi"><span>Rendimento nel periodo</span><b class="${rP>=0?"pos":"neg"}">${pct(rP)}</b><span>${ann(rP)!=null?pct(ann(rP))+" l'anno · ":""}${dRes!=null?eurs(dRes)+" ":""}dal ${dday(first[0])}</span></div>`:""}
-    ${vs!=null?`<div class="kpi"><span>Rispetto al solo ETF</span><b class="${vs>=0?"pos":"neg"}">${vs>=0?"+":""}${nf(vs*100,1)} punti</b><span>${esc(CF.t.split(".")[0])} ${pct(rB)} nello stesso periodo</span></div>`:""}</div>`;
+    ${vs!=null?`<div class="kpi"><span>${CF.t==="MIX"?"Rispetto al passivo":"Rispetto al solo ETF"}</span><b class="${vs>=0?"pos":"neg"}">${vs>=0?"+":""}${nf(vs*100,1)} punti</b><span>${CF.t==="MIX"?"mix del profilo":esc(CF.t.split(".")[0])} ${pct(rB)} nello stesso periodo</span></div>`:""}</div>`;
   const seg = (arr, cur, attr) => `<div class="seg" role="group">${arr.map(([k,l]) => `<button type="button" ${attr}="${k}" class="${k===cur?"on":""}">${l}</button>`).join("")}</div>`;
   const note = AMK==="rend"
-    ? `Come leggerlo: la linea blu dice quanto hanno reso i titoli che avevi, giorno per giorno, dall'inizio del periodo scelto; acquisti, vendite e versamenti non la spostano (è il metodo dei fondi, "time-weighted"). ${hasB?`La tratteggiata è cosa avrebbe fatto lo stesso periodo il solo ETF ${esc(CF.t.split(".")[0])}, la base del modello: blu sopra la grigia vuol dire che le tue scelte hanno battuto l'ETF.`:""}`
+    ? `Come leggerlo: la linea blu dice quanto hanno reso i titoli che avevi, giorno per giorno, dall'inizio del periodo scelto; acquisti, vendite e versamenti non la spostano (è il metodo dei fondi, "time-weighted"). ${hasB?(CF.t==="MIX"?`La tratteggiata è un portafoglio passivo con l'allocazione del tuo profilo (${esc(CF.nome.replace("Mix del profilo: ",""))}), ribilanciato ogni mese: stesso rischio, nessuna scelta. Blu sopra la grigia vuol dire che le tue scelte hanno aggiunto valore.`:`La tratteggiata è cosa avrebbe fatto lo stesso periodo il solo ETF ${esc(CF.t.split(".")[0])}, la base del modello: blu sopra la grigia vuol dire che le tue scelte hanno battuto l'ETF.`):""}`
     : `Come leggerlo: l'area è quanto valgono i titoli meno quanto li hai pagati (verde guadagno, rosso perdita). Cresce con i prezzi, non con i soldi che aggiungi; si riduce quando vendi in guadagno, perché quel guadagno diventa realizzato (Scheda fiscale).`;
   const tip = `${note.replace("Come leggerlo: ","")} Passa il dito o il mouse sul grafico per i valori di ogni giorno. Fonte: ${esc(A.fonte)}, dal ${dday(A.dal)}. Liquidità esclusa.`;
   return `<div class="lbar" style="margin-top:0"><h3 style="margin:0">Andamento del portafoglio${ii(tip)}</h3>${seg([["rend","Rendimento %"],["eur","Guadagno €"]], AMK, "data-am")}${seg(AP.map(k => [k[0],k[1]]), APK, "data-ap")}</div>

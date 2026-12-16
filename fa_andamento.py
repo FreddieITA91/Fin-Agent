@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 from bisect import bisect_right
+from datetime import date
 from pathlib import Path
 
 
@@ -121,6 +122,12 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
                 rets[r["d"]] = (r["titoli"] - (r["costo"] - pts[-1][2])) / pts[-1][1] - 1
             pts.append([r["d"], r["titoli"], r.get("costo")])
             from_log = True
+    # si parte dall'inizio dell'investimento continuo: un buco di più di 90 giorni senza titoli valorizzati
+    # (es. qualche operazione di prova anni prima) taglia tutto ciò che viene prima, confronto compreso
+    for i in range(len(pts) - 1, 0, -1):
+        if (date.fromisoformat(pts[i][0]) - date.fromisoformat(pts[i - 1][0])).days > 90:
+            pts = pts[i:]
+            break
     if len(pts) < 2:
         return None
     idx = 100.0
@@ -128,7 +135,7 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
     bd = sorted(bp)
     b0 = None
     for p in pts:
-        idx *= 1 + rets.get(p[0], 0.0)
+        idx *= 1 + (rets.get(p[0], 0.0) if p is not pts[0] else 0.0)
         k = bisect_right(bd, p[0]) - 1
         bv = bp[bd[k]] if k >= 0 else None
         if bv and b0 is None:
@@ -138,7 +145,7 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
     for i, (d, comp) in enumerate(storia):
         c0 = sum(c for _, c in storia[i - 1][1].values()) if i else 0.0
         dc = sum(c for _, c in comp.values()) - c0
-        if abs(dc) >= 1:
+        if abs(dc) >= 1 and d >= pts[0][0]:
             eventi.append([d, round(dc, 2)])
     if len(pts) > max_points:  # alleggerisce la pagina: un punto ogni k giorni, l'ultimo sempre
         k = -(-len(pts) // max_points)
@@ -146,3 +153,46 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
     return dict(punti=pts, eventi=eventi, confronto=(dict(t=bench[0], nome=bench[1]) if bench and bp else None), fonte=("operazioni importate" if storia else "registro dei cicli") + (" e registro dei cicli" if storia and last and pts[-1][0] > last else ""),
                 dal=pts[0][0], ricostruito_fino_al=last or None, esclusi=sorted(set(esclusi.values())),
                 liquidita=(log[-1].get("liquidita") if log else None))
+
+
+# confronto: lo stesso passivo dello stress test (fa_backtest) con i pesi dell'allocazione del profilo
+MIX = {"Azioni": ["SWDA.MI", "VWCE.DE"], "Obbligazioni": ["SEGA.MI", "IEAC.MI"],
+       "Materie prime e oro": ["SGLD.MI", "PHAU.MI"], "Liquidità e monetario": ["XEON.MI"]}
+
+
+def mix_index(alloc: dict, prices: dict, start: str = "") -> tuple | None:
+    """alloc: {classe: percentuale}; prices: {ticker: {giorno: prezzo in euro}}. Indice (base 100) del portafoglio
+    passivo ribilanciato all'inizio di ogni mese. Restituisce (nome, {giorno: valore}) oppure None."""
+    legs = {}
+    for cls, w in alloc.items():
+        t = next((t for t in MIX.get(cls, []) if prices.get(t)), None)
+        if w and t:
+            legs[t] = legs.get(t, 0) + w / 100
+        elif w and cls != "Liquidità e monetario":
+            return None
+    tot = sum(legs.values())
+    if not legs or tot <= 0:
+        return None
+    legs = {t: w / tot for t, w in legs.items()}
+    first = max(min(prices[t]) for t in legs)
+    days = sorted({d for t in legs for d in prices[t] if d >= max(first, start)})
+    last = {}
+    for t in legs:  # ultimo prezzo noto fino al primo giorno
+        ds = [d for d in prices[t] if d <= days[0]] if days else []
+        last[t] = prices[t][max(ds)] if ds else None
+    out, val, units, month = {}, 100.0, {}, None
+    for d in days:
+        for t in legs:
+            if d in prices[t]:
+                last[t] = prices[t][d]
+        if any(v is None for v in last.values()):
+            continue
+        if units:
+            val = sum(units[t] * last[t] for t in legs)
+        if d[:7] != month:  # ribilanciamento mensile
+            units = {t: val * w / last[t] for t, w in legs.items()}
+            month = d[:7]
+        out[d] = round(val, 4)
+    short = {"Azioni": "azioni mondo", "Obbligazioni": "obbligazioni", "Materie prime e oro": "oro", "Liquidità e monetario": "monetario"}
+    name = "Mix del profilo: " + ", ".join(f"{alloc[c]:.0f}% {short.get(c, c.lower())}" for c in alloc if alloc[c])
+    return name, out

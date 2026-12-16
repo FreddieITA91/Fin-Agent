@@ -240,10 +240,15 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         carico_all = load_json(state / "config" / "carico.json", {}) or {}
         i2t = {m["isin"]: t for t, m in meta.items() if m.get("isin")}
         tks = {t for t in i2t.values() if t in series}
-        # confronto: la base azionaria del modello (l'ETF mondo che si comprerebbe al posto di tutto il resto)
-        bt = next((p["t"] for p in advice["portafoglio"] if p["ruolo"] == "Base azionaria" and p["t"] in series),
-                  next((t for t in ("VHVE.MI", "SWDA.MI") if t in series), None))
-        bench = (bt, (meta.get(bt) or {}).get("nome") or bt, Adv.eur_prices(series, bt, 2000)) if bt else None
+        # confronto: un portafoglio passivo con l'allocazione del profilo (stesso rischio), ribilanciato ogni mese;
+        # se mancano le serie, la base azionaria del modello
+        mix = fa_andamento.mix_index(target, {t: Adv.eur_prices(series, t, 2000) for ts in fa_andamento.MIX.values() for t in ts if t in series})
+        if mix:
+            bench = ("MIX", mix[0], mix[1])
+        else:
+            bt = next((p["t"] for p in advice["portafoglio"] if p["ruolo"] == "Base azionaria" and p["t"] in series),
+                      next((t for t in ("VHVE.MI", "SWDA.MI") if t in series), None))
+            bench = (bt, (meta.get(bt) or {}).get("nome") or bt, Adv.eur_prices(series, bt, 2000)) if bt else None
         data["andamento"] = fa_andamento.serie(carico_all, i2t, {t: Adv.eur_prices(series, t, 2000) for t in tks},
                                                fa_andamento.read_log(state / "storico" / "valore.jsonl"), bench=bench)
     except Exception as exc:  # noqa: BLE001

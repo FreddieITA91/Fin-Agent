@@ -617,6 +617,19 @@ proposte:
         self.assertAlmostEqual(q["2026-01-03"], 100 * 13 / 12, places=2)   # solo X: 12 -> 13
         self.assertAlmostEqual(q["2026-01-06"] / q["2026-01-05"], (10 * 16 + 50) / (10 * 15 + 50), places=4)  # l'acquisto di Y non conta
         self.assertEqual(out["eventi"][0], ["2026-01-02", 101.0])
+        # operazione di prova anni prima: il grafico parte dopo il buco
+        pr = A.serie(dict(storia=[["2022-01-03", {"X": [1.0, 10.0]}], ["2022-01-05", {}], ["2024-02-01", {"X": [2.0, 30.0]}]]), {"X": "X.MI"},
+                     {"X.MI": {"2022-01-03": 10.0, "2022-01-04": 11.0, "2024-02-01": 15.0, "2024-02-02": 16.0}}, [],
+                     bench=("B", "Bench", {"2022-01-03": 10.0, "2024-02-01": 20.0, "2024-02-02": 22.0}))
+        self.assertEqual(pr["dal"], "2024-02-01")
+        self.assertEqual(pr["punti"][0][3:], [100.0, 100.0])
+        self.assertEqual(pr["eventi"], [["2024-02-01", 30.0]])
+        # confronto: passivo con l'allocazione del profilo, ribilanciato a inizio mese
+        mx = A.mix_index({"Azioni": 80.0, "Obbligazioni": 20.0}, {"SWDA.MI": {"2026-01-02": 10, "2026-01-30": 11, "2026-02-02": 11, "2026-02-27": 12},
+                                                                  "SEGA.MI": {"2026-01-02": 5, "2026-02-02": 5, "2026-02-27": 5}})
+        self.assertEqual(mx[0], "Mix del profilo: 80% azioni mondo, 20% obbligazioni")
+        self.assertEqual(mx[1]["2026-01-30"], 108.0)
+        self.assertAlmostEqual(mx[1]["2026-02-27"], 108 * (1 + 0.8 / 11), places=3)
         # raggruppamento 10:1 dopo la vendita: la serie rettificata è 10 volte il prezzo pagato
         sp = A.serie(dict(storia=[["2026-01-02", {"Z": [100.0, 50.0]}], ["2026-01-05", {}]]), {"Z": "Z.MI"},
                      {"Z.MI": {"2026-01-02": 5.0, "2026-01-03": 5.5, "2026-01-05": 5.5}}, [])

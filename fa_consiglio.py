@@ -122,20 +122,30 @@ def maybe_open(state: Path, data, today: date | None = None, force=False):
 
 
 def proposals(text):
-    """Proposte dal blocco YAML di un contributo (lettura semplice: prima riga di ogni campo)."""
+    """Proposte dal blocco YAML di un contributo (lettura semplice, compresi i valori scritti su più righe)."""
     import re
     m = re.search(r"```yaml\s*\n(.*?)```", text or "", re.S)
-    out, cur = [], None
+    out, cur, key, base = [], None, None, 0
     for line in (m.group(1) if m else "").splitlines():
-        k = re.match(r"\s*-\s+id:\s*(.*)", line)
+        k = re.match(r"(\s*-\s+)id:\s*(.*)", line)
         if k:
-            cur = dict(id=k.group(1).strip().strip("'\"")); out.append(cur); continue
-        kv = re.match(r"\s{2,}([a-z_]+):\s*(.*)", line)
-        if cur is not None and kv and kv.group(1) not in cur:
-            v = kv.group(2).strip().strip("'\"")
-            if v in ("|", ">", "|-", ">-"):
-                v = ""
-            cur[kv.group(1)] = v[:400]
+            cur, key, base = dict(id=k.group(2).strip().strip("'\"")), None, len(k.group(1))
+            out.append(cur)
+            continue
+        if cur is None or not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip())
+        kv = re.match(r"\s*([a-z_]+):\s*(.*)", line)
+        if indent > base and key:  # continuazione del valore precedente
+            cur[key] = (cur[key] + " " + line.strip()).strip()
+        elif kv:
+            key = kv.group(1) if kv.group(1) not in cur else None
+            if key:
+                v = kv.group(2).strip()
+                cur[key] = "" if re.fullmatch(r"[|>][+-]?", v) else v
+    for c in out:
+        for k in c.keys() - {"id"}:
+            c[k] = c[k].strip().strip("'\"")[:1500 if k == "posizione_altri" else 400]
     return out
 
 

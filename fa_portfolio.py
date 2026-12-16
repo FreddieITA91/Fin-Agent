@@ -29,6 +29,43 @@ def to_eur(value, ccy, series, day=None):
     return value / r if r else None
 
 
+# orizzonti dell'andamento in sedute: giorno, settimana, mese, trimestre, semestre, anno
+HORIZONS = (("g", 1), ("s", 5), ("m", 21), ("t", 63), ("x", 126), ("a", 252))
+
+
+def performance(s, series):
+    """Variazioni in euro (prezzi rettificati) sugli orizzonti di HORIZONS."""
+    cc, dd, ccy = s.get("c") or s["p"], s.get("d") or [], s.get("valuta") or "EUR"
+    perf = {}
+    for lab, k in HORIZONS:
+        # la quotazione recente senza storico ha solo il giorno, senza date: vale il cambio più recente
+        if len(cc) > k and len(dd) > k and (dd[-1 - k] or k == 1):
+            a0 = to_eur(cc[-1 - k], ccy, series, dd[-1 - k])
+            a1 = to_eur(cc[-1], ccy, series)
+            perf[lab] = round(a1 / a0 - 1, 4) if a0 and a1 else None
+    return perf
+
+
+def sparkline(s, series, intraday=None):
+    """Dati dei grafici in riga, in euro: c = ultime 253 chiusure; g = ultima seduta, preceduta dalla chiusura del
+    giorno prima (solo se i prezzi infragiornalieri sono della stessa seduta dell'ultima chiusura)."""
+    cc, dd, ccy = s.get("c") or s["p"], s.get("d") or [], s.get("valuta") or "EUR"
+    short = lambda v: float(f"{v:.5g}")
+    if len(cc) < 2 or len(dd) != len(cc) or not all(dd[-2:]):
+        return None
+    n = len(cc)
+    eur = [to_eur(cc[i], ccy, series, dd[i]) for i in range(max(0, n - 253), n - 1)] + [to_eur(cc[-1], ccy, series)]
+    if any(v is None for v in eur):
+        return None
+    out = dict(c=[short(v) for v in eur])
+    day = (intraday or {}).get(dd[-1]) or []
+    if len(day) >= 4:
+        r0, r1 = cc[-2] / eur[-2], cc[-1] / eur[-1]  # unità di valuta per euro, dalla chiusura precedente all'ultima
+        pts = [*day, cc[-1]]
+        out["g"] = [short(eur[-2])] + [short(v / (r0 + (r1 - r0) * (i + 1) / len(pts))) for i, v in enumerate(pts)]
+    return out
+
+
 def analyze(portfolio, series, meta, judgments, profile, target, quotes=None):
     positions = []
     total = cash = float(portfolio.get("liquidita_eur") or 0)
@@ -59,13 +96,7 @@ def analyze(portfolio, series, meta, judgments, profile, target, quotes=None):
             gaps.append(f"{t}: cambio {ccy} non disponibile")
             continue
         total += val
-        perf = {}
-        cc, dd = s.get("c") or s["p"], s.get("d") or []
-        for lab, k in (("g", 1), ("s", 5), ("m", 21), ("a", 252)):  # andamento in euro: giorno, settimana, mese, anno
-            if len(cc) > k and len(dd) > k and dd[-1 - k]:
-                a0 = to_eur(cc[-1 - k], ccy, series, dd[-1 - k])
-                a1 = to_eur(cc[-1], ccy, series)
-                perf[lab] = round(a1 / a0 - 1, 4) if a0 and a1 else None
+        perf = performance(dict(s, valuta=ccy), series)
         j = judgments.get(t, {})
         positions.append(dict(t=t, nome=m.get("nome") or p.get("nome") or t, classe=m.get("classe", "n.d."),
                               macro=MACRO.get(m.get("classe"), "Alternativi"), area=m.get("area", ""),

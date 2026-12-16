@@ -612,11 +612,22 @@ proposte:
         self.assertEqual(st[-1][1], {"X": [5.0, 50.5], "Y": [5.0, 51.0]})
         prices = {"X.MI": {f"2026-01-0{i}": 10.0 + i for i in range(2, 9)}, "Y.MI": {f"2026-01-0{i}": 10.0 for i in range(2, 9)}}
         out = A.serie(dict(storia=st), {"X": "X.MI", "Y": "Y.MI"}, prices, [dict(d="2026-01-09", titoli=120.0, liquidita=5, costo=101.5)])
-        p = {d: (v, c) for d, v, c in out["punti"]}
+        p = {d: (v, c) for d, v, c, *_ in out["punti"]}
+        q = {r[0]: r[3] for r in out["punti"]}
+        self.assertAlmostEqual(q["2026-01-03"], 100 * 13 / 12, places=2)   # solo X: 12 -> 13
+        self.assertAlmostEqual(q["2026-01-06"] / q["2026-01-05"], (10 * 16 + 50) / (10 * 15 + 50), places=4)  # l'acquisto di Y non conta
+        self.assertEqual(out["eventi"][0], ["2026-01-02", 101.0])
+        # raggruppamento 10:1 dopo la vendita: la serie rettificata è 10 volte il prezzo pagato
+        sp = A.serie(dict(storia=[["2026-01-02", {"Z": [100.0, 50.0]}], ["2026-01-05", {}]]), {"Z": "Z.MI"},
+                     {"Z.MI": {"2026-01-02": 5.0, "2026-01-03": 5.5, "2026-01-05": 5.5}}, [])
+        self.assertEqual(sp["punti"][1][1:3], [55.0, 50.0])
+        bo = A.serie(dict(storia=st), {"X": "X.MI", "Y": "Y.MI"}, prices, [], bench=("B", "Bench", {"2026-01-01": 50.0, "2026-01-08": 55.0}))
+        self.assertEqual(bo["punti"][0][4], 100.0)
+        self.assertEqual(bo["punti"][-1][4], 110.0)
         self.assertEqual(p["2026-01-02"], (120.0, 101.0))
         self.assertEqual(p["2026-01-06"], (16 * 10 + 50, 152.0))
         self.assertEqual(p["2026-01-08"], (18 * 5 + 50, 101.5))
-        self.assertEqual(out["punti"][-1], ["2026-01-09", 120.0, 101.5])   # dal registro dei cicli dopo l'ultima operazione
+        self.assertEqual(out["punti"][-1][:3], ["2026-01-09", 120.0, 101.5])   # dal registro dei cicli dopo l'ultima operazione
         self.assertEqual(A.serie({}, {}, {}, [dict(d="2026-01-09", titoli=1.0)]), None)
         with tempfile.TemporaryDirectory() as tmp:
             port = dict(posizioni=[dict(valore=100.0, costo=90.0)], liquidita=3.0)

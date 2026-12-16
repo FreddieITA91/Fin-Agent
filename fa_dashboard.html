@@ -59,6 +59,7 @@ ul.pc{margin:4px 0 8px;padding-left:18px}ul.pc li{margin:2px 0;font-size:13px}
 select,input,button.b{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 button.b{cursor:pointer}button.b.on{border-color:var(--acc);color:var(--acc)}
 svg.ch{width:100%;height:auto;display:block}svg.ch text{fill:var(--mute);font-size:10px}
+.andtip{position:absolute;top:6px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:none;min-width:150px;z-index:2}.andtip i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle}.andtip div{white-space:nowrap}
 .legend{font-size:12px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
 .alert{padding:6px 10px;border-radius:6px;margin:4px 0;font-size:14px;background:var(--chip)}.alert.alto{border-left:3px solid var(--ko)}.alert.medio{border-left:3px solid var(--warn)}
 .sig{display:flex;gap:8px;align-items:baseline;margin:3px 0;font-size:14px}.sig b{width:16px;text-align:center}
@@ -806,27 +807,96 @@ const stack = (v, tot, btn, goal, goalTot, fermo) => { const d = goal - v;
 // ---------------------------------------------------------------- andamento del portafoglio
 const AP = [["1m","1M",31],["3m","3M",92],["6m","6M",183],["1a","1A",366],["tutto","Tutto",0]];
 let APK = "tutto";
+let AMK = "rend", AD = null;  // vista del grafico (rendimento % o guadagno €) e dati per il passaggio del mouse
 function andamentoHTML(){
   const A = D.andamento;
   if (!A || !A.punti || A.punti.length < 2) return `<h3 style="margin-top:0">Andamento del portafoglio</h3><p class="empty">Storico non ancora disponibile. Ogni ciclo da oggi registra il valore; per ricostruire la storia dal primo acquisto carica in <code>estratti/</code> l'esportazione delle operazioni di Trade Republic (CSV).</p>`;
   const days = (AP.find(k => k[0]===APK)||AP[4])[2], end = new Date(A.punti[A.punti.length-1][0]);
   const from = days ? new Date(end - days*864e5).toISOString().slice(0,10) : "";
   let pts = A.punti.filter(p => p[0] >= from); if (pts.length < 2) pts = A.punti.slice(-2);
-  const x = pts.map(p => p[0]), last = pts[pts.length-1], first = pts[0];
-  const hasC = pts.some(p => p[2]!=null);
-  const lines = [{x, y:pts.map(p => p[1]), color:"var(--acc)", width:2, label:"Valore dei titoli"}];
-  if (hasC) lines.push({x, y:pts.map(p => p[2]), color:"var(--mute)", dash:"5 4", label:"Costo di carico (quanto hai investito nei titoli in portafoglio)"});
-  const lat = last[2]!=null ? last[1]-last[2] : null;
-  // variazione nel periodo al netto di acquisti e vendite: (valore - costo) di fine meno (valore - costo) di inizio
-  const dRes = last[2]!=null && first[2]!=null ? (last[1]-last[2]) - (first[1]-first[2]) : null;
-  return `<div class="lbar" style="margin-top:0"><h3 style="margin:0">Andamento del portafoglio</h3><div class="seg" role="group" aria-label="Periodo">${AP.map(([k,l]) => `<button type="button" data-ap="${k}" class="${k===APK?"on":""}">${l}</button>`).join("")}</div></div>
-    <div class="kpis"><div class="kpi"><span>Valore dei titoli</span><b>${eur(last[1])}</b><span>al ${dday(last[0])}${A.liquidita!=null?` · più ${eur(A.liquidita)} di liquidità`:""}</span></div>
-    ${lat!=null?`<div class="kpi"><span>Guadagno latente</span><b class="${lat>=0?"pos":"neg"}">${eurs(lat)}</b><span>${pct(lat/last[2])} sul costo</span></div>`:""}
-    ${dRes!=null?`<div class="kpi"><span>Risultato nel periodo</span><b class="${dRes>=0?"pos":"neg"}">${eurs(dRes)}</b><span>dal ${dday(first[0])}, al netto di acquisti e vendite</span></div>`:""}</div>
-    ${lineChart(lines, {h:240})}
-    <p class="small">Fonte: ${esc(A.fonte)}, dal ${dday(A.dal)}. La distanza tra le due linee è il guadagno o la perdita latente; i gradini della linea tratteggiata sono acquisti e vendite. Liquidità esclusa: versamenti e prelievi non entrano nel grafico. Risultati realizzati con le vendite: nella Scheda fiscale.${A.esclusi&&A.esclusi.length?` Senza quotazioni, esclusi da valore e costo: ${A.esclusi.map(esc).join(", ")}.`:""}</p>`;
+  const first = pts[0], last = pts[pts.length-1], CF = A.confronto;
+  const hasI = pts.every(p => p[3]!=null), hasB = CF && pts.every(p => p[4]!=null), hasC = last[2]!=null;
+  if (!hasI && AMK==="rend") AMK = "eur";
+  const lat = hasC ? last[1]-last[2] : null;
+  const dRes = hasC && first[2]!=null ? (last[1]-last[2]) - (first[1]-first[2]) : null;
+  const rP = hasI ? last[3]/first[3]-1 : null, rB = hasB ? last[4]/first[4]-1 : null;
+  const yrs = (new Date(last[0]) - new Date(first[0]))/3.156e10, ann = r => yrs >= 1 && r!=null ? Math.pow(1+r, 1/yrs)-1 : null;
+  // serie del grafico
+  const x = pts.map(p => p[0]);
+  const S = AMK==="rend"
+    ? [{y:pts.map(p => (p[3]/first[3]-1)*100), color:"var(--acc)", w:2.2, label:"I tuoi titoli", fmt:v => (v>=0?"+":"")+nf(v,1)+"%"}]
+        .concat(hasB ? [{y:pts.map(p => (p[4]/first[4]-1)*100), color:"var(--hold)", w:1.6, dash:"5 4", label:`Solo ETF ${CF.t.split(".")[0]} (${CF.nome})`, fmt:v => (v>=0?"+":"")+nf(v,1)+"%"}] : [])
+    : [{y:pts.map(p => p[2]!=null ? p[1]-p[2] : null), color:"var(--ink)", w:1.6, area:true, label:"Guadagno o perdita latente", fmt:v => (v>0?"+":"")+eur(v)}];
+  const ev = (A.eventi||[]).filter(e => e[0] >= first[0] && e[0] <= last[0]);
+  AD = {x, S, pts, ev, mode:AMK};
+  const vs = rP!=null && rB!=null ? rP - rB : null;
+  const kp = `<div class="kpis"><div class="kpi"><span>Valore dei titoli</span><b>${eur(last[1])}</b><span>al ${dday(last[0])}${A.liquidita!=null?` · più ${eur(A.liquidita)} di liquidità`:""}</span></div>
+    ${lat!=null?`<div class="kpi"><span>Guadagno latente oggi</span><b class="${lat>=0?"pos":"neg"}">${eurs(lat)}</b><span>${pct(lat/last[2])} su ${eur(last[2])} investiti nei titoli</span></div>`:""}
+    ${rP!=null?`<div class="kpi"><span>Rendimento nel periodo</span><b class="${rP>=0?"pos":"neg"}">${pct(rP)}</b><span>${ann(rP)!=null?pct(ann(rP))+" l'anno · ":""}${dRes!=null?eurs(dRes)+" ":""}dal ${dday(first[0])}</span></div>`:""}
+    ${vs!=null?`<div class="kpi"><span>Rispetto al solo ETF</span><b class="${vs>=0?"pos":"neg"}">${vs>=0?"+":""}${nf(vs*100,1)} punti</b><span>${esc(CF.t.split(".")[0])} ${pct(rB)} nello stesso periodo</span></div>`:""}</div>`;
+  const seg = (arr, cur, attr) => `<div class="seg" role="group">${arr.map(([k,l]) => `<button type="button" ${attr}="${k}" class="${k===cur?"on":""}">${l}</button>`).join("")}</div>`;
+  const note = AMK==="rend"
+    ? `Come leggerlo: la linea blu dice quanto hanno reso i titoli che avevi, giorno per giorno, dall'inizio del periodo scelto; acquisti, vendite e versamenti non la spostano (è il metodo dei fondi, "time-weighted"). ${hasB?`La tratteggiata è cosa avrebbe fatto lo stesso periodo il solo ETF ${esc(CF.t.split(".")[0])}, la base del modello: blu sopra la grigia vuol dire che le tue scelte hanno battuto l'ETF.`:""}`
+    : `Come leggerlo: l'area è quanto valgono i titoli meno quanto li hai pagati (verde guadagno, rosso perdita). Cresce con i prezzi, non con i soldi che aggiungi; si riduce quando vendi in guadagno, perché quel guadagno diventa realizzato (Scheda fiscale).`;
+  return `<div class="lbar" style="margin-top:0"><h3 style="margin:0">Andamento del portafoglio</h3>${seg([["rend","Rendimento %"],["eur","Guadagno €"]], AMK, "data-am")}${seg(AP.map(k => [k[0],k[1]]), APK, "data-ap")}</div>
+    ${kp}
+    <div class="andw" style="position:relative">${andamentoSVG()}<div class="andtip" hidden></div></div>
+    <div class="legend">${S.map(l => `<span><i style="background:${l.color}"></i>${esc(l.label)}</span>`).join("")}${ev.length?`<span><b class="pos">▲</b> acquisti <b class="neg">▼</b> vendite (i più grandi)</span>`:""}</div>
+    <p class="small">${note} Passa il dito o il mouse sul grafico per i valori di ogni giorno. Fonte: ${esc(A.fonte)}, dal ${dday(A.dal)}. Liquidità esclusa.</p>${A.esclusi&&A.esclusi.length?`<details class="small"><summary>${A.esclusi.length} titoli (quasi tutti già venduti) senza prezzi storici: fuori dal calcolo nei giorni in cui li avevi</summary>${A.esclusi.map(esc).join(", ")}</details>`:""}`;
 }
-document.addEventListener("click", e => { const b = e.target.closest("[data-ap]"); if (!b) return; e.preventDefault(); APK = b.dataset.ap; const c = $("#andam"); if (c) c.innerHTML = andamentoHTML(); });
+function andamentoSVG(){
+  const {x, S, ev} = AD, mob = window.innerWidth < 600, W = mob ? 420 : 720, H = mob ? 300 : 260, P = {l:52, r:12, t:12, b:34}, n = x.length;
+  const ys = S.flatMap(l => l.y.filter(v => v!=null)).concat([0]);
+  let lo = Math.min(...ys), hi = Math.max(...ys); if (hi===lo) { hi+=1; lo-=1; }
+  const span = hi-lo, st = [1,2,2.5,5,10].map(m => m*Math.pow(10, Math.floor(Math.log10(span/4)))).find(s => span/s <= 5) || span/4;
+  lo = Math.floor(lo/st)*st; hi = Math.ceil(hi/st)*st;
+  const t0 = Date.parse(x[0]), t1 = Date.parse(x[n-1]) || t0+1, tx = x.map(d => Date.parse(d));
+  const X = i => P.l + (tx[i]-t0)*(W-P.l-P.r)/(t1-t0), Y = v => P.t + (hi-v)*(H-P.t-P.b)/(hi-lo);
+  AD.X = X; AD.Y = Y; AD.W = W; AD.H = H; AD.P = P;
+  let g = "";
+  for (let v = lo; v <= hi + st/2; v += st) g += `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${Math.abs(v)<st/1e3?"var(--mute)":"var(--line)"}"/><text x="${P.l-5}" y="${Y(v)+3}" text-anchor="end">${S[0].fmt(Math.abs(v)<st/1e3?0:v).replace("+","")}</text>`;
+  for (let k = 0; k <= 5; k++){ const tt = t0 + (t1-t0)*k/5, d = new Date(tt).toISOString().slice(0,10);
+    g += `<text x="${P.l + (W-P.l-P.r)*k/5}" y="${H-18}" text-anchor="${k?k<5?"middle":"end":"start"}">${dday(d)}</text>`; }
+  for (const l of S){
+    let d = "", run = [];
+    // senza prezzi per più di 3 settimane la linea si interrompe invece di tirare una retta finta
+    l.y.forEach((v,i) => { if (v==null) return; const br = run.length && tx[i]-tx[run[run.length-1]] > 21*864e5; d += (d&&!br?"L":"M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); run.push(i); });
+    if (l.area && run.length){
+      const y0 = Y(0).toFixed(1), ar = d + `L${X(run[run.length-1]).toFixed(1)} ${y0}L${X(run[0]).toFixed(1)} ${y0}Z`;
+      g += `<clipPath id="andU"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath><clipPath id="andD"><rect x="0" y="${y0}" width="${W}" height="${H}"/></clipPath>
+        <path d="${ar}" fill="var(--ok)" fill-opacity=".22" clip-path="url(#andU)"/><path d="${ar}" fill="var(--ko)" fill-opacity=".22" clip-path="url(#andD)"/>`;
+    }
+    g += `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="${l.w}" ${l.dash?`stroke-dasharray="${l.dash}"`:""}/>`;
+  }
+  // segni per gli acquisti e le vendite più grandi (al massimo 12 nel periodo)
+  if (ev.length){
+    const xi = new Map(x.map((d,i) => [d,i])), big = [...ev].sort((a,b) => Math.abs(b[1])-Math.abs(a[1])).slice(0, 12);
+    for (const [d, dc] of big){ let i = xi.get(d); if (i==null) i = x.findIndex(z => z >= d); if (i < 0) continue;
+      const cx = X(i), cy = H-6; g += dc > 0 ? `<path d="M${cx-4} ${cy}L${cx+4} ${cy}L${cx} ${cy-7}Z" fill="var(--ok)"/>` : `<path d="M${cx-4} ${cy-7}L${cx+4} ${cy-7}L${cx} ${cy}Z" fill="var(--ko)"/>`; }
+  }
+  g += `<line class="andcur" x1="0" x2="0" y1="${P.t}" y2="${H-P.b}" stroke="var(--mute)" visibility="hidden"/>` + S.map((l,k) => `<circle class="anddot" data-k="${k}" r="3.5" fill="${l.color}" visibility="hidden"/>`).join("");
+  return `<svg class="ch andsvg" viewBox="0 0 ${W} ${H}" style="touch-action:pan-y">${g}<rect x="${P.l}" y="0" width="${W-P.l-P.r}" height="${H}" fill="transparent"/></svg>`;
+}
+function andamentoHover(e){
+  const svg = e.target.closest(".andsvg"); if (!svg || !AD || !AD.X) return;
+  const wrap = svg.parentNode, tip = wrap.querySelector(".andtip"), r = svg.getBoundingClientRect();
+  const cx = e.touches ? e.touches[0].clientX : e.clientX, sx = (cx - r.left) * AD.W / r.width;
+  let i = 0, best = 1e9; for (let k = 0; k < AD.x.length; k++){ const dd = Math.abs(AD.X(k) - sx); if (dd < best) { best = dd; i = k; } }
+  const X = AD.X(i), p = AD.pts[i], d = AD.x[i];
+  const cur = svg.querySelector(".andcur"); cur.setAttribute("x1", X); cur.setAttribute("x2", X); cur.setAttribute("visibility", "visible");
+  svg.querySelectorAll(".anddot").forEach(c => { const v = AD.S[+c.dataset.k].y[i]; if (v==null) { c.setAttribute("visibility","hidden"); return; } c.setAttribute("cx", X); c.setAttribute("cy", AD.Y(v)); c.setAttribute("visibility","visible"); });
+  const prev = i ? AD.x[i-1] : "", evs = AD.ev.filter(e => e[0] > prev && e[0] <= d);
+  tip.innerHTML = `<b>${dday(d)}</b>` + AD.S.map(l => `<div><i style="background:${l.color}"></i>${esc(l.label.split(" (")[0])}: <b>${l.y[i]==null?"–":l.fmt(l.y[i])}</b></div>`).join("")
+    + `<div>Valore ${eur(p[1])}${p[2]!=null?` · costo ${eur(p[2])}`:""}</div>`
+    + evs.map(e => `<div class="${e[1]>0?"pos":"neg"}">${e[1]>0?"Acquisti":"Vendite"} per ${eur(Math.abs(e[1]))} (al costo)</div>`).join("");
+  tip.hidden = false;
+  const px = X * r.width / AD.W; tip.style.left = (px > r.width/2 ? px - tip.offsetWidth - 10 : px + 10) + "px";
+}
+["mousemove","touchstart","touchmove"].forEach(t => document.addEventListener(t, andamentoHover, {passive:true}));
+document.addEventListener("mouseout", e => { const svg = e.target.closest && e.target.closest(".andsvg"); if (!svg || svg.contains(e.relatedTarget)) return;
+  svg.querySelectorAll(".andcur,.anddot").forEach(c => c.setAttribute("visibility","hidden")); const t = svg.parentNode.querySelector(".andtip"); if (t) t.hidden = true; });
+document.addEventListener("click", e => { const b = e.target.closest("[data-ap],[data-am]"); if (!b) return; e.preventDefault();
+  if (b.dataset.ap) APK = b.dataset.ap; else AMK = b.dataset.am; const c = $("#andam"); if (c) c.innerHTML = andamentoHTML(); });
 function principale(el){
   const C = D.consulente, P = D.portafoglio, R = D.regime;
   if (!C) { el.innerHTML = '<p class="empty">Consulente non disponibile in questo ciclo.</p>' + (P ? portafoglioHTML(P) : ""); return; }

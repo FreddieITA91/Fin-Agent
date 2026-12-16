@@ -240,8 +240,12 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         carico_all = load_json(state / "config" / "carico.json", {}) or {}
         i2t = {m["isin"]: t for t, m in meta.items() if m.get("isin")}
         tks = {t for t in i2t.values() if t in series}
+        # confronto: la base azionaria del modello (l'ETF mondo che si comprerebbe al posto di tutto il resto)
+        bt = next((p["t"] for p in advice["portafoglio"] if p["ruolo"] == "Base azionaria" and p["t"] in series),
+                  next((t for t in ("VHVE.MI", "SWDA.MI") if t in series), None))
+        bench = (bt, (meta.get(bt) or {}).get("nome") or bt, Adv.eur_prices(series, bt, 2000)) if bt else None
         data["andamento"] = fa_andamento.serie(carico_all, i2t, {t: Adv.eur_prices(series, t, 2000) for t in tks},
-                                               fa_andamento.read_log(state / "storico" / "valore.jsonl"))
+                                               fa_andamento.read_log(state / "storico" / "valore.jsonl"), bench=bench)
     except Exception as exc:  # noqa: BLE001
         gaps["andamento"] = f"{type(exc).__name__}: {exc}"[:240]
     try:  # educazione finanziaria: catalogo delle fonti (una volta a settimana) e appunti del consiglio

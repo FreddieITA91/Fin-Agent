@@ -28,8 +28,9 @@ def num(x):
 
 
 def rebuild(rows):
-    """rows: dizionari del CSV. Restituisce {ISIN: dict(quantita, costo, dal, dividendi, nome)}."""
-    pos = {}
+    """rows: dizionari del CSV. Restituisce {ISIN: dict(quantita, costo, dal, dividendi, nome)}.
+    In pos["_realizzato"] mette {anno: {ISIN: dict(risultato, imposte)}} delle vendite (costo medio ponderato)."""
+    pos, realized = {}, {}
     rows = sorted(rows, key=lambda r: (r.get("datetime") or r.get("date") or ""))
     for r in rows:
         isin, cat, typ = r.get("symbol") or "", r.get("category"), r.get("type")
@@ -44,6 +45,12 @@ def rebuild(rows):
             p["costo"] += -num(r.get("amount")) - num(r.get("fee"))
         elif cat == "TRADING" and typ == "SELL" or (cat == "DELIVERY" and q < 0):
             sold = min(abs(q), p["quantita"])
+            if cat == "TRADING" and p["quantita"] > 1e-9 and sold > 0:  # plus/minusvalenza realizzata (costo medio)
+                anno = (r.get("date") or "")[:4]
+                g = num(r.get("amount")) + num(r.get("fee")) - p["costo"] * sold / p["quantita"]
+                rz = realized.setdefault(anno, {}).setdefault(isin, dict(risultato=0.0, imposte=0.0))
+                rz["risultato"] += g
+                rz["imposte"] += -num(r.get("tax"))
             if p["quantita"] > 1e-9:
                 p["costo"] *= 1 - sold / p["quantita"]
             p["quantita"] -= sold
@@ -60,6 +67,7 @@ def rebuild(rows):
             p["dividendi"] += num(r.get("amount")) + num(r.get("tax"))
         if p["quantita"] <= 1e-9:
             p.update(quantita=0.0, costo=0.0)
+    pos["_realizzato"] = {a: {i: {k: round(v, 2) for k, v in d.items()} for i, d in per.items()} for a, per in realized.items()}
     return pos
 
 
@@ -96,10 +104,12 @@ def run(state: Path, keep=False) -> dict:
             raise ValueError("formato non riconosciuto: serve l'esportazione delle operazioni di Trade Republic (CSV)")
         cfg = state / "config" / "portafoglio.json"
         portfolio = json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else {"posizioni": []}
-        data, mism = apply(rebuild(rows), portfolio)
+        pos = rebuild(rows)
+        realizzato = pos.pop("_realizzato", {})
+        data, mism = apply(pos, portfolio)
         last = max((r.get("date") or "") for r in rows)
         out = dict(generato=datetime.now(timezone.utc).isoformat(timespec="seconds"), movimenti_fino_al=last,
-                   posizioni=data, non_coincidenti=mism)
+                   posizioni=data, non_coincidenti=mism, realizzato=realizzato)
         (state / "config").mkdir(parents=True, exist_ok=True)
         (state / "config" / "carico.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         return dict(importato=True, movimenti=len(rows), fino_al=last,

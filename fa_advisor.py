@@ -4,6 +4,7 @@ Vedi build() per le regole. Gli strumenti non scelti restano in osservazione (wa
 """
 from __future__ import annotations
 
+import fa_fisco
 import math
 
 from fa_compare import MACRO
@@ -239,7 +240,7 @@ def next_quarter(day, min_days=42):
 
 def tax_netting(orders, picks, held, meta, profile, fee, today):
     """Regole fiscali italiane (regime amministrato) applicate al piano:
-    - plusvalenze di azioni = redditi diversi: si compensano con le minusvalenze;
+    - plusvalenze di azioni, ETC e titoli di Stato = redditi diversi: si compensano con le minusvalenze (fa_fisco.natura);
     - plusvalenze di ETF/fondi = redditi di capitale: tassate per intero, non compensabili;
     - minusvalenze di azioni ed ETF = redditi diversi: compensano le plusvalenze di azioni, entro il quarto anno successivo;
     - il broker compensa in ordine di realizzo: una vendita in perdita fatta dopo una in guadagno non la compensa
@@ -272,7 +273,7 @@ def tax_netting(orders, picks, held, meta, profile, fee, today):
     base_tax = 0.0
     for o in sorted(sells, key=lambda o: (o["fase"], o["plusvalenza"] >= 0)):
         g = o["plusvalenza"]
-        rate = 0.125 if (meta.get(o["t"]) or {}).get("gruppo") == "Obbligazioni governative" else 0.26
+        rate = fa_fisco.natura(meta.get(o["t"]))["aliquota"]
         base_tax += max(0.0, g) * rate
         if g < 0:
             pool.append(dict(importo=-g, anno=year))
@@ -340,7 +341,7 @@ def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
         if not h.get("costo") or not h.get("valore"):
             return None, None
         gain = amount * (1 - h["costo"] / h["valore"])
-        rate = 0.125 if (meta.get(t) or {}).get("gruppo") == "Obbligazioni governative" else 0.26
+        rate = fa_fisco.natura(meta.get(t))["aliquota"]
         return round(gain, 2), round(max(0.0, gain) * rate, 2)
 
     for o in out_model:
@@ -356,7 +357,7 @@ def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
         gain, tax = tax_of(o["t"], o["valore"])
         orders.append(dict(fase=ph, tipo="vendita", t=o["t"], nome=o["nome"], importo=round(o["valore"], 2),
                            motivo=o["azione"], plusvalenza=gain, imposta=tax,
-                           compensabile=(meta.get(o["t"]) or {}).get("classe") == "Azione"))
+                           compensabile=fa_fisco.natura(meta.get(o["t"]))["compensabile"]))
     for p in picks:
         d = p["differenza"]
         if abs(d) < floor or p["azione"] == "Mantenere":
@@ -364,7 +365,7 @@ def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
         if d < 0:
             gain, tax = tax_of(p["t"], -d)
             orders.append(dict(fase=2, tipo="vendita", t=p["t"], nome=p["nome"], importo=round(-d, 2), motivo="riduzione al peso del modello",
-                               plusvalenza=gain, imposta=tax, compensabile=p["classe"] == "Azione"))
+                               plusvalenza=gain, imposta=tax, compensabile=fa_fisco.natura(meta.get(p["t"]))["compensabile"]))
             continue
         tranches = 3 if "tranche" in p["azione"] else 1
         wait = "attendere" in p["azione"]

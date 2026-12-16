@@ -92,6 +92,19 @@ Regole provate e scartate dai dati 2011-2026: uscita dall'azionario con prezzo s
 ### Impostazione attiva scelta (dicembre 2026)
 `fa_studio_attivo.json` confronta 32 impostazioni (quota satelliti 10-40%, fino a 5 o 8 satelliti, ribilanciamento mensile o trimestrale, filtro sulla base) sull'intero periodo e dal 2019, con e senza azioni singole. Scelta: satelliti 20% dell'azionario, fino a 8, ribilanciamento trimestrale, importo minimo 500 € (impostati nel profilo). Batte il passivo in tutte e quattro le prove; il ribilanciamento mensile rende meno in ogni impostazione per tasse e commissioni. Le motivazioni sono nella pagina, sezione «Il motore contro il passivo».
 
+### Scheda fiscale
+`fa_fisco.py` classifica ogni strumento per natura fiscale (azioni, ETC/ETN e titoli di Stato = redditi diversi,
+compensabili; ETF e fondi = redditi di capitale, non compensabili; 26% o 12,5%) e calcola plus/minusvalenze latenti,
+zainetto con scadenze (`config/minusvalenze.json`), capacità di compensazione, imposte se si vendesse tutto, bollo
+stimato e realizzato per anno (dalle vendite nel CSV delle operazioni). Il piano del consulente usa la stessa
+classificazione. Ipotesi fiscali da collaudare: H7 e H8 in `studi/approfondimento_the_bull.md`.
+
+### Educazione finanziaria
+`fa_educazione.py` legge una volta a settimana i feed di `studi/fonti_educazione.json` (tutti gli episodi di The Bull
+e di Educati e Finanziati, gli ultimi e quelli sui temi del motore per gli altri) e scrive
+`consiglio/educazione/catalogo.json` nello stato. Gli appunti (`consiglio/educazione/appunti.json`: lezione, fonte,
+stato per FinAgent, evidenza) li scrivono e correggono i partecipanti del consiglio. `FA_EDUCAZIONE=0` salta il catalogo.
+
 ### Consiglio delle AI (ogni due settimane)
 Il motore non usa AI. Ogni 14 giorni il ciclo apre nel repository privato una sessione `consiglio/AAAA-MM-GG/`
 (`fa_consiglio.py`): `fascicolo.json` con i dati raccolti ed elaborati (senza grafici), `fascicolo.md`, `STATO.json`.

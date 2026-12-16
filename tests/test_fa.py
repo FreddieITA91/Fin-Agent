@@ -516,6 +516,38 @@ proposte:
             self.assertIn("chatgpt", out["consiglio"]["contributi"]["1"])
             self.assertEqual(out["strumenti"][0]["t"], "A")                       # il resto dei dati resta com'era
 
+    def test_fisco_natura_e_scheda(self):
+        import fa_fisco as F
+        self.assertTrue(F.natura(dict(classe="Azione"))["compensabile"])
+        self.assertTrue(F.natura(dict(classe="Materie prime", nome="Oro fisico (EUR)"))["compensabile"])      # ETC
+        self.assertFalse(F.natura(dict(classe="Materie prime", nome="Invesco Bloomberg Commodity UCITS"))["compensabile"])  # ETF
+        self.assertEqual(F.natura(dict(classe="ETF obbligazionario", gruppo="Obbligazioni governative"))["aliquota"], 0.125)
+        port = dict(posizioni=[dict(t="A", valore=1200, costo=1000, risultato=200), dict(t="E", valore=900, costo=1000, risultato=-100),
+                               dict(t="G", valore=1500, costo=1000, risultato=500)])
+        meta = dict(A=dict(classe="Azione"), E=dict(classe="ETF azionario"), G=dict(classe="ETF azionario"))
+        s = F.scheda(port, meta, dict(_minusvalenze=[dict(importo=50, anno=2022), dict(importo=80, anno=2020)]), today=date(2026, 6, 1))
+        self.assertEqual(s["zainetto_totale"], 50)                       # il 2020 è scaduto a fine 2024
+        self.assertEqual(s["totali"]["plus_compensabili"], 200)
+        self.assertEqual(s["compensazione"]["usabili"], 150)            # 50 zainetto + 100 perdita latente
+        self.assertAlmostEqual(s["compensazione"]["risparmio_potenziale"], 150 * 0.26)
+        self.assertAlmostEqual(s["totali"]["imposta_latente"], (200 + 500) * 0.26)
+
+    def test_movimenti_realizzato(self):
+        import fa_movimenti as M
+        rows = [dict(date="2025-01-02", category="TRADING", type="BUY", symbol="X", shares="10", amount="-1000", fee="-1"),
+                dict(date="2025-06-02", category="TRADING", type="SELL", symbol="X", shares="-5", amount="600", fee="-1", tax="-12.74")]
+        r = M.rebuild(rows)["_realizzato"]["2025"]["X"]
+        self.assertAlmostEqual(r["risultato"], 600 - 1 - 500.5, places=2)
+        self.assertAlmostEqual(r["imposte"], 12.74)
+
+    def test_educazione_feed(self):
+        import fa_educazione as E
+        raw = b"""<rss><channel><link>https://x.it</link><item><title>330. Come ottimizzare le tasse</title><pubDate>Thu, 25 Jun 2026 06:00:00 +0000</pubDate>
+<link>https://x.it/330</link><description>minusvalenze e zainetto</description></item></channel></rss>"""
+        f = E.parse_feed(raw, dict(id="t", nome="T", tutti=True))
+        self.assertEqual((f["episodi"][0]["n"], f["episodi"][0]["data"], f["sito"]), (330, "2026-06-25", "https://x.it"))
+        self.assertIn("tasse", f["episodi"][0]["temi"])
+
     def test_tax_netting(self):
         import fa_advisor as A
         from datetime import date

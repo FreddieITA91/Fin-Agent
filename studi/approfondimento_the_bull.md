@@ -73,11 +73,22 @@ al posto di una parte delle obbligazioni, misurando il ribasso massimo e il rend
 
 | Episodi | Idea | In FinAgent |
 |---|---|---|
-| 65 «tasse e investimenti», 330 «come ottimizzare le tasse» | Gli ETF producono redditi di capitale (le plusvalenze non compensano le minusvalenze); le azioni producono redditi diversi; l'ordine e il momento delle vendite cambiano le tasse pagate | 🟡 il motore stima le tasse del piano ma non ottimizza l'ordine delle vendite |
+| 65 «tasse e investimenti», 330 «come ottimizzare le tasse» | Gli ETF producono redditi di capitale (le plusvalenze non compensano le minusvalenze); azioni, ETC/ETN e titoli di Stato producono redditi diversi; l'ordine e il momento delle vendite cambiano le tasse pagate | ✅ H5 nel piano; dal 16/12/2026 la natura fiscale è per strumento (`fa_fisco.py`): prima ETC e titoli di Stato erano trattati come non compensabili |
+| 330 | Si può perdere su un ETF e pagare comunque le tasse sul guadagno di un altro ETF: la perdita finisce nello zainetto e lì può scadere. Gli ETC/ETN (per esempio sull'oro) generano redditi diversi e possono assorbirla | 🟡 la Scheda fiscale misura le minusvalenze senza impiego; la scelta dello strumento per natura fiscale è l'ipotesi H7 |
+| 61 e 371 «fondo pensione e riscatto della laurea», 335 «TFR nel fondo pensione», 370 «la pensione non basterà» | I contributi al fondo pensione si deducono dal reddito (entro un limite annuo) e la prestazione è tassata dal 15% al 9%; costi e contributo del datore di lavoro decidono se batte un ETF; il TFR lasciato in azienda rende poco | 🟡 leva fuori dal portafoglio: nella Scheda fiscale come promemoria, nessun calcolo personale |
+| 65 | Imposta di bollo dello 0,2% l'anno sul valore dei titoli (IVAFE per i conti esteri in regime dichiarativo) | ✅ stimata nella Scheda fiscale |
 
-**Ipotesi da implementare (H5, non serve un collaudo storico):** nel piano vendere prima i titoli in perdita
-insieme a quelli in guadagno, così le minusvalenze compensano le plusvalenze, e segnalare le minusvalenze
-che stanno per scadere (4 anni).
+**H5 (adottata):** nel piano vendere prima i titoli in perdita insieme a quelli in guadagno, così le minusvalenze
+compensano le plusvalenze, e segnalare le minusvalenze che stanno per scadere (4 anni).
+
+**Ipotesi da collaudare (H7), natura fiscale dello strumento:** a parità di esposizione, se ci sono minusvalenze
+nello zainetto, preferire strumenti a redditi diversi (ETC sull'oro invece di un ETF sulle materie prime, titoli
+di Stato diretti invece di un ETF governativo) e misurare il risparmio d'imposta contro la differenza di costi e di
+rendimento nelle quattro prove.
+
+**Ipotesi da collaudare (H8), soglia fiscale di sostituzione:** non vendere un ETF in guadagno per sostituirlo con
+uno simile se l'imposta pagata oggi supera il vantaggio atteso nel periodo di detenzione (le tasse rinviate restano
+investite). Il collaudo modella già le imposte del 26% a ogni vendita.
 
 ## 8. Comportamento e metodo
 
@@ -128,3 +139,4 @@ Ordine suggerito, dal più concreto: H5 (tasse) → H3 (ribilanciamento strategi
 | H6 regole scritte | adottata | Sezione «Le mie regole» in Verifica e metodo, generata dal profilo e dalla taratura. |
 | Obiettivo del profilo | corretto | I collaudi usavano «bilanciato» (60% azioni); ora la taratura usa l'obiettivo del profilo («crescita», 80%). L'impostazione scelta resta l'unica che batte il passivo in tutte e quattro le prove (10,2% contro 9,7%; dal 2019 12,1% contro 11,9%). |
 | H1 valutazioni | scartata | CAPE di Shiller e tassi a 10 anni (CSV mensile aggiornato). Spostare ±5/±10/±20 punti tra azioni e obbligazioni migliora l'intero periodo con azioni singole ma peggiora con soli ETF e dal 2019 (11,4-11,7% contro 12,1%). Oggi il segnale indica mercato caro (−1,7 deviazioni). Opzione `valutazione` disponibile nel collaudo. |
+| Classificazione fiscale | corretta (16/12/2026) | ETC/ETN e titoli di Stato diretti generano redditi diversi: ora le loro plusvalenze si compensano con lo zainetto nel piano e nella Scheda fiscale. Prima solo le azioni. |

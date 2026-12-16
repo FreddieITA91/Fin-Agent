@@ -228,6 +228,19 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         collaudo=table, verifica=dict(riepilogo=summary, recenti=recent, registrati=len(records), aggiunti_oggi=added),
         fonti=snap.get("fonti", {}), gap=gaps, revisione_ai=load_json(state / "dashboard" / "ai-review.json", None),
     )
+    try:  # scheda fiscale: plus/minusvalenze latenti e realizzate, zainetto, bollo, imposte del piano
+        import fa_fisco
+        data["fisco"] = fa_fisco.scheda(port, meta, profile, load_json(state / "config" / "carico.json", {}) or {},
+                                        ((advice or {}).get("piano") or {}).get("fisco"), now.date())
+    except Exception as exc:  # noqa: BLE001
+        gaps["fisco"] = f"{type(exc).__name__}: {exc}"[:240]
+    try:  # educazione finanziaria: catalogo delle fonti (una volta a settimana) e appunti del consiglio
+        import fa_educazione
+        if os.environ.get("FA_EDUCAZIONE", "1") != "0":
+            fa_educazione.update_catalog(state)
+        data["educazione"] = fa_educazione.load(state)
+    except Exception as exc:  # noqa: BLE001
+        gaps["educazione"] = f"{type(exc).__name__}: {exc}"[:240]
     try:  # consiglio delle AI: apre una sessione ogni due settimane (solo file, nessuna chiamata esterna)
         import fa_consiglio
         if os.environ.get("FA_CONSIGLIO", "1") != "0":

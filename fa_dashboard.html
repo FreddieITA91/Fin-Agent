@@ -117,6 +117,16 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 @media (max-width:760px){.kmsg{max-width:100%}.kseats{grid-template-columns:1fr}.kvs{display:none}.kseat.chatgpt{flex-direction:row;text-align:left}.ktrack .st{width:54px;font-size:10px}}
 .kfun{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:13px;margin:5px 0}.kfun .meter{height:12px}.kfun .meter i{background:var(--kcl)}.kfun.chatgpt .meter i{background:var(--kgp)}
 .kes{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:4px;background:var(--chip);color:var(--mute);white-space:nowrap}.kes.ok{background:rgba(26,127,55,.16);color:var(--ok)}.kes.ko{background:rgba(207,34,46,.14);color:var(--ko)}.kes.wt{background:rgba(154,103,0,.16);color:var(--warn)}
+.fwarn{background:rgba(154,103,0,.10);border:1px solid rgba(154,103,0,.35);border-radius:10px;padding:9px 12px;margin:0 0 8px;font-size:13.5px}
+.fbal{display:grid;grid-template-columns:170px 1fr 90px;gap:10px;align-items:center;margin:8px 0;font-size:13px}.fbal small{display:block;color:var(--mute);font-size:11px}.fbal .meter{height:14px}.fbal b{text-align:right;font-variant-numeric:tabular-nums}
+.fnat{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:4px}.fnat.diversi{background:rgba(26,127,55,.15);color:var(--ok)}.fnat.capitale{background:rgba(47,129,247,.14);color:var(--acc)}
+.est{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--chip);color:var(--mute)}.est.ok{background:rgba(26,127,55,.16);color:var(--ok)}.est.ad{background:rgba(47,129,247,.16);color:var(--acc)}.est.wt{background:rgba(154,103,0,.16);color:var(--warn)}.est.ko{background:rgba(207,34,46,.14);color:var(--ko)}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-bottom:8px}
+.enote{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14px}.enote p{margin:6px 0}.enote .who{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.enote.ok{border-left-color:var(--ok)}.enote.ad{border-left-color:var(--acc)}.enote.wt{border-left-color:var(--warn)}.enote.ko{border-left-color:var(--ko)}
+.esrc{margin:0}.esrc p{margin:6px 0}
+.eep{display:grid;grid-template-columns:86px 1fr;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}.eep:last-child{border-bottom:0}.eep a{color:var(--ink);text-decoration:none;font-weight:600}.eep a:hover{color:var(--acc)}
+@media (max-width:760px){.fbal{grid-template-columns:1fr 80px}.fbal .meter{grid-column:1/-1;order:3}}
 .kav.xs{width:20px;height:20px;font-size:9px;border-radius:6px;display:inline-grid;vertical-align:middle}
 .brief li{margin:4px 0}.opn{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .opn .g{grid-column:1/-1;font-size:12px;color:var(--mute);font-weight:600;margin-top:6px}
@@ -225,6 +235,8 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
     <button data-s="mercati">Mercati</button>
     <button data-s="confronto">Confronto</button>
     <button data-s="verifica">Verifica e metodo</button>
+    <button data-s="fisco">Scheda fiscale</button>
+    <button data-s="educazione">Educazione</button>
     <button data-s="consiglio">Consiglio AI</button>
   </nav>
 </div></header>
@@ -233,6 +245,8 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
   <section id="mercati"></section>
   <section id="confronto"></section>
   <section id="verifica"></section>
+  <section id="fisco"></section>
+  <section id="educazione"></section>
   <section id="consiglio"></section>
 </main>
 </div>
@@ -298,16 +312,16 @@ function start(data){
   const rg = D.regime.etichetta;
   $("#regchip").innerHTML = `<span class="dec" style="background:${rg.startsWith("Propenso")?"#1a7f37":rg.startsWith("Avverso")?"#cf222e":"#6e7781"}">${esc(rg)}</span>`;
   document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.s));
-  const alias = k => ({oggi:"portafoglio", consulente:"portafoglio", scanner:"mercati", strumenti:"mercati", metodo:"verifica", consulenti:"consiglio", ai:"consiglio"})[k] || k;
+  const alias = k => ({oggi:"portafoglio", consulente:"portafoglio", scanner:"mercati", strumenti:"mercati", metodo:"verifica", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione"})[k] || k;
   window.addEventListener("hashchange", () => { const k = alias(location.hash.slice(1)); if (k && document.getElementById(k)) show(k); });
-  const h = alias(location.hash.slice(1)); show(["portafoglio","mercati","confronto","verifica","consiglio"].includes(h) ? h : "portafoglio");
+  const h = alias(location.hash.slice(1)); show(["portafoglio","mercati","confronto","verifica","fisco","educazione","consiglio"].includes(h) ? h : "portafoglio");
 }
 const rendered = {};
 function show(id){
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.s===id));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id===id));
   history.replaceState(null, "", "#"+id);
-  if (!rendered[id]) { ({portafoglio:principale, mercati, confronto, verifica:verificaMetodo, consiglio})[id]($("#"+id)); rendered[id] = true; }
+  if (!rendered[id]) { ({portafoglio:principale, mercati, confronto, verifica:verificaMetodo, fisco, educazione, consiglio})[id]($("#"+id)); rendered[id] = true; }
 }
 
 
@@ -855,11 +869,11 @@ function principale(el){
     h += `<h2>Il piano: in che ordine e quando</h2>
     <div class="grid">${Q.fasi.map(f => `<div class="card phase"><h3 style="margin-top:0">${f.fase}. ${esc(f.quando)}</h3><table class="small orders">${f.ordini.map(o => { const r = RB[o.t] || {};
       return `<tr><td><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b></td><td>${instr(o.t, o.nome||r.nome, o.isin||r.isin)}<div class="small">${r.obiettivo!=null?`ora ${eur(r.ora)} → obiettivo <b>${eur(r.obiettivo)}</b> (${pct(r.obiettivo/tot,1,false)})`:""}${o.motivo?" · "+esc(o.motivo.replace("Spostare gradualmente su ", "il ricavato va su ").replace("Spostare su ", "il ricavato va su ")):""}${o.fascia&&o.tipo==="acquisto"?` · fascia ${px(o.fascia.da)} – ${px(o.fascia.a)}`:""}${o.imposta!=null?` · imposta stimata ${eur(o.imposta)}`:""}${r.r12!=null&&r.r12_confronto!=null?` · 12 mesi ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)}`:""}</div></td><td class="n">${eur(o.importo)}</td></tr>`; }).join("")}</table><p class="small">Vendite ${eur(f.vendite)} · acquisti ${eur(f.acquisti)}</p></div>`).join("")}</div>
-    <p class="small">Prima si esce da ciò che il motore boccia o che ha perso la tendenza, poi dalle posizioni deboli; quelle con giudizio positivo fuori modello si rivalutano al ribilanciamento. Ogni fase compra con la liquidità e le vendite fino a quel momento; nessun ordine sotto ${eur(Q.soglia_intervento)}. Acquista solo con il prezzo nella fascia. Le minusvalenze su azioni compensano plusvalenze su azioni, non i guadagni degli ETF.</p>`;
+    <p class="small">Prima si esce da ciò che il motore boccia o che ha perso la tendenza, poi dalle posizioni deboli; quelle con giudizio positivo fuori modello si rivalutano al ribilanciamento. Ogni fase compra con la liquidità e le vendite fino a quel momento; nessun ordine sotto ${eur(Q.soglia_intervento)}. Acquista solo con il prezzo nella fascia. Le minusvalenze compensano le plusvalenze di azioni, ETC e titoli di Stato (redditi diversi), non i guadagni degli ETF.</p>`;
     const FZ = Q.fisco, gh = D.repo_stato ? `https://github.com/${D.repo_stato}` : null;
     if (FZ) h += `<div class="card"><b>Tasse del piano</b>: circa <b>${eur(FZ.imposte_con_compensazione)}</b>${FZ.risparmio>0.5?`, invece di ${eur(FZ.imposte_senza_compensazione)} senza compensazione (<span class="pos">${eur(FZ.risparmio)} risparmiati</span>)`:""}.
       <ul class="small">
-       <li>Plusvalenze di <b>azioni</b>: si compensano con le minusvalenze (anche di ETF) degli ultimi 4 anni. Plusvalenze di <b>ETF</b>: tassate per intero, non si compensano.</li>
+       <li>Plusvalenze di <b>azioni, ETC e titoli di Stato</b>: si compensano con le minusvalenze (anche di ETF) degli ultimi 4 anni. Plusvalenze di <b>ETF</b>: tassate per intero, non si compensano.</li>
        <li>Il broker compensa in ordine di vendita: per questo le vendite in perdita sono messe nella stessa fase o prima di quelle in guadagno${FZ.anticipate.length?` (anticipate: ${FZ.anticipate.map(esc).join(", ")})`:""}.</li>
        ${FZ.plusvalenze_azioni_scoperte>0?`<li>Plusvalenze di azioni ancora tassate: ${eur(FZ.plusvalenze_azioni_scoperte)}. ${FZ.minusvalenze_pregresse?`Minusvalenze pregresse usate: ${eur(FZ.minusvalenze_pregresse-FZ.minusvalenze_residue)}.`:`Se hai minusvalenze degli anni passati (le trovi nei documenti fiscali del broker), inseriscile ${gh?`nel file <a href="${gh}/new/main/config?filename=minusvalenze.json&value=${encodeURIComponent('[\n  {"importo": 0, "anno": 2025}\n]')}" target="_blank" rel="noopener">minusvalenze.json</a>`:"in config/minusvalenze.json"}: il motore le userà e avviserà prima che scadano.`}</li>`:""}
        ${FZ.raccolta.map(r => `<li><b>Raccolta di minusvalenza</b>: ${instr(r.t, r.nome)} è in perdita di ${eur(r.minusvalenza)}; vendere e ricomprare subito lo stesso strumento (in Italia è permesso) fa risparmiare circa <b class="pos">${eur(r.risparmio)}</b> di tasse al netto di ${eur(r.costo)} di costi.</li>`).join("")}
@@ -1172,6 +1186,83 @@ function consiglio(el){
       box.querySelectorAll(`[data-kp="${b.dataset.kt}"]`).forEach(p => p.hidden = !(open && p.dataset.i === b.dataset.i));
     }
   });
+}
+// ---------------------------------------------------------------- Scheda fiscale
+function fisco(el){
+  const F = D.fisco;
+  let h = `<h2>Scheda fiscale</h2><p class="small">Plusvalenze e minusvalenze secondo il fisco italiano. Azioni, ETC/ETN e titoli di Stato producono <b>redditi diversi</b>: le plusvalenze si compensano con le minusvalenze dell'anno e dei 4 anni precedenti (lo «zainetto»). ETF e fondi producono <b>redditi di capitale</b>: le plusvalenze sono tassate per intero e non assorbono minusvalenze, mentre le loro perdite finiscono nello zainetto. Sono stime: fa fede il conteggio del broker.</p>`;
+  if (!F) { el.innerHTML = h + `<div class="kempty">La scheda compare dal prossimo ciclo.</div>`; return; }
+  const T = F.totali, C = F.compensazione, gh = D.repo_stato ? `https://github.com/${D.repo_stato}` : null;
+  h += (F.avvisi||[]).map(a => `<div class="fwarn">⚠ ${esc(a)}</div>`).join("");
+  const k = (v, l, c) => `<div class="kpi"><b class="${c||""}">${eur(v)}</b><span>${l}</span></div>`;
+  h += `<div class="kpis">${k(T.plus_compensabili,"Plusvalenze latenti compensabili (azioni, ETC, titoli di Stato)","pos")}${k(T.plus_non_compensabili,"Plusvalenze latenti di ETF (non compensabili)","pos")}${k(-T.minus_latenti,"Minusvalenze latenti","neg")}${k(F.zainetto_totale,"Zainetto (minusvalenze pregresse)")}${k(T.imposta_latente,"Imposte se vendessi tutto oggi","wt")}${k(C.risparmio_potenziale,"Imposte evitabili compensando","pos")}${k(F.bollo_annuo,"Bollo annuo stimato (0,2%)")}${k(F.dividendi,"Dividendi e cedole incassati")}</div>`;
+  const mx = Math.max(1, C.usabili, T.plus_compensabili);
+  h += `<div class="grid2"><div class="card"><h3 style="margin-top:0">Bilancia delle compensazioni</h3>
+    <div class="fbal"><span>Minusvalenze usabili<small>zainetto + perdite latenti</small></span><span class="meter"><i style="width:${100*C.usabili/mx}%;background:var(--ko)"></i></span><b>${eur(C.usabili)}</b></div>
+    <div class="fbal"><span>Plusvalenze compensabili<small>azioni, ETC, titoli di Stato</small></span><span class="meter"><i style="width:${100*T.plus_compensabili/mx}%;background:var(--ok)"></i></span><b>${eur(T.plus_compensabili)}</b></div>
+    <p class="small">${C.inutilizzate>1?`<b class="wt">${eur(C.inutilizzate)}</b> di minusvalenze non trovano plusvalenze da compensare: le plusvalenze degli ETF (${eur(T.plus_non_compensabili)}) non le assorbono. Solo azioni, ETC e titoli di Stato diretti possono usarle prima che scadano (The Bull, ep. 330).`:`Le plusvalenze compensabili coprono le minusvalenze disponibili: ${eur(C.assorbibili)} di guadagni possono essere realizzati senza imposte, cioè circa ${eur(C.risparmio_potenziale)} risparmiati.`}</p></div>
+    <div class="card"><h3 style="margin-top:0">Zainetto fiscale</h3>${(F.zainetto||[]).length?`<table><thead><tr><th>Anno</th><th class="n">Importo</th><th>Scade</th></tr></thead><tbody>${F.zainetto.map(z => `<tr><td>${z.anno}</td><td class="n">${eur(z.importo)}</td><td class="${z.giorni<400?"wt":""}">${dday(z.scade)}${z.giorni<400?` · tra ${z.giorni} giorni`:""}</td></tr>`).join("")}</tbody></table>`:`<p class="small">Nessuna minusvalenza pregressa registrata. Le trovi nel rendiconto fiscale del broker: ${gh?`inseriscile nel file <a href="${gh}/new/main/config?filename=minusvalenze.json&value=${encodeURIComponent('[\n  {"importo": 0, "anno": 2025}\n]')}" target="_blank" rel="noopener">minusvalenze.json</a>`:"inseriscile in config/minusvalenze.json"} e il motore le userà nel piano e avviserà prima che scadano.</p>`}</div></div>`;
+  const nat = p => `<span class="fnat ${p.natura}">${p.natura==="diversi"?"redditi diversi":"redditi di capitale"}</span>`;
+  h += `<h3>Posizioni</h3><div class="tbl"><table><thead><tr><th>Strumento</th><th>Natura fiscale</th><th class="n">Valore</th><th class="n">Costo</th><th class="n">Plus/minus latente</th><th class="n">Aliquota</th><th class="n">Imposta se vendi</th><th class="n">Detenuto</th></tr></thead><tbody>${F.posizioni.map(p => `<tr><td><b>${esc(p.t)}</b><div class="small">${esc(p.nome||"")}</div></td><td>${nat(p)}<div class="small">${esc(p.etichetta)}</div></td><td class="n">${eur(p.valore)}</td><td class="n">${p.costo?eur(p.costo):"–"}</td><td class="n">${p.latente!=null?eurs(p.latente):"–"}${p.latente_pct!=null?`<div class="small">${pct(p.latente_pct)}</div>`:""}</td><td class="n">${nf(p.aliquota*100,1)}%</td><td class="n">${p.imposta_latente!=null?eur(p.imposta_latente):"–"}</td><td class="n">${p.giorni!=null?(p.giorni>=365?nf(p.giorni/365,1)+" anni":p.giorni+" giorni"):"–"}</td></tr>`).join("")}</tbody></table></div>
+    <p class="small">Senza prezzo medio di carico («–») la plusvalenza non si può stimare: arriva caricando l'esportazione delle operazioni (CSV) in <code>estratti/</code>.</p>`;
+  h += `<h3>Realizzato per anno</h3>` + ((F.realizzato||[]).length ? `<div class="tbl"><table><thead><tr><th>Anno</th><th class="n">Plusvalenze redditi diversi</th><th class="n">Plusvalenze di ETF</th><th class="n">Minusvalenze</th><th class="n">Imposte trattenute</th></tr></thead><tbody>${F.realizzato.map(r => `<tr><td>${r.anno}</td><td class="n pos">${eur(r.plus_diversi)}</td><td class="n pos">${eur(r.plus_capitale)}</td><td class="n neg">${eur(-r.minus)}</td><td class="n">${eur(r.imposte)}</td></tr>`).join("")}</tbody></table></div><p class="small">Ricostruito dalle vendite nell'esportazione delle operazioni (costo medio ponderato, commissioni incluse).</p>` : `<p class="small">Non ancora disponibile: si ricostruisce alla prossima esportazione delle operazioni caricata in <code>estratti/</code> (le vendite passate con il loro risultato).</p>`);
+  const P = F.piano;
+  if (P) h += `<h3>Tasse del piano del consulente</h3><div class="card small">Imposte stimate <b>${eur(P.imposte_con_compensazione)}</b>${P.risparmio>0.5?` invece di ${eur(P.imposte_senza_compensazione)} (risparmio <b class="pos">${eur(P.risparmio)}</b> grazie all'ordine delle vendite e allo zainetto)`:""}. ${(P.anticipate||[]).length?`Vendite in perdita anticipate: ${P.anticipate.map(esc).join(", ")}. `:""}${(P.raccolta||[]).map(r => `Raccolta di minusvalenza su <b>${esc(r.t)}</b>: perdita ${eur(r.minusvalenza)}, risparmio netto circa <b class="pos">${eur(r.risparmio)}</b>. `).join("")}</div>`;
+  const ep = n => { const e = eduEp("thebull", n); return e ? `<a href="${esc(e.link)}" target="_blank" rel="noopener">ep. ${n}</a>` : `ep. ${n}`; };
+  h += `<h3>Come il motore usa queste regole</h3><div class="grid2"><div class="card"><ul class="small">
+      <li>Nel piano le vendite in perdita si anticipano alla fase delle vendite in guadagno compensabili; lo zainetto si usa dal più vecchio.</li>
+      <li>Natura fiscale per strumento: azioni, ETC/ETN e titoli di Stato (redditi diversi) compensano; gli ETF no. Aliquota 12,5% sui titoli di Stato e sugli ETF governativi (approssimazione), 26% sul resto.</li>
+      <li>Raccolta di minusvalenze: proposta solo se il risparmio supera i costi di vendita e riacquisto.</li>
+      <li>Ogni proposta del consiglio delle AI deve dichiarare il suo impatto fiscale.</li>
+      <li>Da collaudare: H7 (preferire strumenti a redditi diversi quando lo zainetto è pieno) e H8 (non sostituire un ETF in guadagno se l'imposta supera il vantaggio atteso).</li></ul></div>
+    <div class="card"><ul class="small">
+      <li><b>Fuori dal portafoglio</b>: il fondo pensione ha contributi deducibili entro un limite annuo e una tassazione della prestazione dal 15% al 9%; conviene con costi bassi e contributo del datore di lavoro (The Bull ${ep(61)}, ${ep(335)}, ${ep(371)}).</li>
+      <li>Fiscalità del portafoglio: The Bull ${ep(65)} e ${ep(330)}.</li>
+      <li>Approfondimenti e appunti nel tab <a href="#educazione">Educazione</a>.</li></ul></div></div>`;
+  el.innerHTML = h;
+}
+
+// ---------------------------------------------------------------- Educazione finanziaria
+const EV = {fonte:"tutte", tema:"tutti", q:"", n:60, stato:"tutti"};
+function eduEp(fid, n){ const f = ((D.educazione||{}).catalogo||{}).fonti?.find(x => x.id===fid); return f ? f.episodi.find(e => e.n===n) : null; }
+const ESTATI = {"confermato":"ok","adottato":"ad","da collaudare":"wt","smentito per FinAgent":"ko","fuori dal motore":"na"};
+function educazione(el){
+  const E = D.educazione;
+  const intro = `<h2>Educazione finanziaria</h2><p class="small">Le fonti più preparate sulla finanza personale, con tutti gli episodi di The Bull e degli altri podcast scelti, e gli appunti su cosa insegnano a FinAgent: confermato dai collaudi, smentito per questa strategia, da collaudare o adottato. Gli appunti li scrivono e li correggono le AI del consiglio a ogni sessione, citando la fonte.</p>`;
+  if (!E) { el.innerHTML = intro + `<div class="kempty">Il catalogo compare dal prossimo ciclo.</div>`; return; }
+  const fonti = (E.catalogo||{}).fonti || [], app = E.appunti || [];
+  const cited = new Set(app.flatMap(a => (a.fonti||[]).map(f => f.link)).filter(Boolean));
+  const draw = () => {
+    let h = intro;
+    const temiA = [...new Set(app.map(a => a.tema))];
+    const cnt = s => app.filter(a => a.stato===s).length;
+    h += `<div class="kpis">${Object.keys(ESTATI).map(s => `<div class="kpi"><b>${cnt(s)}</b><span><span class="est ${ESTATI[s]}">${esc(s)}</span></span></div>`).join("")}<div class="kpi"><b>${fonti.reduce((a,f) => a + f.episodi.length, 0)}</b><span>episodi in ${fonti.length} fonti</span></div></div>`;
+    h += `<h3>Appunti: cosa abbiamo imparato</h3><div class="kbar">${["tutti",...Object.keys(ESTATI)].map(s => `<button data-es="${esc(s)}" class="${EV.stato===s?"on":""}">${s==="tutti"?"Tutti":esc(s)}</button>`).join("")}</div>`;
+    const A = app.filter(a => EV.stato==="tutti" || a.stato===EV.stato);
+    h += A.length ? `<div class="egrid">${A.map(a => `<div class="enote ${ESTATI[a.stato]||""}"><div class="who"><span class="est ${ESTATI[a.stato]||""}">${esc(a.stato)}</span><span class="ktype">${esc(a.tema)}</span>${a.collegamento?`<span class="small">${esc(a.collegamento)}</span>`:""}</div>
+      <p>${esc(a.lezione)}</p>${a.evidenza?`<p class="small"><b>Per FinAgent:</b> ${esc(a.evidenza)}</p>`:""}
+      <div class="small">Fonte: ${(a.fonti||[]).map(f => f.link?`<a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.nome)} · ${esc(f.episodio||"")}</a>`:`${esc(f.nome)} · ${esc(f.episodio||"")}`).join("; ")}</div>
+      <div class="small" style="margin-top:4px;opacity:.75">${esc(a.autore||"")} · ${esc(a.aggiornato||"")}</div></div>`).join("")}</div>` : `<div class="kempty">Nessun appunto in questo stato.</div>`;
+    h += `<h3>Fonti</h3><div class="egrid">${fonti.map(f => `<div class="card esrc"><b>${esc(f.nome)}</b> <span class="small">${esc(f.autore||"")} · ${f.lingua==="it"?"🇮🇹":"🇬🇧"} · ${f.episodi.length} episodi</span><p class="small">${esc(f.perche||"")}</p>${f.sito?`<a class="small" href="${esc(f.sito)}" target="_blank" rel="noopener">Sito</a>`:""}</div>`).join("")}</div>`;
+    const temi = [...new Set(fonti.flatMap(f => f.episodi.flatMap(e => e.temi||[])))].sort();
+    h += `<h3>Episodi</h3><div class="filters"><select id="ef">${[["tutte","Tutte le fonti"],...fonti.map(f => [f.id,f.nome])].map(([v,l]) => `<option value="${esc(v)}"${EV.fonte===v?" selected":""}>${esc(l)}</option>`).join("")}</select>
+      <select id="et">${["tutti",...temi].map(t => `<option${EV.tema===t?" selected":""}>${esc(t)}</option>`).join("")}</select><input id="eq" placeholder="Cerca nel titolo" value="${esc(EV.q)}"></div>`;
+    const q = EV.q.toLowerCase();
+    const eps = fonti.filter(f => EV.fonte==="tutte" || f.id===EV.fonte).flatMap(f => f.episodi.map(e => ({...e, fonte:f.nome})))
+      .filter(e => (EV.tema==="tutti" || (e.temi||[]).includes(EV.tema)) && (!q || e.titolo.toLowerCase().includes(q)))
+      .sort((a,b) => (b.data||"").localeCompare(a.data||""));
+    h += `<div class="list">${eps.slice(0, EV.n).map(e => `<div class="eep"><span class="small">${dday(e.data)}</span><span><a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.titolo)}</a>${cited.has(e.link)?` <span title="citato negli appunti">📝</span>`:""}<div class="small">${esc(e.fonte)}${(e.temi||[]).length?" · "+e.temi.map(esc).join(", "):""}</div></span></div>`).join("") || `<div class="kempty">Nessun episodio.</div>`}</div>
+      ${eps.length > EV.n ? `<p><button class="b" id="emore">Mostra altri (${eps.length - EV.n})</button></p>` : ""}
+      <p class="small">Catalogo aggiornato ${E.catalogo&&E.catalogo.aggiornato?dday(E.catalogo.aggiornato.slice(0,10)):"–"}, una volta a settimana dai feed pubblici. Appunti aggiornati ${esc(E.appunti_aggiornati||"–")}.</p>`;
+    el.innerHTML = h;
+    const re = () => { EV.n = 60; draw(); };
+    $("#ef").onchange = e => { EV.fonte = e.target.value; re(); };
+    $("#et").onchange = e => { EV.tema = e.target.value; re(); };
+    $("#eq").onchange = e => { EV.q = e.target.value; re(); };
+    if ($("#emore")) $("#emore").onclick = () => { EV.n += 100; draw(); };
+    el.querySelectorAll("[data-es]").forEach(b => b.onclick = () => { EV.stato = b.dataset.es; draw(); });
+  };
+  draw();
 }
 function verificaMetodo(el){
   el.innerHTML = `${ipsHTML()}<div id="verifica-esito"></div>${D.studio_attivo?`<h2 style="margin-top:28px">Impostazione del motore attivo</h2>${studioHTML().replace(/^<h3>[^<]*<\/h3>/,"")}`:""}<h2 style="margin-top:28px">Metodo e fonti</h2><div id="metodo"></div>`;

@@ -59,6 +59,8 @@ def fascicolo(data):
         strumenti=[_compact_instrument(x) for x in data.get("strumenti") or []],
         scanner=_trim(data.get("scanner"), 20),
         notizie=(data.get("notizie") or [])[:30], fonti=data.get("fonti"), gap=data.get("gap"),
+        scheda_fiscale=data.get("fisco"),
+        educazione_appunti=(data.get("educazione") or {}).get("appunti"),
     )
 
 
@@ -239,11 +241,17 @@ def refresh_page(state: Path, site: Path, url: str) -> bool:
     with urllib.request.urlopen(req, timeout=60) as r:
         blob = json.loads(r.read().decode("utf-8"))
     data = json.loads(gzip.decompress(fa_page.decrypt(blob, os.environ.get("FA_PAGE_KEY", ""))).decode("utf-8"))
-    new = summary(state)
-    if new is None or (data.get("consiglio") or {}).get("firma") == new["firma"]:
+    import fa_educazione
+    new, edu = summary(state), fa_educazione.load(state)
+    same_k = new is None or (data.get("consiglio") or {}).get("firma") == new["firma"]
+    same_e = edu is None or json.dumps(edu, sort_keys=True) == json.dumps(data.get("educazione"), sort_keys=True)
+    if same_k and same_e:
         return False
-    new["aggiornato"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M+00:00")
-    data["consiglio"] = new
+    if not same_k:
+        new["aggiornato"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M+00:00")
+        data["consiglio"] = new
+    if not same_e:
+        data["educazione"] = edu
     fa_page.publish(data, site)
     return True
 

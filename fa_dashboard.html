@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <title>FinAgent – cruscotto decisioni</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#16202c;--mute:#5d6b7a;--line:#e3e7ec;--acc:#1f6feb;--ok:#1a7f37;--ko:#cf222e;--warn:#9a6700;--chip:#eef2f7;--c1:#2f81f7;--c2:#d1242f;--c3:#1a7f37;--c4:#9a6700}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1419;--card:#171d24;--ink:#e6edf3;--mute:#8b98a5;--line:#2a333d;--acc:#58a6ff;--ok:#3fb950;--ko:#f85149;--warn:#d29922;--chip:#222b35;--c1:#58a6ff;--c2:#f85149;--c3:#3fb950;--c4:#d29922}}
+:root{--bg:#f6f7f9;--card:#fff;--ink:#16202c;--mute:#5d6b7a;--line:#e3e7ec;--acc:#1f6feb;--ok:#1a7f37;--ko:#cf222e;--warn:#9a6700;--chip:#eef2f7;--c1:#2f81f7;--c2:#d1242f;--c3:#1a7f37;--c4:#9a6700;--onacc:#fff;--buy:#0b8457;--sell:#d5303a;--hold:#5f6975}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#14181d;--ink:#eceff2;--mute:#929ca6;--line:#272d34;--acc:#7cc0ff;--ok:#2cc08d;--ko:#ff5c61;--warn:#d9a22e;--chip:#20262d;--onacc:#04121f;--c1:#58a6ff;--c2:#f85149;--c3:#3fb950;--c4:#d29922}}
 *{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
 .wrap{max-width:1180px;margin:0 auto;padding:0 16px}
@@ -18,22 +18,22 @@ h1{font-size:18px;margin:0}h2{font-size:17px;margin:22px 0 10px}h3{font-size:15p
 nav{display:flex;gap:4px;overflow-x:auto}nav button{border:0;background:none;color:var(--mute);padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
 nav button.on{color:var(--acc);border-bottom-color:var(--acc)}
 main{padding:16px 0 60px}section{display:none}section.on{display:block}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;align-items:start}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:760px){.grid2{grid-template-columns:1fr}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.kpi b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.kpi span{color:var(--mute);font-size:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}.kpi b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.kpi span{color:var(--mute);font-size:12px}.kpi b span{font-size:inherit}.kpi .pos{color:var(--ok)}.kpi .neg{color:var(--ko)}
 .chip{display:inline-block;background:var(--chip);border-radius:999px;padding:1px 8px;font-size:12px;color:var(--mute);margin:0 4px 4px 0;white-space:nowrap}
 .dec{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap;color:#fff}
-.d-Compra,.d-Accumula{background:#1a7f37}.d-Mantieni{background:#2f81f7}.d-Osserva{background:#6e7781}
-.d-Alleggerisci{background:#bf8700}.d-Vendi,.d-Evita{background:#cf222e}.d-Non{background:#8c959f}
+.d-Compra,.d-Accumula{background:var(--buy)}.d-Mantieni{background:#2f81f7}.d-Osserva{background:#6e7781}
+.d-Alleggerisci{background:#bf8700}.d-Vendi,.d-Evita{background:var(--sell)}.d-Non{background:#8c959f}
 .pos{color:var(--ok)}.neg{color:var(--ko)}.wt{color:var(--warn)}.small{font-size:13px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);border-left:3px solid var(--line);padding-left:10px;margin:8px 0}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{color:var(--mute);font-weight:600;position:sticky;top:0;background:var(--card);cursor:default}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 th.s{cursor:pointer}th.s:hover{color:var(--acc)}
 .tbl{max-height:620px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
-.list{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.list{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .lh,.row>summary{display:grid;grid-template-columns:92px minmax(0,1fr) 110px 120px 64px 64px 70px 70px 64px 40px;gap:10px;align-items:center;padding:0 12px;min-height:44px}
 .lh{min-height:32px;font-size:12px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line)}
 .lh>*:nth-child(n+5),.row>summary>*:nth-child(n+5){text-align:right}
@@ -63,7 +63,7 @@ svg.ch{width:100%;height:auto;display:block}svg.ch text{fill:var(--mute);font-si
 .alert{padding:6px 10px;border-radius:6px;margin:4px 0;font-size:14px;background:var(--chip)}.alert.alto{border-left:3px solid var(--ko)}.alert.medio{border-left:3px solid var(--warn)}
 .sig{display:flex;gap:8px;align-items:baseline;margin:3px 0;font-size:14px}.sig b{width:16px;text-align:center}
 .empty{padding:22px;text-align:center;color:var(--mute)}
-.lock{max-width:420px;margin:12vh auto;padding:24px}.lock input{width:100%;margin:10px 0}.lock button{width:100%;padding:8px;background:var(--acc);color:#fff;border:0;border-radius:6px;font:inherit;font-weight:600;cursor:pointer}
+.lock{max-width:420px;margin:12vh auto;padding:24px}.lock input{width:100%;margin:10px 0}.lock button{width:100%;padding:8px;background:var(--acc);color:var(--onacc);border:0;border-radius:6px;font:inherit;font-weight:600;cursor:pointer}
 .tag-ue{font-size:11px;color:var(--warn);margin-left:4px}
 a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .pill{display:inline-flex;gap:6px;align-items:center;font-size:13px}
@@ -134,15 +134,17 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .fx{margin:8px 0 4px}.fx .tr{position:relative;height:16px;background:var(--chip);border-radius:4px;margin:20px 0 18px}
 .fx .bd{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 45%,transparent);border-radius:4px}
 .fx .mk{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}.fx .mk span{position:absolute;top:-17px;transform:translateX(-50%);font-size:11px;white-space:nowrap}
-.fx .st{position:absolute;top:0;bottom:0;width:2px;background:var(--ko)}.fx .lb{position:absolute;top:19px;font-size:11px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
+.fx .st{position:absolute;top:0;bottom:0;width:2px;background:var(--ko);padding:0;border:0;border-radius:0}.fx .lb{position:absolute;top:19px;font-size:11px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
 #portafoglio .tbl td:nth-child(1){min-width:190px}
 .isin{font:11px ui-monospace,Consolas,monospace;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-left:4px;cursor:copy;white-space:nowrap}.isin.na{cursor:default;opacity:.7}.isin.ok{color:var(--ok);border-color:var(--ok)}
 details.fold{margin:14px 0}details.fold>summary{cursor:pointer;list-style:none}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary h2{display:inline-block;margin:6px 0}details.fold>summary h2::before{content:"▸ ";color:var(--mute)}details.fold[open]>summary h2::before{content:"▾ "}
 .orders td{vertical-align:top;padding:5px 4px}
-.plist{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
-.plh,.prow>summary,.prow.cash>.sum{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1.1fr) 104px 104px 86px 170px;gap:10px;align-items:center;padding:8px 12px}
+.plist{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card);margin-bottom:14px}
+.pcap{display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:14px 14px 10px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.pcap span{font-weight:400;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+.plh,.prow>summary,.prow.cash>.sum{display:grid;grid-template-columns:minmax(0,1fr) 150px 360px 150px;column-gap:20px;align-items:center;padding:12px 14px}
 .tbl tr.hl td{background:color-mix(in srgb,var(--acc) 14%,transparent);font-weight:600}
-.cmpb{margin-left:6px;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:0 6px;font-size:13px;line-height:20px;cursor:pointer;vertical-align:middle}.cmpb:hover{color:var(--acc);border-color:var(--acc)}.cmpb.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.cmpb{margin-left:6px;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:0 6px;font-size:13px;line-height:20px;cursor:pointer;vertical-align:middle}.cmpb:hover{color:var(--acc);border-color:var(--acc)}.cmpb.on{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
 #cmpbar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:40;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 24px);background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 #cmpbar .chip a,#cmpmodal td a{color:var(--mute);text-decoration:none}
 #cmpmodal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:12px}
@@ -150,26 +152,56 @@ details.fold{margin:14px 0}details.fold>summary{cursor:pointer;list-style:none}d
 #cmpmodal .mhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}#cmpmodal .mhead .btn{margin-left:auto}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%}
 .pp{font-size:12px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pp b{font-weight:600}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}.seg button{background:transparent;color:var(--ink);border:0;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}.seg button.on{background:var(--acc);color:#fff}
-.vd{display:inline-block;white-space:nowrap;border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px;color:#fff}.vd.compra{background:var(--ok)}.vd.vendi{background:var(--ko)}.vd.tieni{background:#6e7781}
-.pv small{display:block;color:var(--mute);font-size:11px;margin-top:3px}.ps small{white-space:normal}
-h3.grp{margin:18px 0 6px;padding-left:8px;border-left:4px solid #6e7781}h3.grp.compra{border-color:var(--ok)}h3.grp.vendi{border-color:var(--ko)}
-.plh{font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}.plh>*:nth-child(n+3){text-align:right}
-.prow{border-bottom:1px solid var(--line)}.prow:last-child{border-bottom:0}.prow>summary{list-style:none;cursor:pointer;font-size:14px}.prow>summary::-webkit-details-marker{display:none}.prow>summary:hover{background:var(--chip)}
-.prow .pn,.prow .pt,.prow .pd{text-align:right;font-variant-numeric:tabular-nums}.prow>summary small,.prow .sum small{display:block;color:var(--mute);font-size:11px}.prow>summary i,.prow .sum i{display:none;font-style:normal;color:var(--mute);font-size:11px}
-.prow .pa{font-size:13px}.role.out{background:transparent;border:1px dashed var(--line)}.pbody{padding:10px 14px 14px;border-top:1px solid var(--line)}
-@media (max-width:760px){.plh{display:none}.prow>summary,.prow.cash>.sum{grid-template-columns:1fr 1fr 1fr;grid-template-areas:"ps ps ps" "pv pv pv" "pn pt pd" "pp pp pp";row-gap:6px}
- .prow .pp{grid-area:pp;text-align:left}
- .prow .ps{grid-area:ps}.prow .pv{grid-area:pv}.prow .pn{grid-area:pn;text-align:left}.prow .pt{grid-area:pt;text-align:left}.prow .pd{grid-area:pd}.prow>summary i,.prow .sum i{display:block}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}.seg button{background:transparent;color:var(--ink);border:0;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}.seg button.on{background:var(--acc);color:var(--onacc);font-weight:600}
+.vd{display:inline-block;white-space:nowrap;border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px;color:#fff}.vd.compra{background:var(--buy)}.vd.vendi{background:var(--sell)}.vd.tieni{background:var(--hold)}
+.plh{font-size:12px;color:var(--mute);padding-top:0;padding-bottom:8px}.plh .tfs{font-weight:600}.plh>:last-child{text-align:right}
+.prow{border-top:1px solid var(--line)}.prow>summary{list-style:none;cursor:pointer}.prow>summary::-webkit-details-marker{display:none}
+@media (hover:hover){.prow>summary:hover{background:color-mix(in srgb,var(--chip) 55%,transparent)}}
+.prow .ps{min-width:0}.prow .pname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.prow .pid{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;margin-top:4px;font-size:12px;color:var(--mute)}.prow .pid .isin{border:0;margin:0;padding:0;font-size:12px}
+.prow .pch svg{display:block;width:100%;height:46px;overflow:visible}.prow .pch em{display:block;text-align:center;font-style:normal;font-size:11px;color:var(--mute)}
+.tfs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center;font-variant-numeric:tabular-nums}
+.prow .tfs>span{padding:4px 0;border-radius:8px;font-size:13px;font-weight:600;white-space:nowrap}.prow .tfs i{display:block;font-style:normal;font-weight:400;font-size:11px;color:var(--mute)}
+.prow .tfs>span.on{background:var(--chip)}.prow .tfs>span.on i{color:var(--ink)}
+.prow .pr{display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prow .pval{font-size:19px;line-height:1.15;font-weight:700}.prow .pw{font-size:12px;color:var(--mute)}
+.prow .pr .vd{border:0;font:700 13px/1.2 inherit;font-family:inherit;padding:7px 10px;min-width:92px;max-width:100%;border-radius:8px;white-space:normal;text-align:center;cursor:pointer}
+.prow .pr .vd::after{content:"";display:inline-block;width:5px;height:5px;margin:0 0 3px 7px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.prow .pr .vd[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:0}
+.prow .po{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600}.tgt{flex:none;width:18px;height:18px;padding:3px;border-radius:50%;background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc);vertical-align:-4px}
+.prow .why{grid-column:1/-1;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--chip);font-size:13px;line-height:1.45}.prow .why[hidden]{display:none}.prow .why>span{display:block}.prow .why>span+span{margin-top:4px}.prow .why b{font-weight:600}.prow .why u{text-decoration:none;color:var(--mute)}
+.role.out{background:transparent;border:1px dashed var(--line)}.pbody{padding:10px 14px 14px;border-top:1px solid var(--line)}
+.win{background:var(--card);border:1px solid var(--line);border-radius:18px;margin-bottom:14px;padding-bottom:14px;overflow:hidden}.win>*{margin-left:14px;margin-right:14px}.win>.pcap{margin:0}
+.wins{margin-bottom:14px}.wins>.win{min-width:0;margin-bottom:0}.pcap span{white-space:nowrap}
+.win .more{display:block;text-align:right;margin-top:12px;font-weight:600}
+.seg.wide{display:flex}.seg.wide button{flex:1;min-height:34px;padding:5px 2px}
+.ihead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-top:2px}.ihead b{font-size:24px;font-variant-numeric:tabular-nums}.ihead b span{font-size:17px;margin-left:6px}
+.ibars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:190px;margin-top:10px;max-width:640px}
+.ibars .z{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}.ibars .z.on{border-color:var(--mute)}
+.ibars a{position:relative;color:inherit;text-decoration:none;font-size:12px;border-radius:8px}.ibars a:hover{background:color-mix(in srgb,var(--chip) 60%,transparent)}
+.ibars i{position:absolute;left:50%;width:22px;margin-left:-11px;min-height:2px}.ibars i.pos{background:var(--ok);border-radius:4px 4px 0 0}.ibars i.neg{background:var(--ko);border-radius:0 0 4px 4px}
+.ibars em{position:absolute;left:0;right:0;text-align:center;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
+.iname{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);max-width:640px;text-align:center;font-size:12px;font-weight:600}.iname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.iname small{display:block;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
+.win details>summary{cursor:pointer;color:var(--acc);font-weight:600;margin-top:12px}.win details table{margin-top:6px}
+.kcar{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:0!important;padding:0 14px 4px;scrollbar-width:thin}
+.kcard{flex:0 0 min(310px,84%);scroll-snap-align:center;display:flex;flex-direction:column;gap:8px;background:var(--chip);border:1px solid var(--line);border-radius:14px;padding:12px;color:inherit;text-decoration:none!important;cursor:pointer}
+.kcard .kw{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}.kcard h4{margin:0;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.kcard .kf{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:8px;margin-top:auto;font-size:12px;color:var(--mute)}.kcard .kf b{display:block;font-size:14px;color:var(--ink)}
+.klist{margin-top:14px}.klist a{display:block;color:inherit;text-decoration:none;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.klist a b{display:block;font-weight:600;line-height:1.35;margin-bottom:4px}.klist .tg{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12px;color:var(--mute)}.klist .kstance{margin:0}
+.win{--kcl:#c4693f;--kgp:#10a37f}.plist{--kcl:#c4693f;--kgp:#10a37f}
+.lbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}.lbar .seg{margin:0}.lbar .seg button{min-height:34px}
+@media (max-width:900px){.plh{display:none}.prow>summary,.prow.cash>.sum{grid-template-columns:minmax(0,1fr) 76px 130px;column-gap:10px;padding:12px}
+ .prow .tfs{grid-column:1/-1;grid-row:2;margin-top:8px}.prow .pr{grid-column:3;grid-row:1}.prow.cash .ps{grid-column:1/3}}
+@media (max-width:600px){.wrap{padding:0 12px}.lbar .seg{display:flex;width:100%}.lbar .seg button{flex:1;padding:5px 2px}}
+@media (max-width:380px){.prow>summary,.prow.cash>.sum{grid-template-columns:minmax(0,1fr) 58px 126px;column-gap:8px}.prow .pname{font-size:15px}.prow .tfs>span{font-size:12px}.iname{font-size:11px}}
 .edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .upd .sts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.st{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;flex:1 1 220px}
 .st>b{font-size:16px}.st.ok>b{color:var(--ok)}.st.ko>b{color:var(--warn)}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.step{display:flex;gap:10px;align-items:flex-start;background:var(--chip);border-radius:10px;padding:10px 12px}
-.step .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+.step .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--onacc);display:grid;place-items:center;font-weight:700}
 .btn.big{display:inline-block;margin-top:8px;padding:9px 14px;text-decoration:none;font-weight:700}.btn.alt{background:transparent;color:var(--acc);border:1px solid var(--acc)}
 @media (max-width:760px){#cmpbar{left:8px;right:8px;transform:none;max-width:none}.steps{grid-template-columns:1fr}.btn.big{display:block;text-align:center}}
 input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 6px;text-align:right;font:inherit}
-.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn{background:var(--acc);color:var(--onacc);border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
 @media (max-width:600px){.kpis{grid-template-columns:1fr 1fr;gap:8px}.kpi{padding:8px 10px}.kpi b{font-size:17px}.kpi span{font-size:11px}details.fold>summary h2{font-size:17px}}
 .role{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--chip);white-space:nowrap}
 .cmp-sel{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cmp-sel .chip{font-size:13px;color:var(--ink)}.cmp-sel .chip b{cursor:pointer;margin-left:6px;color:var(--mute)}
@@ -627,7 +659,6 @@ const isinTag = i => i ? `<span class="isin" data-copy="${esc(i)}" title="Tocca 
 const instr = (t, nome, isin) => `<a href="#" data-open="${esc(t)}"><b>${esc(t)}</b></a> ${esc(nome||"")} ${isinTag(isin)}${cmpBtn(t)}`;
 const fasciaTxt = f => f ? `${px(f.da)} – ${px(f.a)} ${f.dentro?'<span class="pos small">✓ dentro</span>':'<span class="wt small">attendere</span>'}` : '<span class="small">qualsiasi</span>';
 const fold = (title, body, open) => `<details class="fold"${open?" open":""}><summary><h2>${title}</h2></summary>${body}</details>`;
-const eurPct = (v, tot) => `${eur(v)}<small>${tot?pct(v/tot,1,false):""}</small>`;
 
 function rowsModel(){
   const C = D.consulente || {portafoglio:[], fuori_modello:[]}, P = D.portafoglio;
@@ -648,10 +679,115 @@ function rowsModel(){
 let VIEW = "peso";
 const votoHTML = x => `<p class="small">Valutazione del titolo da solo: <b>${voto(x.punteggio)}</b>, ${nf(x.punteggio,0)}/100 (confidenza ${esc(x.confidenza)}). È una misura, non un'indicazione: vale la decisione «${esc(x.decisione.etichetta)}», che guarda il portafoglio intero.</p>`;
 const whyTxt = r => { const m = r.motivo || "", k = r.modello ? -1 : m.indexOf("nel modello: "); return k >= 0 ? m.slice(k + 13) : m; };
-const perfTxt = r => { const a = (r.pos||{}).andamento, x = BY[r.t], tm = (x||{}).tecnico || {};
-  const v = a ? [a.g, a.s, a.m, a.a] : [null, null, tm.r1m, tm.r12m];
-  if (v.every(z => z == null)) return "–";
-  return `<i>1g · 1s · 1m · 1a</i>${v.map(z => z==null?"–":`<b class="${z>=0?"pos":"neg"}">${(z>=0?"+":"")+nf(z*100,1)}%</b>`).join(" · ")}`; };
+// riga del portafoglio: grafico e variazioni sui sei orizzonti, in euro (D.andamenti)
+const TFS = [["g","1g","1 giorno",1],["s","1s","1 settimana",5],["m","1m","1 mese",21],["t","3m","3 mesi",63],["x","6m","6 mesi",126],["a","1a","1 anno",252]];
+let TF = "a";
+try { const v = localStorage.getItem("fa-tf"); if (TFS.some(k => k[0]===v)) TF = v; } catch(e) {}
+// pagina nuova con dati di un ciclo precedente: si ripiega sui prezzi nella valuta di quotazione
+const perfOf = r => { const a = (D.andamenti||{})[r.t]; if (a) return a.v;
+  return !D.andamenti && D.grafici[r.t] ? Object.fromEntries(TFS.map(k => [k[0], chg(r.t, k[3])])) : (r.pos||{}).andamento || {}; };
+const tfCells = r => { const v = perfOf(r); return TFS.map(([k, lab, full]) => { const z = v[k]==null ? null : Math.round(v[k]*1000)/1000 || 0;
+  return `<span data-tf="${k}" class="${cls(z)}${k===TF?" on":""}" title="${full}"><i>${lab}</i>${z==null?"–":pct(z, Math.abs(z)>=1?0:1)}</span>`; }).join(""); };
+let sparkN = 0;
+function spark(t){
+  const a = (D.andamenti||{})[t], k = TFS.find(x => x[0]===TF)[3], c = a ? a.c : !D.andamenti && D.grafici[t] ? D.grafici[t].c : [];
+  const day = TF==="g" && a && a.g, y = day ? a.g.slice(1) : c.length > k ? c.slice(-1-k) : [];
+  if (y.length < 2) return "<em>storico breve</em>";
+  const b = day ? a.g[0] : y[0], W = 100, H = 46, lo = Math.min(b, ...y), hi = Math.max(b, ...y), id = "sp"+(++sparkN);
+  const Y = v => hi===lo ? H/2 : 2 + (hi-v)*(H-4)/(hi-lo), X = i => i*W/(y.length-1), B = Y(b).toFixed(1);
+  const line = y.map((v,i) => (i?"L":"M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join(""), area = `${line}L${W} ${B}L0 ${B}Z`;
+  // sopra la linea di partenza verde, sotto rosso
+  const side = (n, y0, h, col, o1, o2) => `<clipPath id="${id+n}"><rect x="-2" y="${y0}" width="${W+4}" height="${h}"/></clipPath><linearGradient id="${id+n}g" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="${H}"><stop offset="0" stop-color="${col}" stop-opacity="${o1}"/><stop offset="1" stop-color="${col}" stop-opacity="${o2}"/></linearGradient>
+    <g clip-path="url(#${id+n})"><path d="${area}" fill="url(#${id+n}g)"/><path d="${line}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${side("u", -2, +B+2, "var(--ok)", .5, .12)}${side("d", B, H+2-B, "var(--ko)", .12, .5)}<line x1="0" x2="${W}" y1="${B}" y2="${B}" stroke="var(--mute)" stroke-dasharray="4 3" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function setTF(k){
+  TF = k; try { localStorage.setItem("fa-tf", k); } catch(e) {}
+  document.querySelectorAll("#portafoglio [data-tf]").forEach(b => b.classList.toggle("on", b.dataset.tf===k));
+  document.querySelectorAll("#portafoglio .prow .pch").forEach(c => c.innerHTML = spark(c.closest(".prow").dataset.t));
+  document.querySelectorAll("#portafoglio .tfname").forEach(c => c.textContent = TFS.find(x => x[0]===k)[2]);
+}
+const showWhy = (row, on) => { row.querySelector(".why").hidden = !on; row.querySelector("[data-why]").setAttribute("aria-expanded", on); };
+document.addEventListener("click", e => {
+  const tf = e.target.closest("[data-tf]"); if (tf) { e.preventDefault(); setTF(tf.dataset.tf); return; }
+  const w = e.target.closest("[data-why]"); if (w) { e.preventDefault(); const row = w.closest(".prow"); showWhy(row, row.querySelector(".why").hidden); }
+});
+// quanto e come ogni posizione muove il portafoglio: effetto = peso a inizio periodo × andamento
+let INC = "m";
+try { const v = localStorage.getItem("fa-inc"); if (v==="c" || TFS.some(k => k[0]===v)) INC = v; } catch(e) {}
+function incidenza(k){
+  const P = D.portafoglio, n = (TFS.find(x => x[0]===k)||[])[3], g = Object.values(D.grafici||{}).find(x => x.d && x.d.length > 252), from = n && g ? g.d[g.d.length-1-n] : null;
+  const rows = [], out = [];
+  P.posizioni.forEach(p => { const v = perfOf({t:p.t, pos:p})[k]; let start, d, dopo = false;
+    if (k==="c" || (from && p.data_acquisto && p.data_acquisto > from && p.costo)) { if (!p.costo) { out.push(p); return; } start = p.costo; d = p.valore - p.costo; dopo = k!=="c"; }
+    else if (v!=null) { start = p.valore/(1+v); d = p.valore - start; }
+    else { out.push(p); return; }
+    rows.push({t:p.t, nome:p.nome, start, d, dopo}); });
+  const base = rows.reduce((a, r) => a + r.start, 0) + (k==="c" ? 0 : out.reduce((a, p) => a + p.valore, 0) + P.liquidita);
+  rows.forEach(r => { r.peso = r.start/base; r.var = r.d/r.start; r.eff = r.d/base; });
+  rows.sort((a, b) => b.d - a.d);
+  return {rows, out, base, tot:rows.reduce((a, r) => a + r.d, 0)};
+}
+function incHTML(){
+  const X = incidenza(INC), full = INC==="c" ? "dall'acquisto" : "in " + TFS.find(x => x[0]===INC)[2];
+  const seg = `<div class="seg wide" role="group" aria-label="Periodo">${[...TFS.map(x => x.slice(0,3)), ["c","Carico","Dal prezzo medio di carico"]].map(([k, lab, t]) => `<button type="button" data-inc="${k}" class="${k===INC?"on":""}" title="${t}">${lab}</button>`).join("")}</div>`;
+  const cap = `<div class="pcap">Cosa incide sul tuo portafoglio</div>${seg}`;
+  if (!X.rows.length) return cap + `<p class="small">Nessuna posizione ha i dati per questo periodo.</p>`;
+  const top = [...X.rows].sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 6).sort((a, b) => b.d - a.d);
+  const hi = Math.max(0, ...top.map(r => r.eff)), lo = Math.min(0, ...top.map(r => r.eff)), span = (hi-lo)||1, H = 190, L = 22;
+  const tp = hi>0 ? L : 6, bt = lo<0 ? L : 6, Y = v => tp + (hi-v)*(H-tp-bt)/span, z = Y(0);
+  const tip = r => `${r.nome}: peso ${pct(r.peso,1,false)} × andamento ${pct(r.var)} = ${pct(r.eff,2)} (${r.d>0?"+":""}${eur(r.d)})`;
+  const up = X.rows.filter(r => r.d>0).length, dn = X.rows.filter(r => r.d<0).length;
+  return cap + `<div class="ihead"><b class="${cls(X.tot)}">${X.tot>0?"+":""}${eur(X.tot)}<span>${pct(X.tot/X.base,2)}</span></b><span class="small">${full} · ${up} in guadagno, ${dn} in perdita</span></div>
+    <div class="ibars"><span class="z on" style="top:${z}px"></span>${hi>0?`<span class="z" style="top:${Y(hi/2)}px"></span>`:""}${lo<0?`<span class="z" style="top:${Y(lo/2)}px"></span>`:""}
+    ${top.map(r => { const y = Y(r.eff), h = Math.abs(y-z); return `<a href="#" data-goto="${esc(r.t)}" title="${esc(tip(r))}" aria-label="${esc(tip(r))}"><i class="${r.d>=0?"pos":"neg"}" style="top:${r.d>=0?Math.min(y, z-2):z}px;height:${h}px"></i><em class="${cls(r.d)}" style="top:${r.d>=0?Math.min(y, z-2)-19:z+Math.max(h,2)+2}px">${pct(r.eff,2)}</em></a>`; }).join("")}</div>
+    <div class="iname">${top.map(r => `<span title="${esc(r.nome)}">${esc(r.t)}<small>${r.d>0?"+":""}${eur(r.d)}</small></span>`).join("")}</div>
+    <details><summary>Come si forma: tutti gli strumenti</summary><div style="overflow-x:auto"><table><tr><th>Strumento</th><th class="n">Peso iniziale</th><th class="n">Andamento</th><th class="n">Effetto</th></tr>
+    ${X.rows.map(r => `<tr><td><b>${esc(r.t)}</b>${r.dopo?" *":""}<div class="small">${esc(r.nome)}</div></td><td class="n">${pct(r.peso,1,false)}</td><td class="n">${pc(r.var)}</td><td class="n">${pc(r.eff,2)}<div class="small">${r.d>0?"+":""}${eur(r.d)}</div></td></tr>`).join("")}
+    <tr><td><b>Totale</b></td><td></td><td></td><td class="n"><b>${pc(X.tot/X.base,2)}</b><div class="small">${X.tot>0?"+":""}${eur(X.tot)}</div></td></tr></table></div>
+    <p class="small">${INC==="c" ? "Effetto = guadagno o perdita sul costo, in percentuale del costo totale; dividendi esclusi." : `Effetto = peso a inizio periodo × andamento in ${D.andamenti?"euro":"valuta di quotazione"}, in percentuale del portafoglio, liquidità compresa. È calcolato con le quantità di oggi: acquisti e vendite parziali nel periodo non sono ricostruiti.${X.rows.some(r => r.dopo)?" * comprato nel periodo: conta dal prezzo medio di carico.":""}`}${X.out.length?` Senza dati per il periodo: ${X.out.map(p => esc(p.t)).join(", ")}.`:""}</p></details>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-inc]"), g = e.target.closest("[data-goto]");
+  if (b) { INC = b.dataset.inc; try { localStorage.setItem("fa-inc", INC); } catch(x) {} const w = b.closest(".win"), open = (w.querySelector("details")||{}).open; w.innerHTML = incHTML(); const d = w.querySelector("details"); if (d) d.open = !!open; return; }
+  if (g) { e.preventDefault(); const r = document.querySelector(`#portafoglio .prow[data-t="${CSS.escape(g.dataset.goto)}"]`); if (r) { showWhy(r, true); r.scrollIntoView({behavior:"smooth", block:"center"}); } }
+});
+
+// schema dei report del consiglio: un riquadro per report, poi le proposte con la posizione dell'altro partecipante
+const kPlain = t => (t||"").replace(/[*`#]/g,"").replace(/^\s*[-\d.]+\s+/,"").trim();
+const kReports = K => [3,2,1].flatMap(r => Object.entries((K.contributi||{})[r]||{}).map(([w, c]) => ({w, r, c})));
+// frase in cui un report nomina lo strumento (ticker, ISIN o nome); la più recente per partecipante
+function kMentions(K, x){
+  if (!K) return [];
+  const names = [x.t, x.isin, (x.nome||"").replace(/\s*\(.*\)$/,"")].filter(n => n && n.length >= 3).map(n => n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+  if (!names.length) return [];
+  const re = new RegExp(`(?<![\\p{L}\\d.])(?:${names.join("|")})(?![\\p{L}\\d])`, "u"), seen = {};
+  for (const {w, r, c} of kReports(K)) { if (seen[w]) continue;
+    for (const l of (c.testo||"").split("\n")) if (re.test(l)) { const s = l.split(/(?<=[.;])\s+(?=[\p{Lu}«*])/u).find(q => re.test(q)) || l; seen[w] = {w, r, txt:kPlain(s).slice(0, 260)}; break; } }
+  return Object.values(seen);
+}
+function consiglioHTML(rows){
+  const K = D.consiglio; if (!K) return "";
+  const st = K.stato || {}, reps = kReports(K), R = ((K.registro||{}).voci||[]).filter(v => v.sessione===K.sessione), notes = kMerge(K);
+  const phase = st.fase==="chiusa" ? "conclusa" : st.fase==="finale" ? "passo finale" : `round ${st.round||1} di 3`;
+  const lead = t => { const s = kSections(t).find(q => /^Sintesi/i.test(q.t)), l = ((s||{}).b || kPlain((t||"").replace(/^#.*$/gm,""))).split("\n").map(kPlain).filter(Boolean); return l[0] || ""; };
+  const card = ({w, r, c}) => { const ps = c.proposte||[], cit = rows.filter(x => kMentions({contributi:{[r]:{[w]:c}}}, x).length).map(x => x.t);
+    return `<a class="kcard" href="#consiglio" data-kgo="conv"><span class="kw">${kAv(w,"sm")}<span>${esc((KWHO[w]||[w])[0])} · round ${r}</span></span><h4>${esc(lead(c.testo))}</h4>
+      <span class="kf"><span>Riguarda<b>${cit.length?"Portafoglio, "+esc(cit.slice(0,3).join(", ")):"Portafoglio"}</b></span><span>Proposte<b>${ps.length}</b></span><span>Alta prior.<b>${ps.filter(p => /alta/i.test(p.priorita||"")).length}</b></span></span></a>`; };
+  const verb = K.sintesi ? `<a class="kcard" href="#consiglio" data-kgo="verb"><span class="kw">📜 Verbale finale</span><h4>${esc(lead(K.sintesi))}</h4><span class="kf"><span>Riguarda<b>Portafoglio</b></span><span>Condivise<b>${R.filter(v => v.condivisa).length}</b></span><span>Superate<b>${R.filter(v => v.esito==="supera").length}</b></span></span></a>` : "";
+  const line = n => { const p = n.last.p, v = R.find(q => q.id===n.id), w = n.id.split("-")[0];
+    const tag = v && !["in discussione","senza esito"].includes(v.esito) ? `<span class="kes ${v.esito==="supera"?"ok":/^non (supera|condivisa)/.test(v.esito)?"ko":""}">${esc(v.esito)}</span>`
+      : n.others.length ? n.others.map(([o, s]) => `${esc((KWHO[o]||[o])[0])}: ${kStanceTag(s)}`).join(" ") : "in attesa di risposta";
+    return `<a href="#consiglio" data-kgo="notes"><b>${esc(p.titolo||n.id)}</b><span class="tg">${kAv(w,"xs")}${p.priorita?`<span class="kpri ${esc(p.priorita.toLowerCase())}">${esc(p.priorita)}</span>`:""}${p.tipo?`<span class="ktype">${esc(p.tipo)}</span>`:""}${tag}</span></a>`; };
+  return `<div class="win"><div class="pcap">Report del consiglio AI<span>${new Date(K.sessione+"T12:00:00").toLocaleDateString("it-IT",{day:"numeric",month:"short"})} · ${esc(phase)}</span></div>
+    ${reps.length||verb ? `<div class="kcar">${verb}${reps.map(card).join("")}</div>` : `<p class="small">Nessun report ancora consegnato in questa sessione.</p>`}
+    ${notes.length ? `<div class="klist">${notes.slice(0,4).map(line).join("")}</div>` : ""}
+    <a class="more" href="#consiglio" data-kgo="${notes.length?"notes":"conv"}">${notes.length>4?`Tutte le ${notes.length} proposte`:"Apri il consiglio"} →</a></div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-kgo]"); if (!b) return; e.preventDefault(); KV.view = b.dataset.kgo; rendered.consiglio = false; show("consiglio"); window.scrollTo(0, 0); });
+const TGT = '<svg class="tgt" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" role="img" aria-label="Obiettivo"><circle cx="6" cy="6" r="5"/><circle cx="6" cy="6" r="1.7" fill="currentColor"/></svg>';
+const stack = (v, tot, btn, goal, goalTot, fermo) => { const d = goal - v;
+  return `<span class="pr"><span class="pval">${eur(v)}</span><span class="pw">${tot?pct(v/tot,1,false):"–"} del totale</span>${btn}<span class="po ${fermo||Math.abs(d)<1?"":d>0?"pos":"neg"}" title="Importo e peso obiettivo">${TGT}${eur(goal)} · ${goalTot?pct(goal/goalTot,1,false):"–"}</span></span>`; };
 function principale(el){
   const C = D.consulente, P = D.portafoglio, R = D.regime;
   if (!C) { el.innerHTML = '<p class="empty">Consulente non disponibile in questo ciclo.</p>' + (P ? portafoglioHTML(P) : ""); return; }
@@ -666,7 +802,9 @@ function principale(el){
     ${Q?`<div class="kpi"><span>Ordini nel piano</span><b>${Q.ordini}</b><span>commissioni ${eur(Q.commissioni)} · ${Q.imposte_stimate!=null?"imposte circa "+eur(Q.imposte_stimate):"imposte n.d."}</span></div>`:""}
     ${K?`<div class="kpi"><span>Rischio del modello</span><b class="${K.esito.startsWith("entro")?"pos":"neg"}">${pct(K.modello_vol,1,false)}</b><span>volatilità · limite ${pct(K.limite_vol,0,false)}</span></div>`:""}
     ${Q?`<div class="kpi"><span>Prossimo ribilanciamento</span><b>${dday(Q.prossimo_ribilanciamento)}</b><span>${C.parametri&&C.parametri.ribilancia>=63?"trimestrale":"mensile"}</span></div>`:""}</div>`;
-  h += updateHTML();
+  // l'aggiornamento dei dati sta dopo il piano; sale in cima solo se un'importazione è fallita o va verificata
+  const ag = (P||{}).aggiornamento || {}, updTop = !P || (ag.importazione||{}).errore || (ag.movimenti||{}).errore || (ag.da_verificare||[]).length;
+  if (updTop) h += updateHTML();
   const held = new Set(((P||{}).posizioni||[]).map(p => p.t)), AL = (D.allerte||[]).filter(a => a.t && held.has(a.t) && a.livello==="alto" || a.tipo==="volumi");
   if (AL.length) h += `<div class="card note"><b>Allerte sulle tue posizioni</b>${AL.map(a => `<div class="alert ${a.livello}"><a href="#" data-open="${esc(a.t)}">${esc(a.testo)}</a></div>`).join("")}<p class="small">Volumi anomali: segnale per informarsi (notizie, trimestrale, operazioni straordinarie), non un ordine; nei test storici comprare o vendere su questi segnali non ha battuto l'ETF.</p></div>`;
   const N = D.novita;
@@ -677,6 +815,8 @@ function principale(el){
       .concat(N.ordini_nuovi.length?[`<div class="sig"><b>!</b><span>nuovi ordini da fare subito: ${N.ordini_nuovi.map(o => `${o.tipo==="vendita"?"vendi":"compra"} <b>${esc(o.t)}</b>`).join(", ")}</span></div>`]:[]);
     h += `<div class="card"><h3 style="margin-top:0">Novità dal ${dday(N.dal)}</h3>${lines.length?lines.join(""):'<p class="small">Nessun cambiamento: modello, decisioni e ordini sono quelli del ciclo precedente.</p>'}</div>`;
   }
+  const inc = P && P.posizioni.length ? `<div class="win">${incHTML()}</div>` : "", cons = consiglioHTML(rows);
+  h += inc && cons ? `<div class="grid2 wins">${inc}${cons}</div>` : inc + cons;
   // tabella unica, raggruppata per decisione
   const phaseOf = {}; ((Q||{}).fasi||[]).forEach(f => f.ordini.forEach(o => { if (!phaseOf[o.t]) phaseOf[o.t] = f; }));
   const verdict = r => [r.decisione.codice, r.decisione.etichetta];
@@ -685,24 +825,29 @@ function principale(el){
     const sub = [when(r), r.azione.startsWith("Spostare") ? `il ricavato va su ${r.sostituto}` : "",
       r.azione.includes("tranche") ? "in 3 tranche mensili" : "", r.azione.includes("attendere") ? "attendere la fascia di prezzo" : "",
       cls==="tieni" && Math.abs(d)>=1 && C.parametri && C.parametri.banda ? `scarto entro la banda ±${Math.round(C.parametri.banda*100)}%` : ""].filter(Boolean).join(" · ");
+    const why = [`<span>${esc(whyTxt(r))}</span>`, sub ? `<span><u>Quando e come:</u> ${esc(sub)}</span>` : "",
+      `<span><u>Differenza dall'obiettivo:</u> ${Math.abs(d)<1?"nessuna":`<b>${eurs(d)}</b>`}</span>`,
+      r.r12!=null&&r.r12_confronto!=null ? `<span><u>12 mesi:</u> ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)}</span>` : "",
+      ...kMentions(D.consiglio, r).map(m => `<span><u>Consiglio AI:</u> ${kAv(m.w,"xs")} «${esc(m.txt)}» <u>(${esc((KWHO[m.w]||[m.w])[0])}, round ${m.r})</u></span>`)].join("");
     return `<details class="prow" data-t="${esc(r.t)}"><summary>
-      <span class="ps"><b>${esc(r.t)}</b> ${esc(r.nome)} ${isinTag(r.isin)}${cmpBtn(r.t)}<small>${esc(whyTxt(r))}${r.r12!=null&&r.r12_confronto!=null?` · 12 mesi ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)}`:""}</small></span>
-      <span class="pv"><span class="vd ${cls}">${lab}</span><small>${esc(sub)}</small></span>
-      <span class="pn"><i>ora</i>${r.ora?eurPct(r.ora, now):"–"}</span>
-      <span class="pt"><i>obiettivo</i>${eurPct(r.obiettivo, tot)}</span>
-      <span class="pd ${Math.abs(d)<1?"":d>0?"pos":"neg"}"><i>differenza</i>${Math.abs(d)<1?"–":eurs(d)}</span>
-      <span class="pp">${perfTxt(r)}</span></summary><div class="pbody"></div></details>`; };
+      <span class="ps"><b class="pname">${esc(r.nome)}</b><span class="pid">${isinTag(r.isin)}<span>${esc(r.t)}</span></span></span>
+      <span class="pch">${spark(r.t)}</span>
+      <span class="tfs">${tfCells(r)}</span>
+      ${stack(r.ora, now, `<button type="button" class="vd ${cls}" data-why aria-expanded="false">${esc(lab)}</button>`, r.obiettivo, tot, cls==="tieni")}
+      <span class="why" hidden>${why}</span></summary><div class="pbody"></div></details>`; };
   const groups = [["compra","Da comprare o aumentare"],["vendi","Da vendere o ridurre"],["tieni","Da tenere"]];
-  const head = `<div class="plh"><span>Strumento e motivo</span><span>Decisione</span><span>Ora</span><span>Obiettivo</span><span>Differenza</span><span>1g · 1s · 1m · 1a</span></div>`;
   const byWeight = [...rows].sort((a, b) => (b.ora - a.ora) || (b.obiettivo - a.obiettivo));
+  const list = (title, rs, side, tail="") => rs.length || tail ? `<div class="plist"><div class="pcap">${title}<span>${side}</span></div>
+    <div class="plh"><span>Strumento</span><span>Grafico: <span class="tfname">${TFS.find(k => k[0]===TF)[2]}</span></span><span>Andamento in ${D.andamenti?"euro":"valuta di quotazione"}</span><span>Importo e obiettivo</span></div>${rs.map(row).join("")}${tail}</div>` : "";
+  const cash = P ? `<div class="prow cash"><div class="sum"><span class="ps"><b class="pname">Liquidità sul conto</b><span class="pid">resto non investito</span></span><span class="pch"></span><span class="tfs"></span>${stack(P.liquidita, now, "", C.liquidita_conto||0, tot)}</div></div>` : "";
+  const mine = byWeight.filter(r => r.ora), todo = byWeight.filter(r => !r.ora), n = rs => `${rs.length} strument${rs.length===1?"o":"i"}`;
   h += `<h2>Cosa fare con ogni strumento</h2>
-    <div class="seg"><button data-view="peso" class="${VIEW==="peso"?"on":""}">Per peso</button><button data-view="decisione" class="${VIEW==="decisione"?"on":""}">Per decisione</button></div>
-    <p class="small">Una sola decisione per strumento: quella del consulente, che guarda il portafoglio intero. Sotto il nome il motivo; toccando la riga trovi il voto dello strumento da solo (una misura, non un'indicazione), l'analisi tecnica e i dati della posizione.</p>
-    ${VIEW==="peso" ? `<div class="plist">${head}${byWeight.map(row).join("")}</div>` : groups.map(([g, title]) => { const rs = byWeight.filter(r => verdict(r)[0]===g); if (!rs.length) return "";
-      const sum = rs.reduce((a, r) => a + (r.obiettivo - r.ora), 0);
-      return `<h3 class="grp ${g}">${title} <span class="small">${rs.length} · ${eurs(sum)}</span></h3>
-      <div class="plist">${head}${rs.map(row).join("")}</div>`; }).join("")}
-    ${P?`<div class="plist" style="margin-top:10px"><div class="prow cash"><div class="sum"><span class="ps"><b>Liquidità sul conto</b><small>resto non investito</small></span><span class="pv"></span><span class="pn"><i>ora</i>${eurPct(P.liquidita, now)}</span><span class="pt"><i>obiettivo</i>${eurPct(C.liquidita_conto||0, tot)}</span><span class="pd ${(C.liquidita_conto||0)-P.liquidita>=0?"pos":"neg"}"><i>differenza</i>${eurs((C.liquidita_conto||0)-P.liquidita)}</span><span class="pp"></span></div></div></div>`:""}
+    <div class="lbar"><div class="seg" role="group" aria-label="Periodo del grafico">${TFS.map(([k, lab, full]) => `<button type="button" data-tf="${k}" class="${k===TF?"on":""}" title="${full}">${lab}</button>`).join("")}</div>
+    <div class="seg" role="group" aria-label="Ordine"><button data-view="peso" class="${VIEW==="peso"?"on":""}">Per peso</button><button data-view="decisione" class="${VIEW==="decisione"?"on":""}">Per decisione</button></div></div>
+    <p class="small">Tocca il pulsante della decisione per motivo, tempi e differenza; tocca la riga per l'analisi completa. ${TGT} importo e peso obiettivo. Andamenti in ${D.andamenti?"euro":"valuta di quotazione"}.</p>
+    ${VIEW==="peso" ? list("In portafoglio", mine, n(mine), cash) + list("Da comprare", todo, n(todo))
+      : groups.map(([g, title]) => { const rs = byWeight.filter(r => verdict(r)[0]===g);
+        return list(title, rs, `${rs.length} · ${eurs(rs.reduce((a, r) => a + (r.obiettivo - r.ora), 0))}`); }).join("") + list("Liquidità", [], "", cash)}
     <p class="small">Obiettivo = peso consigliato × capitale considerato (${eur(tot)}): se aggiungi liquidità gli obiettivi crescono in proporzione. «Vendi tutto» = obiettivo 0 €, nei tempi del piano qui sotto.</p>`;
   // piano
   if (Q && Q.fasi.length) {
@@ -725,6 +870,7 @@ function principale(el){
       <tr><td>In fasi invece che tutto subito</td><td class="n"><b>${pc(X.fasi_media)}</b> in media</td><td>meglio nel ${pct(X.fasi_meglio,0,false)} dei casi; da ${pc(X.fasi_peggiore)} a ${pc(X.fasi_migliore)}</td></tr></table>
       <p class="small">Il confronto usa solo gli ultimi anni ed è distorto in entrambe le direzioni: i titoli che possiedi sono anche quelli scelti perché salivano (favorisce il portafoglio attuale), il modello è scelto con i dati di oggi (favorisce il modello). Nello stress test su 15 anni tenere più a lungo i satelliti forti o tenerne di più non migliorava il risultato: le regole restano quelle. Per ogni vendita trovi qui sopra il rendimento a 12 mesi del titolo contro il suo sostituto: la scelta finale è tua.${X.esclusi.length?` Esclusi per storico breve: ${X.esclusi.map(esc).join(", ")}.`:""}</p></div>`;
   } else h += `<h2>Il piano: in che ordine e quando</h2><p class="small">Nessuna operazione: il portafoglio coincide con quello consigliato.</p>`;
+  if (!updTop) h += updateHTML();
   const act = activeHTML();
   if (act) h += `<h2>Il motore contro il passivo</h2>` + act;
   // approfondimenti
@@ -766,7 +912,8 @@ function principale(el){
   bindEditors(el);
   el.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { VIEW = b.dataset.view; const y = window.scrollY; principale(el); window.scrollTo(0, y); });
 }
-document.addEventListener("toggle", e => { const d = e.target; if (!(d.matches && d.matches("details.prow")) || !d.open || d.dataset.done) return;
+document.addEventListener("toggle", e => { const d = e.target; if (!(d.matches && d.matches("details.prow"))) return;
+  showWhy(d, d.open); if (!d.open || d.dataset.done) return;
   const r = rowsModel().find(x => x.t === d.dataset.t) || {}, p = r.pos, x = BY[d.dataset.t];
   let h = x && x.decisione ? votoHTML(x) : "";
   if (r.r12!=null && r.r12_confronto!=null) h += `<p class="small"><b>Ultimi 12 mesi:</b> ${esc(r.t)} ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)} (${r.r12>r.r12_confronto?"il titolo ha fatto meglio del sostituto":"il sostituto ha fatto meglio"}).</p>`;
@@ -896,8 +1043,9 @@ function kSections(t){
   return out.filter(s => s.b.trim() || /^Proposte/i.test(s.t));
 }
 function kStances(txt){
-  const out = [], re = /([a-z]+-\d+-\d+)\s*[:=]\s*(disaccordo|accordo con modifiche|accordo)/gi; let m;
-  while ((m = re.exec(txt||""))) out.push([m[1], m[2].toLowerCase()]);
+  // «id: accordo», «**id** (titolo): accordo con modifiche»; un accordo limitato («soltanto come…») vale con modifiche
+  const out = [], re = /([a-z]+-\d+-\d+)\**\s*(?:\([^)]*\))?\**\s*[:=]\s*\**\s*(disaccordo|accordo)(\s+(?:con modifiche|soltanto|solo|parziale))?/gi; let m;
+  while ((m = re.exec(txt||""))) out.push([m[1], m[2].toLowerCase()==="disaccordo" ? "disaccordo" : m[3] ? "accordo con modifiche" : "accordo"]);
   return out;
 }
 const kStanceTag = s => `<span class="kstance ${s==="accordo"?"si":s==="disaccordo"?"no":"mod"}">${esc(s)}</span>`;
@@ -923,18 +1071,22 @@ function kMsg(w, r, c, K, live){
   return `<div class="kmsg ${esc(w)}">${kAv(w)}<div class="kbub"><div class="kmeta"><b>${esc(nm)}</b><span>${esc(role)} · round ${r}${np?` · ${np} propost${np===1?"a":"e"}`:""}</span></div>
     <div class="ksum md">${sum?md(sum.b):md((c.testo||"").replace(/```yaml[\s\S]*?```/g,"").slice(0,600))}</div>${tabs?`<div class="ktabs">${tabs}</div>${panes}`:""}</div></div>`;
 }
-function kNotebook(K, parts){
+// tutte le proposte della sessione, ultima versione, con la posizione più recente dell'altro partecipante
+function kMerge(K){
   const byId = {}, stances = {};
-  for (const r of [1,2,3]) for (const [w, c] of Object.entries((K.contributi||{})[r]||{})) for (const p of (c.proposte||[])){
-    (byId[p.id] = byId[p.id] || []).push({r, w, p});
-    for (const [id, s] of kStances(p.posizione_altri)) if (!id.startsWith(w+"-")) (stances[id] = stances[id] || {})[w] = s;
+  for (const r of [1,2,3]) for (const [w, c] of Object.entries((K.contributi||{})[r]||{})) {
+    for (const p of (c.proposte||[])) (byId[p.id] = byId[p.id] || []).push({r, w, p});
+    const risp = kSections(c.testo).filter(s => /^Risposte/i.test(s.t)).map(s => s.b).join("\n");
+    for (const [id, s] of [...kStances(risp), ...(c.proposte||[]).flatMap(p => kStances(p.posizione_altri))]) if (!id.startsWith(w+"-")) (stances[id] = stances[id] || {})[w] = s;
   }
   const pri = {alta:0, media:1, bassa:2};
-  const notes = Object.entries(byId).map(([id, v]) => ({id, last:v[v.length-1], hist:v.map(x => "R"+x.r).join(" → "), others:Object.entries(stances[id]||{})}))
-    .filter(n => KV.who==="all" || n.last.w===KV.who)
+  return Object.entries(byId).map(([id, v]) => ({id, last:v[v.length-1], hist:v.map(x => "R"+x.r).join(" → "), others:Object.entries(stances[id]||{})}))
     .sort((a,b) => (pri[(a.last.p.priorita||"").toLowerCase()] ?? 3) - (pri[(b.last.p.priorita||"").toLowerCase()] ?? 3) || a.id.localeCompare(b.id));
+}
+function kNotebook(K, parts){
+  const notes = kMerge(K).filter(n => KV.who==="all" || n.last.w===KV.who);
   if (!notes.length) return `<div class="kempty">Ancora nessun appunto: le proposte compaiono qui appena un partecipante consegna il suo contributo.</div>`;
-  return `<p class="small">Tutte le proposte della sessione, nell'ultima versione (una proposta rivista in un round successivo mantiene lo stesso id). In basso le posizioni dell'altro partecipante dal round 3.</p>
+  return `<p class="small">Tutte le proposte della sessione, nell'ultima versione (una proposta rivista in un round successivo mantiene lo stesso id). In basso la posizione più recente dell'altro partecipante.</p>
     <div class="knotes">${notes.map(n => kNote(n.last.p, {hist:n.hist, others:n.others})).join("")}</div>`;
 }
 function kRegistro(R){

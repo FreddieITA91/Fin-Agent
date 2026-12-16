@@ -164,6 +164,32 @@ class Portfolio(unittest.TestCase):
         self.assertAlmostEqual(out["posizioni"][0]["risultato"], 160.0)
 
 
+    def test_horizons_and_sparkline_in_eur(self):
+        usd = series([100.0] * 299 + [110.0])
+        usd["valuta"] = "USD"
+        fx = series([1.25] * 299 + [1.375])
+        sers = {"AAA": usd, "EURUSD=X": fx}
+        perf = P.performance(usd, sers)
+        self.assertEqual(list(perf), ["g", "s", "m", "t", "x", "a"])
+        self.assertTrue(all(v == 0 for v in perf.values()))      # +10% in dollari, dollaro -10%: fermo in euro
+        last = usd["d"][-1]
+        sp = P.sparkline(usd, sers, {last: [101, 104, 107, 109]})
+        self.assertEqual(len(sp["c"]), 253)
+        self.assertEqual((sp["g"][0], sp["g"][-1], len(sp["g"])), (80.0, 80.0, 6))  # chiusura prima + 4 prezzi + chiusura
+        self.assertNotIn("g", P.sparkline(usd, sers, {"2020-01-01": [101, 104, 107, 109]}))  # altra seduta: ignorata
+        self.assertIsNone(P.sparkline({"p": [10, 11], "d": [None, None], "valuta": "EUR"}, sers))
+        self.assertEqual(P.performance({"p": [10, 11], "d": [None, None], "valuta": "EUR"}, sers), {"g": 0.1})
+
+    def test_intraday_groups_prices_by_session(self):
+        import fa_research as R
+
+        class Fake:
+            def get(self, url):
+                return json.dumps({"chart": {"result": [{"meta": {"gmtoffset": 3600}, "timestamp": [1765787400, 1765789200, 1765873800],
+                                  "indicators": {"quote": [{"close": [10.0, None, 11.0]}]}}]}})
+        self.assertEqual(R.intraday(Fake(), "AAA"), {"2025-12-15": [10.0], "2025-12-16": [11.0]})
+
+
 class Page(unittest.TestCase):
     def test_encrypt_roundtrip_and_refusal(self):
         data = {"versione": "x", "strumenti": []}
@@ -446,6 +472,28 @@ Conto corrente 250,50 EUR
                 id="chatgpt-1-1", condivisa=True, collaudata=True, esito="supera", pr="https://x/1", adottata=True)]}), encoding="utf-8")
             c = K.summary(st)["registro"]["conti"]["chatgpt"]
             self.assertEqual((c["proposte"], c["condivise"], c["superate"], c["adottate"]), (1, 1, 1, 1))
+
+    def test_consiglio_multiline_proposals(self):
+        import fa_consiglio as K
+        ps = K.proposals("""```yaml
+proposte:
+  - id: claude-1-1
+    titolo: Prima
+    descrizione: >
+      Riga uno con nota: due punti
+      riga due.
+    motivazione: "tra virgolette: sì"
+    priorita: alta
+    posizione_altri:
+      chatgpt-1-1: accordo
+      chatgpt-1-2: disaccordo
+  - id: claude-1-2
+    titolo: Seconda
+```""")
+        self.assertEqual([p["id"] for p in ps], ["claude-1-1", "claude-1-2"])
+        self.assertEqual(ps[0]["descrizione"], "Riga uno con nota: due punti riga due.")
+        self.assertEqual((ps[0]["motivazione"], ps[0]["priorita"]), ("tra virgolette: sì", "alta"))
+        self.assertEqual(ps[0]["posizione_altri"], "chatgpt-1-1: accordo chatgpt-1-2: disaccordo")
 
     def test_consiglio_refresh_page(self):
         import fa_consiglio as K, fa_page, gzip, tempfile, os

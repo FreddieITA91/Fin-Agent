@@ -95,7 +95,8 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     else:
         client = Client()
         snap = collect(tickers, extras, news_tickers=sorted(set(equities) | held),
-                       fundamentals_tickers=equities, now=now, client=client, extra_quotes=extra_quotes)
+                       fundamentals_tickers=equities, now=now, client=client, extra_quotes=extra_quotes,
+                       intraday_tickers=sorted(held))
         if save_snapshot:
             with gzip.open(save_snapshot, "wt", encoding="utf-8") as fh:
                 json.dump(snap, fh)
@@ -186,6 +187,13 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         if b not in chart and b in series:
             s = series[b]
             chart[b] = dict(d=s["d"][-260:], c=[round(v, 4) for v in s["c"][-260:]], w=[], wd=[])
+    # grafici in riga del portafoglio, in euro: posizioni e strumenti che il modello propone di comprare
+    spark = {}
+    for t in {p["t"] for p in (port or {}).get("posizioni", [])} | set(roles):
+        if t in series:
+            sp = P.sparkline(series[t], series, (snap.get("intraday") or {}).get(t))
+            if sp:
+                spark[t] = dict(sp, v=P.performance(series[t], series))
     macro_view = []
     for sid, (label, unit) in FRED.items():
         pts = macro.get(sid)
@@ -212,7 +220,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     data = dict(
         versione=VERSION, generato=now.isoformat(), durata_s=round(time.time() - t0, 1),
         profilo=profile, allocazione_obiettivo=target, regime=reg, macro=macro_view, strumenti=results,
-        grafici=chart, portafoglio=port, scanner=scanner, consulente=advice, allerte=alerts, novita=news_since, studio_attivo=load_json(ROOT / "fa_studio_attivo.json", None), repo_stato=os.environ.get("FA_STATE_REPOSITORY") or None,
+        grafici=chart, andamenti=spark, portafoglio=port, scanner=scanner, consulente=advice, allerte=alerts, novita=news_since, studio_attivo=load_json(ROOT / "fa_studio_attivo.json", None), repo_stato=os.environ.get("FA_STATE_REPOSITORY") or None,
         taratura=load_tuning(profile.get("rischio", "medio"), Adv.TUNING_PATH),
         motori={k: round(v, 1) for k, v in timing.items()},
         notizie=[dict(titolo=n["titolo"], url=n["url"], fonte=n["fonte"], data=n["data"], tickers=n.get("tickers", []))

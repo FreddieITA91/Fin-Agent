@@ -166,6 +166,26 @@ def chart(client, ticker, rng="5y"):
     raise ValueError(f"{type(last).__name__}: {last}")
 
 
+def intraday(client, ticker):
+    """Prezzi a 30 minuti delle ultime 5 sedute, per giorno: {"2026-12-15": [prezzi]}. Servono solo al grafico 1g."""
+    last = None
+    for host in ("query2", "query1"):
+        url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ticker)}?range=5d&interval=30m"
+        try:
+            res = json.loads(client.get(url))["chart"]["result"][0]
+            gmt = res["meta"].get("gmtoffset", 0)
+            out = {}
+            for t, c in zip(res.get("timestamp") or [], res["indicators"]["quote"][0]["close"]):
+                if _finite(c) and c > 0:
+                    out.setdefault(datetime.fromtimestamp(t + gmt, timezone.utc).date().isoformat(), []).append(round(c, 4))
+            if not out:
+                raise ValueError("nessun prezzo infragiornaliero")
+            return out
+        except (ValueError, KeyError, IndexError, TypeError, OSError) as exc:
+            last = exc
+    raise ValueError(f"{type(last).__name__}: {last}")
+
+
 def quotes(client, tickers):
     out = {}
     crumb = client.crumb()
@@ -297,13 +317,13 @@ def monthly_max(client, ticker):
 
 
 def collect(universe_tickers, extra_tickers, news_tickers, fundamentals_tickers, now=None, workers=6, client=None,
-            extra_quotes=None, screeners=("day_gainers", "day_losers", "most_actives")):
+            extra_quotes=None, screeners=("day_gainers", "day_losers", "most_actives"), intraday_tickers=()):
     """Esegue tutte le acquisizioni e restituisce un'istantanea con i gap per fonte."""
     now = now or datetime.now(timezone.utc)
     client = client or Client()
     extra_quotes = list(extra_quotes or [])
     snap = {"generato": now.isoformat(), "serie": {}, "quote": {}, "fondamentali": {}, "macro": {},
-            "notizie": [], "gap": {}, "fonti": {}}
+            "notizie": [], "gap": {}, "fonti": {}, "intraday": {}}
     all_tickers = list(dict.fromkeys(list(universe_tickers) + list(extra_tickers)))
 
     def guard(name, fn, *a):
@@ -316,9 +336,13 @@ def collect(universe_tickers, extra_tickers, news_tickers, fundamentals_tickers,
     with ThreadPoolExecutor(max_workers=workers) as pool:
         charts = {t: pool.submit(guard, "prezzi " + t, chart, client, t) for t in all_tickers}
         feeds = {n: pool.submit(guard, "notizie " + n, rss, client, u, n, now, 4) for n, u in FEEDS.items()}
+        days = {t: pool.submit(guard, "infragiornaliero " + t, intraday, client, t) for t in intraday_tickers}
         for t, f in charts.items():
             if f.result():
                 snap["serie"][t] = f.result()
+        for t, f in days.items():
+            if f.result():
+                snap["intraday"][t] = f.result()
         for n, f in feeds.items():
             items = f.result() or []
             snap["fonti"]["notizie " + n] = len(items)

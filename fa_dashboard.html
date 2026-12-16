@@ -125,7 +125,8 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .trow>summary>*:nth-child(n+3){text-align:right}
 .tlh{display:grid;grid-template-columns:minmax(0,1fr) 120px 86px 64px 64px 64px 64px 30px;gap:10px;padding:0 12px;min-height:32px;align-items:center;font-size:12px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line)}
 .tlh>*:nth-child(n+3){text-align:right}
-@media (max-width:860px){.tlh{display:none}details.trow>summary{grid-template-columns:minmax(0,1fr) 90px 44px;grid-template-areas:none}details.trow>summary>*{grid-area:auto!important;display:block}details.trow>summary>*:nth-child(n+4){display:none}}
+details.trow .ml{display:none}
+@media (max-width:860px){.tlh{display:none}details.trow>summary{grid-template-columns:minmax(0,1fr) 90px 62px;grid-template-areas:none}details.trow .ml{display:block;font-size:11px;font-weight:400;color:var(--mute);margin-top:2px}details.trow>summary>*:nth-child(3){text-align:right}details.trow .zn{display:none}details.trow>summary>*{grid-area:auto!important;display:block}details.trow>summary>*:nth-child(n+4){display:none}}
 .seas{display:flex;gap:3px;align-items:flex-end;height:90px;margin:6px 0 2px}.seas div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;color:var(--mute);height:100%;position:relative}
 .seas i{display:block;width:100%;border-radius:2px}.seas .cur{outline:2px solid var(--acc);outline-offset:1px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
@@ -551,7 +552,7 @@ function themeDetail(t){
   if (ser && ser.b && ser.b.length===ser.c.length) ch = lineChart([{x:ser.d, y:ser.c.map(v=>(v/ser.c[0]-1)*100), color:"var(--c1)", label:t.etf+" "+t.nome},{x:ser.d, y:ser.b.map(v=>(v/ser.b[0]-1)*100), color:"var(--mute)", dash:"4 3", label:"S&P 500"}], {pct:true, zero:0, h:200});
   const so = t.stagione_ora, sn = t.stagione_prossimo;
   return `<div class="grid2"><div>${ch}
-    <div class="mgrid"><div>1 giorno<b>${pc(t.r1)}</b></div><div>1 settimana<b>${pc(t.r5)}</b></div><div>1 mese<b>${pc(t.r1m)}</b></div><div>3 mesi<b>${pc(t.r3m)}</b></div><div>12 mesi<b>${pc(t.r12m,0)}</b></div><div>vs S&P 500 1 mese<b>${pc(t.rel1m)}</b></div><div>Volumi 5 gg / media<b>${t.volume_rel?nf(t.volume_rel,2)+"×":"–"}</b></div><div>Dal massimo annuo<b>${pct(t.dal_massimo)}</b></div></div>
+    <div class="mgrid"><div>1 giorno<b>${pc(t.r1)}</b></div><div>1 settimana<b>${pc(t.r5)}</b></div><div>1 mese<b>${pc(t.r1m)}</b></div><div>3 mesi<b>${pc(t.r3m)}</b></div><div>12 mesi<b>${pc(t.r12m,0)}</b></div><div>vs S&P 500 1 mese<b>${pc(t.rel1m)}</b>${t.rel1m!=null&&t.r1m!=null?`<small class="small">S&P 500 ${pc((1+t.r1m)/(1+t.rel1m)-1)}</small>`:""}</div><div>Volumi 5 gg / media<b>${t.volume_rel?nf(t.volume_rel,2)+"×":"–"}</b></div><div>Dal massimo annuo<b>${pct(t.dal_massimo)}</b></div></div>
     <p class="small">ETF di riferimento ${tick(t.etf)}${t.etf_ue?` · per investitori UE: ${tick(t.etf_ue)}`:" · nessun ETF UCITS equivalente nell'universo"}.</p></div>
     <div><h3 style="margin-top:0">Stagionalità</h3>${seasBars(t.stagionalita, cur)}
     ${so?`<p class="small">${MESIL[cur]}: extra medio ${pc(so.extra)}, battuto il mercato ${so.batte!=null?pct(so.batte,0,false):"–"} delle volte su ${so.anni} anni (t ${nf(so.t,1)}).${sn?` ${MESIL[S.mese_prossimo]}: ${pc(sn.extra)}, ${sn.batte!=null?pct(sn.batte,0,false):"–"} su ${sn.anni} anni.`:""}</p>`:""}
@@ -562,7 +563,7 @@ function themeDetail(t){
 function themeRows(list){
   return `<div class="list"><div class="tlh"><span>Tema</span><span>Attenzione</span><span>Notizie 24h</span><span>1 g</span><span>1 sett.</span><span>1 mese</span><span>Volumi</span><span></span></div>
   ${list.map(t => `<details class="row trow" data-theme="${esc(t.id)}"><summary><span class="nm"><b>${esc(t.nome)}</b><small>${esc(t.etf)} · ${esc(t.andamento||"")}</small></span>
-    <span>${sbar(t.attenzione)}</span><span>${t.notizie24}${t.z_notizie!=null?` <span class="small ${t.z_notizie>1?"wt":""}">(${t.z_notizie>0?"+":""}${nf(t.z_notizie,1)}σ)</span>`:""}</span>
+    <span>${sbar(t.attenzione)}<small class="ml">attenzione</small></span><span>${t.notizie24}${t.z_notizie!=null?` <span class="small zn ${t.z_notizie>1?"wt":""}">(${t.z_notizie>0?"+":""}${nf(t.z_notizie,1)}σ)</span>`:""}<small class="ml">${t.notizie24===1?"notizia":"notizie"} 24h</small></span>
     <span>${pc(t.r1)}</span><span>${pc(t.r5)}</span><span>${pc(t.r1m)}</span><span>${t.volume_rel?nf(t.volume_rel,1)+"×":"–"}</span><span class="more">▾</span></summary><div class="body"></div></details>`).join("")}</div>`;
 }
 function periodCard(t, fav){

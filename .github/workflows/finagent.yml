@@ -116,6 +116,24 @@ jobs:
           for i in 1 2 3 4; do git push -q && exit 0; sleep $((i*5)); git pull -q --rebase; done
           exit 1
 
+      - name: Share price cache with the AI council
+        # il passo finale del consiglio gira in un ambiente senza accesso ai dati di mercato: dopo ogni taratura
+        # la cache dei prezzi (solo prezzi pubblici, nessun dato personale) va sul ramo «cache» del repository
+        # dello stato, un solo commit sovrascritto ogni volta così il repository non cresce
+        if: steps.check.outputs.ready == 'true' && hashFiles('bt_cache.json.gz') != ''
+        continue-on-error: true
+        run: |
+          git -C state worktree add -q --orphan -b cache "$RUNNER_TEMP/cache"
+          cp bt_cache.json.gz "$RUNNER_TEMP/cache/"
+          printf 'Cache dei prezzi per i collaudi del consiglio (fa_backtest.py --cache bt_cache.json.gz).\nScaricata il %s dal ciclo; ramo sovrascritto a ogni taratura.\n' "$(date -u +%F)" > "$RUNNER_TEMP/cache/LEGGIMI.md"
+          cd "$RUNNER_TEMP/cache"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bt_cache.json.gz LEGGIMI.md
+          git commit -q -m "Cache dei prezzi per i collaudi $(date -u +%F)"
+          git push -q -f origin cache
+          echo "Cache dei prezzi condivisa sul ramo cache ($(du -h bt_cache.json.gz | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload page
         if: steps.check.outputs.ready == 'true'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5

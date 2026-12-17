@@ -62,6 +62,7 @@ svg.ch{width:100%;height:auto;display:block}svg.ch text{fill:var(--mute);font-si
 .andtip{position:absolute;top:6px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:none;min-width:150px;z-index:2}.andtip i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle}.andtip div{white-space:nowrap}
 .ii{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--mute);color:var(--mute);font:italic 600 11px/1 Georgia,serif;margin-left:6px;cursor:help;vertical-align:middle;flex:none;user-select:none}.ii:hover,.ii:focus,.ii.on{background:var(--acc);border-color:var(--acc);color:var(--onacc);outline:none}
 #tipbox{position:fixed;z-index:1000;max-width:min(360px,calc(100vw - 16px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;font-weight:400;box-shadow:0 6px 24px rgba(0,0,0,.22);pointer-events:auto}#tipbox p{margin:0 0 6px}#tipbox p:last-child{margin:0}
+details.enote>summary{list-style:none;cursor:pointer}details.enote>summary::-webkit-details-marker{display:none}details.enote .emore{color:var(--acc)}details.enote[open] .emore{display:none}.edet h4{margin:12px 0 4px;font-size:13px}.edet p{margin:0 0 6px;line-height:1.5}
 .legend{font-size:12px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
 .alert{padding:6px 10px;border-radius:6px;margin:4px 0;font-size:14px;background:var(--chip)}.alert.alto{border-left:3px solid var(--ko)}.alert.medio{border-left:3px solid var(--warn)}
 .sig{display:flex;gap:8px;align-items:baseline;margin:3px 0;font-size:14px}.sig b{width:16px;text-align:center}
@@ -1138,7 +1139,7 @@ function ipsHTML(){
   </ul></div></div>`;
 }
 const KWHO = {claude:["Claude","ricercatore quantitativo","Cl"], chatgpt:["ChatGPT","risk manager, avvocato del passivo","GP"]};
-const KROUND = {1:["Round 1 · analisi indipendente","Ognuno legge il fascicolo senza vedere l'altro."],2:["Round 2 · rielaborazione","Ognuno critica l'analisi dell'altro e rivede le proprie proposte."],3:["Round 3 · confronto e risoluzione","Elenco finale: accordo, accordo con modifiche o disaccordo su ogni proposta."]};
+const KROUND = {1:["Round 1 · i mercati","Analisi indipendente del quadro di mercato: dove il motore legge male regime, tendenze, macro, trimestrali e notizie."],2:["Round 2 · strumenti e regole","Critica del round 1 dell'altro e proposte su universo, settori sensibili e regole di selezione, con il piano di collaudo."],3:["Round 3 · portafoglio modello e risoluzione","Portafoglio modello contro il passivo, in aggregato: rischio, rotazione, costi, tasse. Poi accordo o disaccordo su ogni proposta e controllo di coerenza con gli appunti."]};
 const KV = {view:"conv", who:"all"};   // vista del consiglio: conversazione o appunti; filtro per partecipante
 function md(t){
   const lines = esc(t||"").split("\n"); let h = "", list = false, pre = false;
@@ -1346,10 +1347,16 @@ function educazione(el){
     h += `<div class="kpis">${Object.keys(ESTATI).map(s => `<div class="kpi"><b>${cnt(s)}</b><span><span class="est ${ESTATI[s]}">${esc(s)}</span></span></div>`).join("")}<div class="kpi"><b>${fonti.reduce((a,f) => a + f.episodi.length, 0)}</b><span>episodi in ${fonti.length} fonti</span></div></div>`;
     h += `<h3>Appunti: cosa abbiamo imparato</h3><div class="kbar">${["tutti",...Object.keys(ESTATI)].map(s => `<button data-es="${esc(s)}" class="${EV.stato===s?"on":""}">${s==="tutti"?"Tutti":esc(s)}</button>`).join("")}</div>`;
     const A = app.filter(a => EV.stato==="tutti" || a.stato===EV.stato);
-    h += A.length ? `<div class="egrid">${A.map(a => `<div class="enote ${ESTATI[a.stato]||""}"><div class="who"><span class="est ${ESTATI[a.stato]||""}">${esc(a.stato)}</span><span class="ktype">${esc(a.tema)}</span>${a.collegamento?`<span class="small">${esc(a.collegamento)}</span>`:""}</div>
-      <p>${esc(a.lezione)}</p>${a.evidenza?`<p class="small"><b>Per FinAgent:</b> ${esc(a.evidenza)}</p>`:""}
-      <div class="small">Fonte: ${(a.fonti||[]).map(f => f.link?`<a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.nome)} · ${esc(f.episodio||"")}</a>`:`${esc(f.nome)} · ${esc(f.episodio||"")}`).join("; ")}</div>
-      <div class="small" style="margin-top:4px;opacity:.75">${esc(a.autore||"")} · ${esc(a.aggiornato||"")}</div></div>`).join("")}</div>` : `<div class="kempty">Nessun appunto in questo stato.</div>`;
+    // ogni appunto si apre al tocco: cosa significa, perché è in quello stato per FinAgent, come lo applica il motore, fonti
+    const SP = {cosa:"Cosa significa", perche:{"confermato":"Perché è confermato","adottato":"Perché è adottato","smentito per FinAgent":"Perché è smentito per FinAgent","da collaudare":"Cosa resta da misurare","fuori dal motore":"Perché è fuori dal motore"}, motore:"Come lo applica il motore"};
+    h += A.length ? `<div class="egrid">${A.map(a => { const x = a.spiegazione || {};
+      return `<details class="enote ${ESTATI[a.stato]||""}"><summary><div class="who"><span class="est ${ESTATI[a.stato]||""}">${esc(a.stato)}</span><span class="ktype">${esc(a.tema)}</span>${a.collegamento?`<span class="small">${esc(a.collegamento)}</span>`:""}</div>
+      <p>${esc(a.lezione)}</p><span class="emore small">Dettaglio ▾</span></summary>
+      <div class="edet">${x.cosa?`<h4>${SP.cosa}</h4><p>${esc(x.cosa)}</p>`:""}
+      <h4>${SP.perche[a.stato]||"Per FinAgent"}</h4><p>${esc(x.perche||a.evidenza||"–")}</p>${x.perche&&a.evidenza?`<p class="small"><b>Dato:</b> ${esc(a.evidenza)}</p>`:""}
+      ${x.motore?`<h4>${SP.motore}</h4><p>${esc(x.motore)}</p>`:""}
+      <h4>Fonti</h4><div class="small">${(a.fonti||[]).map(f => f.link?`<a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.nome)} · ${esc(f.episodio||"")}</a>`:`${esc(f.nome)} · ${esc(f.episodio||"")}`).join("<br>")||"–"}</div>
+      <div class="small" style="margin-top:6px;opacity:.75">${esc(a.autore||"")} · ${esc(a.aggiornato||"")}</div></div></details>`; }).join("")}</div>` : `<div class="kempty">Nessun appunto in questo stato.</div>`;
     h += `<h3>Fonti</h3><div class="egrid">${fonti.map(f => `<div class="card esrc"><b>${esc(f.nome)}</b> <span class="small">${esc(f.autore||"")} · ${f.lingua==="it"?"🇮🇹":"🇬🇧"} · ${f.episodi.length} episodi</span><p class="small">${esc(f.perche||"")}</p>${f.sito?`<a class="small" href="${esc(f.sito)}" target="_blank" rel="noopener">Sito</a>`:""}</div>`).join("")}</div>`;
     const temi = [...new Set(fonti.flatMap(f => f.episodi.flatMap(e => e.temi||[])))].sort();
     h += `<h3>Episodi</h3><div class="filters"><select id="ef">${[["tutte","Tutte le fonti"],...fonti.map(f => [f.id,f.nome])].map(([v,l]) => `<option value="${esc(v)}"${EV.fonte===v?" selected":""}>${esc(l)}</option>`).join("")}</select>

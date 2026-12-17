@@ -350,7 +350,7 @@ function lineChart(lines, opt={}){
   const xs = [...new Set(lines.flatMap(l => l.x))].sort();
   if (xs.length < 2) return '<p class="empty">Serie non disponibile</p>';
   const xi = new Map(xs.map((d,i) => [d,i]));
-  const ys = lines.flatMap(l => l.y.filter(v => v!=null && isFinite(v)));
+  const ys = lines.flatMap(l => l.y.filter(v => v!=null && isFinite(v))).concat((opt.hline||[]).filter(h => h.fit && isFinite(h.v)).map(h => h.v));
   let lo = Math.min(...ys), hi = Math.max(...ys); if (hi===lo) { hi+=1; lo-=1; }
   const pad = (hi-lo)*0.06; lo-=pad; hi+=pad;
   const X = i => P.l + i*(W-P.l-P.r)/(xs.length-1), Y = v => P.t + (hi-v)*(H-P.t-P.b)/(hi-lo);
@@ -373,10 +373,17 @@ function smaArr(y, n){ const o=[]; let s=0; y.forEach((v,i)=>{ s+=v; if(i>=n) s-
 function priceChart(t, mode){
   const g = D.grafici[t]; if (!g) return "";
   const x = BY[t], lv = x && x.livelli;
-  if (mode==="5a") return lineChart([{x:g.wd, y:g.w, color:"var(--c1)", label:"5 anni (settimanale, rettificato)"}], {});
+  // prezzo medio di carico (se lo possiedi), nella valuta e nella scala della serie del grafico
+  const pos = ((D.portafoglio||{}).posizioni||[]).find(p => p.t===t), hl = [];
+  if (pos) {
+    let pm = pos.prezzo_medio || null;
+    if (!pm && pos.prezzo_medio_eur && pos.prezzo && pos.valore && pos.quantita) pm = pos.prezzo_medio_eur * pos.prezzo / (pos.valore/pos.quantita);
+    if (pm && pos.prezzo) { const v = pm * g.c[g.c.length-1] / pos.prezzo, r = pos.prezzo/pm - 1;
+      hl.push({v, color:r>=0?"var(--ok)":"var(--ko)", fit:true, label:`il tuo prezzo medio ${nf(pm,2)} · ${r>=0?"in guadagno":"in perdita"} ${pct(r)}`}); }
+  }
+  if (mode==="5a") return lineChart([{x:g.wd, y:g.w, color:"var(--c1)", label:"5 anni (settimanale, rettificato)"}], {hline:hl});
   const lines = [{x:g.d, y:g.c, color:"var(--c1)", label:"Prezzo rettificato"}];
   const ma = smaArr(D.grafici[t].w.length>40 ? g.c : g.c, 50); lines.push({x:g.d, y:ma, color:"var(--c4)", dash:"4 3", width:1.2, label:"Media 50 sedute"});
-  const hl = [];
   if (lv && lv.invalidazione && x.tecnico) { const k = g.c[g.c.length-1]/x.tecnico.prezzo; hl.push({v:lv.invalidazione*k, color:"var(--ko)", label:"invalidazione"}); if (lv.obiettivo) hl.push({v:lv.obiettivo*k, color:"var(--ok)", label:"obiettivo"}); }
   return lineChart(lines, {hline:hl});
 }

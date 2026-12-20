@@ -344,7 +344,24 @@ def load_tuning(risk, path):
     out.update(tun["profili"][risk])
     out["altri_profili"] = {r: dict(scelti=v["scelti"], metriche=v["periodo_intero"]["tarati"]["metriche"])
                             for r, v in tun["profili"].items()}
+    out["porta_statistica"] = load_porta(path.parent, ROOT)
     return out
+
+
+def load_porta(*dirs):
+    """Esito della porta statistica (fa_verifica.py) per la pagina: per ogni configurazione, se passa le quattro prove e
+    l'estremo inferiore del differenziale annuo (punti) in ciascuna. None se la verifica non è mai stata eseguita."""
+    for d in dirs:
+        rep = load_json(Path(d) / "fa_verifica.json", None)
+        if rep and rep.get("configurazioni"):
+            cfg = {k: dict(passa=v["passa_porta"], attrito_passa=(v.get("attrito") or {}).get("passa_porta"),
+                           vinte_puntuali=v.get("prove_vinte_puntuali"),
+                           estremi={n: p["porta"]["estremo_inf"] for n, p in v["prove"].items()})
+                   for k, v in rep["configurazioni"].items()}
+            return dict(generato=rep.get("generato"), dati=rep.get("dati"), varianti=len(rep.get("varianti", [])),
+                        varianti_che_passano=rep.get("varianti_che_passano"), varianti_4_su_4_puntuali=rep.get("varianti_4_su_4_puntuali"),
+                        livello=rep.get("criteri", {}).get("quantile"), configurazioni=cfg)
+    return None
 
 
 def volume_alert(s):

@@ -605,6 +605,20 @@ proposte:
         with self.assertRaises(ValueError):  # mai confrontare sedute diverse
             V.differenziali(sim, ref)
 
+    @unittest.skipUnless(os.environ.get("FA_TEST_CACHE"), "serve la cache dei prezzi (FA_TEST_CACHE)")
+    def test_esecuzione_ritardata(self):
+        import numpy as np
+        import fa_backtest as B
+        import fa_verifica as V
+        _, mk, pp, _ = V.prepara(Path(os.environ["FA_TEST_CACHE"]))
+        tgt = B.target("medio", "crescita")
+        a = B.simulate(pp, B.PASSIVE, tgt, ritardo=0)
+        b = B.simulate(pp, B.PASSIVE, tgt, ritardo=1)
+        self.assertEqual(len(a["v"]), len(b["v"]))
+        self.assertEqual(a["i"][0], b["i"][0])        # stessa partenza: confronto in coppia valido
+        self.assertEqual(float(a["v"][0]), float(b["v"][0]))
+        self.assertFalse(np.allclose(a["v"], b["v"]))  # il ritardo cambia davvero i valori
+
     def test_volume_alert(self):
         import fa_run as R
         c = [100 * (1.001 ** i) for i in range(80)]; c[-1] = c[-2] * 0.9

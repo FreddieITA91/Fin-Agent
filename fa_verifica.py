@@ -12,7 +12,9 @@ Nasce dalla sessione 2026-12-14 del consiglio delle AI (proposte claude-1-1, cla
      - «più rendimento»: estremo inferiore del differenziale annuo > 0, oppure
      - «stesso rendimento, meno ribasso»: estremo inferiore > -MARGINE e ribasso massimo minore di almeno 3 punti.
    Criteri, blocchi e repliche sono fissati qui, prima di vedere i risultati.
-4. Attrito (chatgpt-1-2, in forma ridotta): la porta si ripete con costo per operazione triplicato (0,3%).
+4. Attrito (chatgpt-1-2): la porta si ripete (a) con costo per operazione triplicato (0,3%) e (b) con esecuzione ritardata
+   di una seduta (segnale alla data di ribilancio, ordine il giorno dopo, passivo con lo stesso ritardo; nessun dato futuro).
+   Resta fuori la transizione dal portafoglio attuale (dipende da dati personali: si misura nello stato privato).
 
 Uso:
   python fa_verifica.py --cache bt_cache.json.gz --profile ../stato/config/profilo.json --out verifica.json
@@ -97,7 +99,7 @@ def prepara(cache: Path):
 PROVE = (("intero_azioni", False, None), ("intero_etf", True, None), ("2019_azioni", False, "2019-01-02"), ("2019_etf", True, "2019-01-02"))
 
 
-def quattro_prove(mk, pp, pp_etf, P, tgt, m_test, costo=COSTO_BASE, blocchi=(BLOCCO,), cache_rif=None):
+def quattro_prove(mk, pp, pp_etf, P, tgt, m_test, costo=COSTO_BASE, blocchi=(BLOCCO,), cache_rif=None, ritardo=0):
     """Metriche e porta nelle quattro prove. m_test = numero di varianti provate (correzione per prove multiple)."""
     q = ALPHA / max(1, m_test)
     out, passa = {}, True
@@ -105,12 +107,12 @@ def quattro_prove(mk, pp, pp_etf, P, tgt, m_test, costo=COSTO_BASE, blocchi=(BLO
     for nome, etf, dal in PROVE:
         p = pp_etf if etf else pp
         start = next(i for i, d in enumerate(mk.days) if d >= dal) if dal else None
-        rk = (nome, costo)
+        rk = (nome, costo, ritardo)
         if rk not in cache_rif:
-            ref = B.simulate(p, B.PASSIVE, tgt, start=start, cost=costo)
+            ref = B.simulate(p, B.PASSIVE, tgt, start=start, cost=costo, ritardo=ritardo)
             cache_rif[rk] = (ref, B.metrics(ref, mk))
         ref, mref = cache_rif[rk]
-        sim = B.simulate(p, P, tgt, start=start, cost=costo)
+        sim = B.simulate(p, P, tgt, start=start, cost=costo, ritardo=ritardo)
         m = B.metrics(sim, mk, ref)
         porte = {str(b): esito_prova(sim, ref, m, mref, q, b) for b in blocchi}
         principale = porte[str(blocchi[0])] if str(BLOCCO) not in porte else porte[str(BLOCCO)]
@@ -144,7 +146,7 @@ def run(cache: Path, profile: Path | None, out: Path):
                   obiettivo=obiettivo, allocazione=tgt, correzione_sopravvivenza=B.HAIRCUT,
                   criteri=dict(alpha=ALPHA, prove_multiple=m_test, quantile=ALPHA / m_test, blocco=BLOCCO, repliche=REPLICHE,
                                margine_non_inferiorita=MARGINE, ribasso_migliore=DD_MIGLIORE,
-                               costo_base=COSTO_BASE, costo_attrito=COSTO_ATTRITO, regola="4 prove su 4"),
+                               costo_base=COSTO_BASE, costo_attrito=COSTO_ATTRITO, ritardo_attrito_sedute=1, regola="4 prove su 4"),
                   configurazioni={}, varianti=[])
     nominate = [("in_uso_profilo", attivi), ("studio_scelta_n8", base), ("candidato_satelliti_10", dict(base, satelliti=0.1)),
                 ("taratura_attuali", dict(B.BASELINE)), ("taratura_tarati", None)]
@@ -160,9 +162,14 @@ def run(cache: Path, profile: Path | None, out: Path):
             continue
         r = quattro_prove(mk, pp, pp_etf, P, tgt, m_test, blocchi=SENSIBILITA_BLOCCHI, cache_rif=rif)
         r_att = quattro_prove(mk, pp, pp_etf, P, tgt, m_test, costo=COSTO_ATTRITO, cache_rif=rif)
+        r_rit = quattro_prove(mk, pp, pp_etf, P, tgt, m_test, ritardo=1, cache_rif=rif)
+        sintesi = lambda x: dict(passa_porta=x["passa_porta"], diff=[v["porta"]["diff_annuo"] for v in x["prove"].values()],
+                                 estremi=[v["porta"]["estremo_inf"] for v in x["prove"].values()],
+                                 cagr=[v["cagr"] for v in x["prove"].values()], passivo=[v["passivo"]["cagr"] for v in x["prove"].values()])
         report["configurazioni"][nome] = dict(parametri=B.canon(P), **r,
-                                              attrito=dict(passa_porta=r_att["passa_porta"],
-                                                           diff=[v["porta"]["diff_annuo"] for v in r_att["prove"].values()]))
+                                              attrito=dict(passa_porta=r_att["passa_porta"] and r_rit["passa_porta"],
+                                                           diff=[v["porta"]["diff_annuo"] for v in r_att["prove"].values()],
+                                                           costi_x3=sintesi(r_att), ritardo_1_seduta=sintesi(r_rit)))
         print(nome, r["passa_porta"], [(k, v["cagr"], v["passivo"]["cagr"], v["porta"]["estremo_inf"]) for k, v in r["prove"].items()], flush=True)
     for P in varianti:
         r = quattro_prove(mk, pp, pp_etf, P, tgt, m_test, cache_rif=rif)

@@ -344,7 +344,7 @@ def load_tuning(risk, path):
     out.update(tun["profili"][risk])
     out["altri_profili"] = {r: dict(scelti=v["scelti"], metriche=v["periodo_intero"]["tarati"]["metriche"])
                             for r, v in tun["profili"].items()}
-    out["porta_statistica"] = load_porta(path.parent, ROOT)
+    out["verifica"] = load_porta(path.parent, ROOT)  # porta_statistica della taratura resta intatta
     return out
 
 

@@ -89,6 +89,8 @@ jobs:
             python3 -m pip install --quiet "numpy>=1.26"
             mkdir -p state/taratura
             python3 fa_backtest.py --download --cache bt_cache.json.gz --out state/taratura/fa_tuning.json --profile state/config/profilo.json
+            # porta statistica nelle quattro prove per la pagina (consiglio 2026-12-14)
+            python3 fa_verifica.py --cache bt_cache.json.gz --profile state/config/profilo.json --out state/taratura/fa_verifica.json || true
           else
             echo "taratura non prevista oggi"
           fi

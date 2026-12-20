@@ -1276,7 +1276,7 @@ function kSession(K, archive){
 }
 function consiglio(el){
   const K = D.consiglio;
-  if (!K) { el.innerHTML = `<h2>Consiglio delle AI</h2><div class="kempty">Nessuna sessione ancora: la prima si apre con il prossimo ciclo, poi ogni 14 giorni.</div>`; return; }
+  if (!K) { el.innerHTML = `<h2>Consiglio delle AI</h2><div class="kempty">Nessuna sessione ancora: la prima si apre con il prossimo ciclo, poi una al mese.</div>`; return; }
   const draw = () => {
     el.innerHTML = `<div class="kroom">${kSession(K)}${(K.archivio||[]).length?`<div class="kdiv">Sessioni precedenti</div>` + K.archivio.map(a => `<details class="fold"><summary><b>▸ Sessione del ${dday(a.sessione)}</b> <span class="small">· ${esc((a.stato||{}).fase||"")}</span></summary>${kSession(a, true)}</details>`).join(""):""}
       <p class="small expl" style="margin-top:18px">Il motore resta senza AI: il consiglio propone, Claude Code collauda, le modifiche arrivano solo come pull request che approvi tu. La pagina si aggiorna da sola a ogni nuovo contributo.</p></div>`;

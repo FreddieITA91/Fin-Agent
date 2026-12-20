@@ -482,21 +482,21 @@ Conto corrente 250,50 EUR
             st = Path(tmp)
             data = dict(generato="x", strumenti=[dict(t="A", tecnico={}, fondamentali={})], consulente={}, portafoglio={})
             self.assertEqual(K.maybe_open(st, data, date(2026, 12, 14)), "2026-12-14")
-            self.assertIsNone(K.maybe_open(st, data, date(2026, 12, 21)))       # meno di 14 giorni
-            self.assertEqual(K.maybe_open(st, data, date(2026, 12, 28)), "2026-12-28")
+            self.assertIsNone(K.maybe_open(st, data, date(2026, 12, 28)))       # una sola sessione al mese
+            self.assertEqual(K.maybe_open(st, data, date(2027, 1, 4)), "2027-01-04")
             sm = K.summary(st)
-            self.assertEqual(sm["sessione"], "2026-12-28"); self.assertEqual(sm["stato"]["round"], 1)
-            (st / "consiglio" / "2026-12-28" / "r1_chatgpt.md").write_text(
+            self.assertEqual(sm["sessione"], "2027-01-04"); self.assertEqual(sm["stato"]["round"], 1)
+            (st / "consiglio" / "2027-01-04" / "r1_chatgpt.md").write_text(
                 "# R1\n```yaml\nproposte:\n  - id: chatgpt-1-1\n    titolo: Meno satelliti\n    priorita: alta\n```\n", encoding="utf-8")
             sm = K.summary(st)
             self.assertEqual(sm["contributi"]["1"]["chatgpt"]["proposte"][0]["titolo"], "Meno satelliti")
             self.assertEqual(len(sm["archivio"]), 1)
             self.assertEqual(K.summary(st)["firma"], sm["firma"])               # stabile senza modifiche
-            (st / "consiglio" / "2026-12-28" / "r1_claude.md").write_text("# R1\n## Sintesi\nok\n", encoding="utf-8")
+            (st / "consiglio" / "2027-01-04" / "r1_claude.md").write_text("# R1\n## Sintesi\nok\n", encoding="utf-8")
             self.assertNotEqual(K.summary(st)["firma"], sm["firma"])            # cambia a ogni contributo
             reg = K.summary(st)["registro"]
             self.assertEqual(reg["voci"][0]["esito"], "in discussione")
-            (st / "consiglio" / "2026-12-28" / "esiti.json").write_text(json.dumps({"proposte": [dict(
+            (st / "consiglio" / "2027-01-04" / "esiti.json").write_text(json.dumps({"proposte": [dict(
                 id="chatgpt-1-1", condivisa=True, collaudata=True, esito="supera", pr="https://x/1", adottata=True)]}), encoding="utf-8")
             c = K.summary(st)["registro"]["conti"]["chatgpt"]
             self.assertEqual((c["proposte"], c["condivise"], c["superate"], c["adottate"]), (1, 1, 1, 1))

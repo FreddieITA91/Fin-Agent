@@ -1,4 +1,5 @@
-"""Consiglio delle AI: ogni due settimane il ciclo apre una sessione nel repository privato dello stato.
+"""Consiglio delle AI: una sessione al mese, aperta dal primo ciclo del mese nel repository privato dello stato.
+Calendario: un round a settimana il venerdì (round 1, 2, 3), implementazione e collaudo nell'ultima settimana.
 
 La sessione è una cartella consiglio/AAAA-MM-GG/ con:
 - fascicolo.json   dati raccolti ed elaborati dal motore (compatti, senza i grafici)
@@ -17,8 +18,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 PARTECIPANTI = ["claude", "chatgpt"]
-INTERVALLO_GIORNI = 14
-ROUND_SCADENZA_ORE = 30  # se un partecipante non scrive entro questo tempo, il round si chiude con chi c'è
+ROUND_SCADENZA_ORE = 160  # un round a settimana: se un partecipante salta il suo venerdì, il round si chiude con chi c'è
 
 
 def _compact_instrument(x):
@@ -99,13 +99,12 @@ def _key_numbers(data):
 
 
 def maybe_open(state: Path, data, today: date | None = None, force=False):
-    """Apre una sessione se l'ultima ha almeno INTERVALLO_GIORNI giorni (o se force). Restituisce il nome o None."""
+    """Apre una sessione se nel mese di oggi non ce n'è ancora una (o se force). Restituisce il nome o None."""
     today = today or date.today()
     root = state / "consiglio"
     sessions = sorted(p.name for p in root.glob("20??-??-??") if p.is_dir()) if root.exists() else []
     if sessions and not force:
-        last = date.fromisoformat(sessions[-1])
-        if (today - last).days < INTERVALLO_GIORNI:
+        if sessions[-1][:7] == today.isoformat()[:7]:
             return None
     name = today.isoformat()
     d = root / name

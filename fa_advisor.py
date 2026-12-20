@@ -472,8 +472,13 @@ def transition_compare(rets, cur_w, model_w, horizon=126, steps=(0, 30, 63), n=1
                 modello_p10=round(q(gain, 0.1), 4), modello_p90=round(q(gain, 0.9), 4))
 
 
-def risk_check(stats, port, limits):
-    """Il modello rispetta i limiti di rischio del profilo usati nella taratura? E il portafoglio attuale?"""
+def risk_check(stats, port, limits, passivo=None):
+    """Il modello rispetta i limiti di rischio del profilo usati nella taratura? E il portafoglio attuale?
+
+    Due controlli separati (chatgpt-1-3): `storico` = il modello sulla storia (volatilità e ribasso massimo dei
+    3 anni di dati), `corrente` = il portafoglio di oggi sull'ultimo anno. Con `passivo` (stessa allocazione,
+    satelliti sostituiti dalla base) si segnala quando anche il passivo supera le soglie: in quel caso il
+    superamento non dipende dalle scelte attive e ridurre i satelliti non lo risolve."""
     if not stats or not limits:
         return None
     cur = (port or {}).get("rischio") or {}
@@ -481,6 +486,17 @@ def risk_check(stats, port, limits):
                attuale_vol=cur.get("volatilita"), attuale_dd=cur.get("dd_max_1a"))
     ok = (out["modello_vol"] or 0) <= limits["vol"] * 1.1 and abs(out["modello_dd"] or 0) <= limits["dd"]
     out["esito"] = "entro i limiti del profilo" if ok else "oltre i limiti del profilo: ridurre la quota satellite o la tattica"
+    out["storico"] = dict(ok=ok, vol_ok=(out["modello_vol"] or 0) <= limits["vol"] * 1.1, dd_ok=abs(out["modello_dd"] or 0) <= limits["dd"])
+    if out["attuale_vol"] is not None or out["attuale_dd"] is not None:
+        out["corrente"] = dict(ok=(out["attuale_vol"] or 0) <= limits["vol"] * 1.1 and abs(out["attuale_dd"] or 0) <= limits["dd"],
+                               vol_ok=(out["attuale_vol"] or 0) <= limits["vol"] * 1.1, dd_ok=abs(out["attuale_dd"] or 0) <= limits["dd"])
+    if passivo:
+        out["passivo_vol"], out["passivo_dd"] = passivo.get("volatilita"), passivo.get("dd_max")
+        pv = (out["passivo_vol"] or 0) > limits["vol"] * 1.1
+        pd = abs(out["passivo_dd"] or 0) > limits["dd"]
+        out["passivo_oltre"] = dict(vol=pv, dd=pd, qualsiasi=pv or pd)
+        if not ok and (pv or pd):
+            out["esito"] += "; anche il passivo supera le soglie: il superamento non dipende dalle scelte attive"
     return out
 
 
@@ -878,4 +894,4 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
                 scartati=discarded[:15], satelliti_vs_base=sat_vs, statistiche=stats, riferimento=ref_stats, costo_annuo_etf=round(ter, 3),
                 per_area=dict(sorted(areas.items(), key=lambda kv: -kv[1])),
                 osservati=len(results) - len(picks), movimenti=movimenti, crisi_oggi=crisi, piano=piano,
-                controllo_rischio=risk_check(stats, port, lim))
+                controllo_rischio=risk_check(stats, port, lim, ref_stats))

@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import fa_advisor as Adv  # noqa: E402
 import fa_analysis as A  # noqa: E402
 import fa_decision as D  # noqa: E402
 import fa_ledger as L  # noqa: E402
@@ -605,6 +606,34 @@ proposte:
         with self.assertRaises(ValueError):  # mai confrontare sedute diverse
             V.differenziali(sim, ref)
 
+    def test_controllo_rischio_separato_e_passivo(self):
+        lim = dict(vol=0.11, dd=0.25)
+        stats = dict(volatilita=0.12, dd_max=-0.30)
+        port = dict(rischio=dict(volatilita=0.08, dd_max_1a=-0.10))
+        r = Adv.risk_check(stats, port, lim, dict(volatilita=0.125, dd_max=-0.28))
+        self.assertFalse(r["storico"]["ok"])
+        self.assertTrue(r["corrente"]["ok"])           # oggi dentro, la storia no: due verdetti distinti
+        self.assertTrue(r["passivo_oltre"]["qualsiasi"])
+        self.assertIn("anche il passivo", r["esito"])
+        r2 = Adv.risk_check(stats, port, lim, dict(volatilita=0.08, dd_max=-0.15))
+        self.assertFalse(r2["passivo_oltre"]["qualsiasi"])
+        self.assertNotIn("anche il passivo", r2["esito"])
+
+    def test_porta_nella_taratura(self):
+        import tempfile
+        import fa_run as R
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(R.load_porta(d))
+            rep = dict(generato="2026-12-17", varianti=[{}] * 32, varianti_che_passano=0, varianti_4_su_4_puntuali=7,
+                       criteri=dict(quantile=0.003125),
+                       configurazioni=dict(in_uso_profilo=dict(passa_porta=False, prove_vinte_puntuali=3,
+                                                              attrito=dict(passa_porta=False),
+                                                              prove=dict(intero_etf=dict(porta=dict(estremo_inf=-0.09))))))
+            (Path(d) / "fa_verifica.json").write_text(json.dumps(rep), encoding="utf-8")
+            g = R.load_porta(d)
+            self.assertFalse(g["configurazioni"]["in_uso_profilo"]["passa"])
+            self.assertEqual(g["configurazioni"]["in_uso_profilo"]["estremi"]["intero_etf"], -0.09)
+            self.assertEqual(g["varianti"], 32)
     @unittest.skipUnless(os.environ.get("FA_TEST_CACHE"), "serve la cache dei prezzi (FA_TEST_CACHE)")
     def test_esecuzione_ritardata(self):
         import numpy as np

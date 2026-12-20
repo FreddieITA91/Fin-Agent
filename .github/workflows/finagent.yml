@@ -89,6 +89,14 @@ jobs:
             python3 -m pip install --quiet "numpy>=1.26"
             mkdir -p state/taratura
             python3 fa_backtest.py --download --cache bt_cache.json.gz --out state/taratura/fa_tuning.json --profile state/config/profilo.json
+            # porta statistica nelle quattro prove per la pagina (consiglio 2026-12-14)
+            python3 fa_verifica.py --cache bt_cache.json.gz --profile state/config/profilo.json --out state/taratura/fa_verifica.json || true
+            # registro prospettico dei giudizi: congelato la prima volta, poi aggiornato a ogni taratura
+            if [ -f state/taratura/registro_prospettico.json ]; then
+              python3 fa_prospettico.py --cache bt_cache.json.gz --registro state/taratura/registro_prospettico.json || true
+            else
+              python3 fa_prospettico.py --cache bt_cache.json.gz --registro state/taratura/registro_prospettico.json --profile state/config/profilo.json --congela || true
+            fi
           else
             echo "taratura non prevista oggi"
           fi

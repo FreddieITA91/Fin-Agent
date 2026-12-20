@@ -341,11 +341,13 @@ def tax_rate(mk, t):
     return TAX_GOV if m.get("gruppo") == "Obbligazioni governative" else TAX
 
 
-def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, taxes=True):
+def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, taxes=True, ritardo=0):
     """Valore giornaliero del portafoglio in euro, ribilanciato ogni P['ribilancia'] sedute.
     Con taxes=True ogni vendita in guadagno paga l'imposta italiana alla data (costo medio di carico);
     le minusvalenze sulle azioni compensano le plusvalenze azionarie della stessa operazione, quelle sugli
-    ETF no (redditi di capitale contro redditi diversi). Le plusvalenze non realizzate restano differite."""
+    ETF no (redditi di capitale contro redditi diversi). Le plusvalenze non realizzate restano differite.
+    Con ritardo=k il segnale è calcolato con i dati della data di ribilancio ma l'ordine è eseguito k sedute dopo:
+    nel frattempo il portafoglio resta con i vecchi pesi (nessun dato futuro entra nella decisione)."""
     mk = pp.mk
     step = P["ribilancia"] // 21
     monthly = [d for d in pp.dates if (start is None or d >= start) and (end is None or d < end)]
@@ -366,6 +368,24 @@ def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, 
     basis, tax_paid = {}, 0.0  # costo di carico in euro (stessa scala di value)
     for a, b in zip(dates, dates[1:] + [last]):
         w, held, reg = weights_at(pp, a, P, tgt, held)
+        if ritardo and cur_w and a + ritardo < b:
+            ts0 = list(cur_w)
+            px0 = mk.eur[a:a + ritardo + 1, [mk.col[t] for t in ts0]]
+            rel0 = px0 / px0[0]
+            rel0 = np.where(np.isnan(rel0), 1.0, rel0)
+            if haircut:
+                decay0 = (1 - haircut) ** (np.arange(len(rel0)) / 252)
+                for k, t in enumerate(ts0):
+                    if mk.meta.get(t, {}).get("classe") == "Azione":
+                        rel0[:, k] *= decay0
+            wv0 = np.array([cur_w[t] for t in ts0])
+            path0 = rel0 @ wv0
+            vals.extend((value * path0[1:]).tolist())
+            days.extend(range(a + 1, a + ritardo + 1))
+            end0 = rel0[-1] * wv0
+            cur_w = {t: float(x) for t, x in zip(ts0, end0 / end0.sum())}
+            value *= float(path0[-1])
+            a += ritardo
         band = P.get("banda", 0)
         if band and cur_w:  # banda di tolleranza: chi è vicino al suo peso non si tocca (meno costi e tasse)
             keep = {t: cur_w[t] for t in w if t in cur_w and abs(cur_w[t] - w[t]) <= band * w[t]}

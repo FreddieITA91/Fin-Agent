@@ -34,7 +34,7 @@ def impronta(criteri: dict) -> str:
 
 def congela(parametri, obiettivo: str, rischio: str, dal: str, dati: str | None, universo: int, oggi: str | None = None) -> dict:
     criteri = dict(parametri=B.canon(parametri), obiettivo=obiettivo, rischio=rischio, dal=dal, costo=V.COSTO_BASE,
-                   correzione_sopravvivenza=B.HAIRCUT, aliquota_azioni=B.TAX, universo_simulabile=universo,
+                   correzione_sopravvivenza=0.0, aliquota_azioni=B.TAX, universo_simulabile=universo,
                    mesi_minimi=MESI_MIN, alpha=ALPHA, blocco=V.BLOCCO)
     return dict(congelato=oggi or date.today().isoformat(), dati_al=dati, criteri=criteri, impronta=impronta(criteri),
                 modifiche=[], misure=[])
@@ -63,9 +63,12 @@ def aggiorna(reg: dict, mk, pp, oggi: str | None = None) -> dict:
     P = dict(c["parametri"], obbligazioni=tuple(c["parametri"]["obbligazioni"]))
     tgt = B.target(c["rischio"], c["obiettivo"])
     sim = ref = None
+    # in avanti non c'è pregiudizio di sopravvivenza: la correzione del 3% vale solo per i collaudi sul passato
+    haircut, pp.haircut = getattr(pp, "haircut", 0.0), 0.0
     if start is not None:
         sim = B.simulate(pp, P, tgt, start=start, cost=c["costo"])
         ref = B.simulate(pp, B.PASSIVE, tgt, start=start, cost=c["costo"])
+    pp.haircut = haircut
     if sim is None or ref is None:
         misura = dict(data=mk.days[-1], mesi=0, differenziale_cum=None, diff_annuo=None, estremo_inf=None)
     else:

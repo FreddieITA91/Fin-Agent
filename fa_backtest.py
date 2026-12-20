@@ -568,6 +568,16 @@ def tune(pp: Prepared, risk, start=None, end=None, pp_etf: Prepared | None = Non
     return res[best][0], res, raw, plateau, res_etf
 
 
+def _porta(mk, pp, pp_etf, P, tgt, m_test):
+    """Porta statistica del consiglio 2026-12-14 (claude-1-1) sui parametri scelti: solo informativa, non cambia la scelta."""
+    if canon(P) == canon(PASSIVE):
+        return None
+    from fa_verifica import quattro_prove
+    r = quattro_prove(mk, pp, pp_etf, P, tgt, m_test)
+    return dict(passa=r["passa_porta"], prove_multiple=m_test,
+                prove={k: dict(diff=v["porta"]["diff_annuo"], estremo_inf=v["porta"]["estremo_inf"]) for k, v in r["prove"].items()})
+
+
 def run(cache: Path, out: Path, split="2019-01-02"):
     t0 = time.time()
     data = load(cache)
@@ -628,6 +638,7 @@ def run(cache: Path, out: Path, split="2019-01-02"):
             attivo_preferito=canon(best) != canon(PASSIVE), correzione_sopravvivenza=HAIRCUT,
             verifica_in_avanti=dict(taratura_fino_al=split, parametri_tarati_prima=canon(p_is), fuori_campione=oos, curve=oos_curve),
             periodo_intero=full, sensibilita=sens, combinazioni=len(res),
+            porta_statistica=_porta(mk, pp, pp_etf, best, tgt, len(res)),
             prime=[dict(parametri=res[k][0], punteggio=round(plateau[k], 4), cagr=res[k][1]["cagr"], dd=res[k][1]["dd"], batte=res[k][1]["batte_passivo_3a"]) for k in ranked[:10]])
         print(risk, canon(best), {k: round(v, 3) for k, v in full["tarati"]["metriche"].items() if isinstance(v, float)}, f"{time.time() - t0:.0f}s", flush=True)
     report["durata_s"] = round(time.time() - t0, 1)

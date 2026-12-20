@@ -589,6 +589,22 @@ proposte:
         self.assertEqual(f["in_scadenza"], [])                  # 2022 scade a fine 2026, già usata
         self.assertEqual(f["raccolta"][0]["t"], "K")
 
+    def test_porta_statistica_bootstrap(self):
+        import numpy as np
+        import fa_verifica as V
+        rng = np.random.default_rng(7)
+        # nessun vantaggio vero: la porta (un solo test, livello 5%) scatta di rado
+        falsi = sum(V.bootstrap_lb(rng.normal(0, 0.004, 1500), 0.05, 63, 400, seed=k)[0] > 0 for k in range(40))
+        self.assertLessEqual(falsi, 6)
+        # vantaggio vero di circa 5 punti l'anno con poco rumore: la porta passa
+        lb, media = V.bootstrap_lb(rng.normal(0.0002, 0.002, 1500), 0.05 / 32, 63, 2000)
+        self.assertGreater(lb, 0)
+        self.assertAlmostEqual(media, 0.05, delta=0.03)
+        sim = dict(v=np.cumprod(np.r_[1, 1 + rng.normal(0, 0.01, 300)]), i=np.arange(301))
+        ref = dict(v=sim["v"].copy(), i=np.arange(1, 302))
+        with self.assertRaises(ValueError):  # mai confrontare sedute diverse
+            V.differenziali(sim, ref)
+
     def test_volume_alert(self):
         import fa_run as R
         c = [100 * (1.001 ** i) for i in range(80)]; c[-1] = c[-2] * 0.9

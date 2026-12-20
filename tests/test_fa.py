@@ -605,6 +605,24 @@ proposte:
         with self.assertRaises(ValueError):  # mai confrontare sedute diverse
             V.differenziali(sim, ref)
 
+    def test_registro_prospettico(self):
+        import fa_prospettico as R
+        reg = R.congela(dict(__import__("fa_backtest").PASSIVE, satelliti=0.2, n=4, ribilancia=63, obbligazioni=(2, "forza")), "crescita", "medio", "2026-12-20", "2026-12-17", 133, "2026-12-20")
+        self.assertEqual(reg["impronta"], R.impronta(reg["criteri"]))
+        self.assertEqual(R.esito(12, 3.0), "in corso")        # troppo presto, anche con un bel numero
+        self.assertEqual(R.esito(24, 0.4), "supera")
+        self.assertEqual(R.esito(30, -0.1), "non supera")
+        with self.assertRaises(ValueError):
+            R.modifica(reg, dict(reg["criteri"], costo=0.002), " ")
+        reg["misure"].append(dict(data="x"))
+        nuovi = dict(reg["criteri"], costo=0.002)
+        R.modifica(reg, nuovi, "costi più alti", "2027-01-05")
+        self.assertEqual(reg["misure"], [])                   # la modifica azzera il conteggio
+        self.assertEqual(len(reg["modifiche"]), 1)
+        reg["criteri"]["costo"] = 0.0                         # manomissione senza passare da modifica()
+        with self.assertRaises(ValueError):
+            R.aggiorna(reg, None, None)
+
     def test_volume_alert(self):
         import fa_run as R
         c = [100 * (1.001 ** i) for i in range(80)]; c[-1] = c[-2] * 0.9

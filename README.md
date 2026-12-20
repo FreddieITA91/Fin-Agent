@@ -111,8 +111,8 @@ Il motore non usa AI. Il primo ciclo di ogni mese apre nel repository privato un
 (`fa_consiglio.py`): `fascicolo.json` con i dati raccolti ed elaborati (senza grafici), `fascicolo.md`, `STATO.json`.
 Claude (attività programmata di Claude Code) e ChatGPT (automazione di Codex con GitHub) seguono
 `consiglio/ISTRUZIONI.md` dello stato: tre round, uno a settimana il venerdì prima della chiusura dei mercati (analisi
-indipendente, rielaborazione, confronto), poi nell'ultima settimana del mese un'attività di Claude Code dedicata
-(implementatore) scrive `sintesi.md`, collauda le proposte condivise con `fa_verifica.py` e apre pull request che il
+indipendente, rielaborazione, confronto), poi il quarto venerdì (ultima settimana del mese) Claude Code, nel ruolo di
+implementatore, scrive `sintesi.md`, collauda le proposte condivise con `fa_verifica.py` e apre pull request che il
 titolare approva o respinge.
 Nessuna API a pagamento: si usano gli abbonamenti. `FA_CONSIGLIO=apri` forza una sessione, `FA_CONSIGLIO=0` la disattiva.
 Il workflow `consiglio-pagina.yml` controlla ogni mezz'ora i file del consiglio e, se sono cambiati (nuovo contributo,

@@ -18,6 +18,8 @@ ALIQUOTA = 0.26
 ALIQUOTA_STATO = 0.125
 BOLLO = 0.002
 ANNI_ZAINETTO = 4
+PESO_STATO = 0.4808  # 12,5 / 26: plus e minus dei titoli di Stato entrano nella compensazione per il 48,08%
+REGIME_AMMINISTRATO_DAL = "2025-04-15"  # Trade Republic Italia: migrazione al regime amministrato (MIGRATION nel CSV)
 
 
 def natura(m: dict | None) -> dict:
@@ -35,6 +37,77 @@ def natura(m: dict | None) -> dict:
     if gruppo == "Obbligazioni governative":
         return dict(codice="capitale", etichetta="ETF di titoli di Stato: redditi di capitale (base ridotta)", aliquota=ALIQUOTA_STATO, compensabile=False)
     return dict(codice="capitale", etichetta="ETF/fondo: redditi di capitale", aliquota=ALIQUOTA, compensabile=False)
+
+
+def natura_vendita(v: dict, meta_isin: dict) -> dict:
+    """Natura fiscale di una vendita del CSV: prima i segnali dell'esportazione (classe del broker, «ETC» nella
+    descrizione, emittenti di ETC/ETN britannici o di Jersey), poi i metadati dell'universo."""
+    isin, classe, descr = v.get("isin") or "", v.get("classe") or "", (v.get("descrizione") or "").upper()
+    if classe == "BOND":
+        if isin.startswith("IT"):
+            return dict(codice="diversi", etichetta="Titolo di Stato: redditi diversi", aliquota=ALIQUOTA_STATO, compensabile=True)
+        return dict(codice="diversi", etichetta="Obbligazione: redditi diversi", aliquota=ALIQUOTA, compensabile=True)
+    nome = (v.get("nome") or "").upper()
+    if classe == "FUND" and (" ETC" in f" {descr}" or " ETN" in f" {descr}" or isin[:2] in ("GB", "JE")
+                             or "PHYSICAL" in nome or "PHYSICAL" in descr):
+        return dict(codice="diversi", etichetta="ETC/ETN: redditi diversi", aliquota=ALIQUOTA, compensabile=True)
+    if isin in meta_isin:
+        return natura(meta_isin[isin])
+    if classe == "STOCK":
+        return natura(dict(classe="Azione"))
+    return natura({})
+
+
+def zainetto_da_vendite(vendite, meta_isin: dict, today: date, dal: str = REGIME_AMMINISTRATO_DAL, ricalcoli: float = 0.0) -> dict:
+    """Zainetto ricostruito dalle vendite del CSV come lo tiene il broker in regime amministrato: le minusvalenze
+    (azioni, ETC, obbligazioni, ETF) si accumulano per anno di origine; le plusvalenze compensabili le consumano dalla
+    più vecchia; le plusvalenze di ETF sono redditi di capitale e non le toccano; i titoli di Stato pesano il 48,08%.
+    Restituisce anche l'imposta che il modello si aspetta, da confrontare con quella trattenuta dal broker."""
+    pool, tax, withheld = {}, 0.0, 0.0
+    for v in sorted(vendite or [], key=lambda v: v.get("d") or ""):
+        if (v.get("d") or "") < dal:
+            continue
+        n, g, anno = natura_vendita(v, meta_isin), float(v.get("risultato") or 0), int(v["d"][:4])
+        for a in [a for a in pool if a + ANNI_ZAINETTO < anno]:
+            pool.pop(a)
+        if n["compensabile"] and v.get("classe") != "BOND":  # sulle obbligazioni la ritenuta è sul rateo di interessi
+            withheld += float(v.get("imposte") or 0)
+        if not n["compensabile"] and g > 0:
+            continue  # redditi di capitale
+        w = PESO_STATO if n["etichetta"].startswith("Titolo di Stato") else 1.0  # non gli ETF governativi
+        g *= w
+        if g < 0:
+            pool[anno] = pool.get(anno, 0.0) - g
+            continue
+        for a in sorted(pool):
+            u = min(pool[a], g)
+            pool[a] -= u
+            g -= u
+        tax += g * ALIQUOTA
+    for a in [a for a in pool if a + ANNI_ZAINETTO < today.year]:
+        pool.pop(a)
+    return dict(minusvalenze=[dict(anno=a, importo=round(v, 2), fonte="operazioni") for a, v in sorted(pool.items()) if v >= 0.01],
+                imposta_modello=round(tax, 2), imposta_trattenuta=round(withheld + ricalcoli, 2),
+                scarto=round(withheld + ricalcoli - tax, 2), regime_amministrato_dal=dal,
+                attendibile=abs(withheld + ricalcoli - tax) <= max(5.0, 0.05 * tax))
+
+
+def realizzato_da_vendite(vendite, meta_isin: dict, dal: str = REGIME_AMMINISTRATO_DAL) -> list:
+    """Realizzato per anno e regime con la natura fiscale di ogni vendita."""
+    out = {}
+    for v in vendite or []:
+        n, g = natura_vendita(v, meta_isin), float(v.get("risultato") or 0)
+        key = (int(v["d"][:4]), "amministrato" if v["d"] >= dal else "dichiarativo")
+        r = out.setdefault(key, dict(anno=key[0], regime=key[1], plus_diversi=0.0, plus_capitale=0.0, minus=0.0, imposte=0.0, vendite=0))
+        r["vendite"] += 1
+        r["imposte"] += float(v.get("imposte") or 0)
+        if g < 0:
+            r["minus"] += -g
+        elif n["compensabile"]:
+            r["plus_diversi"] += g
+        else:
+            r["plus_capitale"] += g
+    return [{k: round(x, 2) if isinstance(x, float) else x for k, x in r.items()} for _, r in sorted(out.items())]
 
 
 def zainetto(minusvalenze, today: date):
@@ -80,20 +153,24 @@ def scheda(port, meta, profile, carico=None, piano=None, today: date | None = No
     assorbibili = min(usabili, tot["plus_compensabili"])
     inutilizzate = max(0.0, usabili - tot["plus_compensabili"])
     titoli = sum(p.get("valore") or 0 for p in (port or {}).get("posizioni", []))
-    real = []
-    for anno, per in sorted(((carico or {}).get("realizzato") or {}).items()):
-        r = dict(anno=int(anno), plus_diversi=0.0, plus_capitale=0.0, minus=0.0, imposte=0.0)
-        for isin, v in per.items():
-            m = next((x for x in meta.values() if x.get("isin") == isin), None)
-            g = float(v.get("risultato") or 0)
-            r["imposte"] += float(v.get("imposte") or 0)
-            if g < 0:
-                r["minus"] += -g
-            elif natura(m)["compensabile"]:
-                r["plus_diversi"] += g
-            else:
-                r["plus_capitale"] += g
-        real.append({k: round(v, 2) if isinstance(v, float) else v for k, v in r.items()})
+    meta_isin = {m["isin"]: m for m in meta.values() if m.get("isin")}
+    vendite = (carico or {}).get("vendite")
+    if vendite:
+        real = realizzato_da_vendite(vendite, meta_isin)
+    else:  # carico.json precedente: solo il riepilogo per ISIN
+        real = []
+        for anno, per in sorted(((carico or {}).get("realizzato") or {}).items()):
+            r = dict(anno=int(anno), plus_diversi=0.0, plus_capitale=0.0, minus=0.0, imposte=0.0)
+            for isin, v in per.items():
+                g = float(v.get("risultato") or 0)
+                r["imposte"] += float(v.get("imposte") or 0)
+                if g < 0:
+                    r["minus"] += -g
+                elif natura(meta_isin.get(isin))["compensabile"]:
+                    r["plus_diversi"] += g
+                else:
+                    r["plus_capitale"] += g
+            real.append({k: round(v, 2) if isinstance(v, float) else v for k, v in r.items()})
     avvisi = []
     for x in z:
         if x["giorni"] <= 400:
@@ -111,6 +188,8 @@ def scheda(port, meta, profile, carico=None, piano=None, today: date | None = No
         zainetto=z, zainetto_totale=round(zt, 2),
         compensazione=dict(usabili=round(usabili, 2), assorbibili=round(assorbibili, 2),
                            risparmio_potenziale=round(assorbibili * ALIQUOTA, 2), inutilizzate=round(inutilizzate, 2)),
+        zainetto_fonte=profile.get("_minusvalenze_fonte") or ("manuale" if z else None),
+        zainetto_verifica=profile.get("_zainetto_verifica"),
         bollo_annuo=round(titoli * BOLLO, 2), realizzato=real,
         dividendi=round(sum(p.get("dividendi_eur") or 0 for p in (port or {}).get("posizioni", [])), 2),
         piano=piano, avvisi=avvisi, regole_versione="2026-12",

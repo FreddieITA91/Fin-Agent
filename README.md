@@ -96,9 +96,28 @@ Regole provate e scartate dai dati 2011-2026: uscita dall'azionario con prezzo s
 ### Scheda fiscale
 `fa_fisco.py` classifica ogni strumento per natura fiscale (azioni, ETC/ETN e titoli di Stato = redditi diversi,
 compensabili; ETF e fondi = redditi di capitale, non compensabili; 26% o 12,5%) e calcola plus/minusvalenze latenti,
-zainetto con scadenze (`config/minusvalenze.json`), capacità di compensazione, imposte se si vendesse tutto, bollo
-stimato e realizzato per anno (dalle vendite nel CSV delle operazioni). Il piano del consulente usa la stessa
-classificazione. Ipotesi fiscali da collaudare: H7 e H8 in `studi/approfondimento_the_bull.md`.
+zainetto con scadenze, capacità di compensazione, imposte se si vendesse tutto, bollo stimato e realizzato per anno e
+regime. Il piano del consulente usa la stessa classificazione e lo stesso zainetto.
+
+**Zainetto.** Se `config/minusvalenze.json` non c'è, lo zainetto si ricostruisce dalle vendite del CSV delle operazioni
+come lo tiene il broker in regime amministrato (Trade Republic Italia dal 15/04/2025): minusvalenze per anno di
+origine, consumate dalla più vecchia dalle plusvalenze compensabili, scadenza al 31/12 del quarto anno; plusvalenze di
+ETF fuori; titoli di Stato al 48,08%. Il ciclo confronta l'imposta attesa con quella trattenuta dal broker (più i
+ricalcoli «Tax Recalculation») e lo dice nella scheda: se non coincidono, fa fede il rendiconto del broker scritto in
+`config/minusvalenze.json`. Le vendite in regime dichiarativo (prima della migrazione) sono indicate a parte: vanno nel
+quadro RT. Il costo fiscale è quello storico (commissioni e Tobin incluse): la migrazione al regime amministrato non lo
+cambia; per le obbligazioni si usa il prezzo secco (il rateo di interessi non è costo).
+Ipotesi fiscali da collaudare: H7 e H8 in `studi/approfondimento_the_bull.md`.
+
+### Andamento e risultato reale
+`fa_andamento.py` ricostruisce dal CSV il **conto intero** giorno per giorno (titoli e liquidità, versamenti e
+prelievi a parte): il rendimento «time-weighted» del conto è al netto di commissioni, Tobin, imposte e bollo ed è
+quello che la pagina confronta con il passivo del profilo. Le serie dei prezzi sono rettificate: il valore di ogni
+titolo si ancora ai prezzi delle sue operazioni (rapporto interpolato tra un'operazione e l'altra, frazionamenti
+compresi), e i titoli senza serie storica si valutano con le sole operazioni, così entrano anche le posizioni chiuse in
+perdita. Il grafico parte dal primo giorno con almeno 1.000 € nel conto. Accanto: guadagno dall'inizio sul denaro
+versato, rendimento annuo ponderato per i versamenti e costi pagati. Il fascicolo del consiglio riceve lo stesso
+riepilogo in `risultato_reale`.
 
 ### Educazione finanziaria
 `fa_educazione.py` legge una volta a settimana i feed di `studi/fonti_educazione.json` (tutti gli episodi di The Bull

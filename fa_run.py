@@ -57,6 +57,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         rett["applicata"] = False
     pmc = load_json(state / "config" / "prezzi_medi.json", {})  # {ISIN o ticker: prezzo medio in euro}
     profile["_minusvalenze"] = load_json(state / "config" / "minusvalenze.json", []) or []  # zainetto fiscale (dal broker)
+    profile["_minusvalenze_fonte"] = "manuale" if profile["_minusvalenze"] else None
     carico = (load_json(state / "config" / "carico.json", {}) or {}).get("posizioni", {})  # dal CSV delle operazioni
     for p in portfolio.get("posizioni", []):
         v = pmc.get(p.get("isin") or "") or pmc.get(p.get("ticker") or "")
@@ -78,6 +79,15 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     for p in portfolio.get("posizioni", []):  # l'ISIN dell'estratto conto prevale
         if p.get("isin"):
             meta[p["ticker"]]["isin"] = p["isin"]
+    if not profile["_minusvalenze"]:  # zainetto ricostruito dalle vendite del CSV delle operazioni
+        import fa_fisco
+        car = load_json(state / "config" / "carico.json", {}) or {}
+        vend = car.get("vendite")
+        if vend:
+            ric = float(((car.get("conto") or {}).get("costi") or {}).get("ricalcoli_imposte") or 0)
+            zv = fa_fisco.zainetto_da_vendite(vend, {m["isin"]: m for m in meta.values() if m.get("isin")}, now.date(), ricalcoli=ric)
+            profile["_minusvalenze"], profile["_minusvalenze_fonte"] = zv.pop("minusvalenze"), "operazioni"
+            profile["_zainetto_verifica"] = zv
     held = {p["ticker"] for p in portfolio.get("posizioni", [])}
     tickers = list(meta)
     themes_cfg = load_json(ROOT / "fa_themes.json", {})

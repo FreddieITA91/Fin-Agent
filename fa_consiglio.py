@@ -43,6 +43,36 @@ def _trim(v, n=25):
     return v
 
 
+def risultato_reale(andamento):
+    """Il risultato vero del conto, compatto: rendimento dopo commissioni, Tobin, imposte e bollo contro il passivo
+    del profilo nello stesso periodo, guadagno dall'inizio sul denaro versato e costi pagati (fa_andamento)."""
+    A = andamento or {}
+    P = A.get("punti") or []
+    if len(P) < 2:
+        return None
+    f, l = P[0], P[-1]
+    yrs = max((date.fromisoformat(l[0]) - date.fromisoformat(f[0])).days / 365.25, 1e-9)
+    r = l[3] / f[3] - 1 if f[3] and l[3] else None
+    b = l[4] / f[4] - 1 if len(f) > 4 and f[4] and l[4] else None
+    ann = lambda x: round((1 + x) ** (1 / yrs) - 1, 4) if x is not None and yrs >= 1 else None
+    yearly, prev = {}, None
+    for p in P:  # rendimento per anno solare, conto e passivo: dall'ultimo punto dell'anno prima
+        y = p[0][:4]
+        if y not in yearly:
+            yearly[y] = [prev or p, p]
+        yearly[y][1] = p
+        prev = p
+    anni = [dict(anno=y, conto=round(e[3] / s[3] - 1, 4) if s[3] else None,
+                 passivo=round(e[4] / s[4] - 1, 4) if len(s) > 4 and s[4] and e[4] else None) for y, (s, e) in sorted(yearly.items())]
+    return dict(metodo=A.get("metodo"), dal=f[0], al=l[0], rendimento=round(r, 4) if r is not None else None,
+                rendimento_annuo=ann(r), passivo=round(b, 4) if b is not None else None, passivo_annuo=ann(b),
+                confronto=(A.get("confronto") or {}).get("nome"), per_anno=anni, conto=A.get("conto"),
+                titoli_stimati_dalle_operazioni=A.get("stimati"), titoli_esclusi=len(A.get("esclusi") or []),
+                nota=("conto = titoli + liquidità al netto di commissioni, Tobin, imposte e bollo; il passivo è al lordo dei "
+                      "costi (pochi ordini l'anno). Il rendimento annuo del conto è anche ponderato per i versamenti "
+                      "(conto.rendimento_annuo)") if A.get("metodo") == "conto" else "solo titoli, al lordo di costi e imposte")
+
+
 def fascicolo(data):
     """Tutto ciò che serve per giudicare strategia e risultati, senza grafici e serie storiche."""
     tar = data.get("taratura") or {}
@@ -60,6 +90,7 @@ def fascicolo(data):
         scanner=_trim(data.get("scanner"), 20),
         notizie=(data.get("notizie") or [])[:30], fonti=data.get("fonti"), gap=data.get("gap"),
         scheda_fiscale=data.get("fisco"),
+        risultato_reale=risultato_reale(data.get("andamento")),
         educazione_appunti=(data.get("educazione") or {}).get("appunti"),
     )
 
@@ -71,7 +102,9 @@ Generato dal ciclo del {generato}. Il motore FinAgent non usa AI: tutto ciò che
 ## Dove guardare
 - `fascicolo.json` (questa cartella): profilo, regime, portafoglio, consulente (modello, piano, tasse, controllo
   del rischio, parametri in uso), studio delle impostazioni e ipotesi già collaudate, taratura, verifica dei
-  giudizi passati, collaudo della forza relativa, {n} strumenti con giudizi e dati tecnici, scanner, notizie.
+  giudizi passati, collaudo della forza relativa, {n} strumenti con giudizi e dati tecnici, scanner, notizie,
+  `scheda_fiscale` (zainetto con scadenze, realizzato per anno e regime, natura fiscale delle posizioni) e
+  `risultato_reale` (rendimento del conto dopo tutti i costi contro il passivo, per anno, costi pagati).
 - Codice del motore (pubblico): repository `FreddieITA91/Fin-Agent`, in particolare `fa_advisor.py` (consulente,
   piano, tasse), `fa_backtest.py` (collaudo e taratura), `fa_analysis.py`/`fa_decision.py` (giudizi),
   `fa_scanner.py`, `README.md`, `studi/`.
@@ -95,6 +128,23 @@ def _key_numbers(data):
              f"- Piano: {(C.get('piano') or {}).get('ordini')} ordini, tasse {((C.get('piano') or {}).get('fisco') or {}).get('imposte_con_compensazione')} €."]
     if S.get("passivo"):
         lines.append(f"- Passivo (obiettivo {S.get('obiettivo')}): {S['passivo']}")
+    R = risultato_reale(data.get("andamento"))
+    if R and R.get("rendimento") is not None:
+        pas = f", passivo {R['passivo']:+.1%}" if R.get("passivo") is not None else ""
+        lines.append(f"- Risultato reale ({R['metodo']}) dal {R['dal']}: {R['rendimento']:+.1%}{pas}.")
+        K = R.get("conto") or {}
+        if K:
+            c = K.get("costi") or {}
+            paid = sum(float(c.get(k) or 0) for k in ("commissioni", "tobin", "imposte_vendite", "ricalcoli_imposte", "imposte_proventi", "bollo"))
+            xr = K.get("rendimento_annuo")
+            lines.append(f"- Dall'inizio: guadagno {K.get('guadagno')} € su {K.get('versato')} € versati"
+                         + (f", {xr:+.1%} l'anno sul denaro versato" if xr is not None else "")
+                         + f"; costi pagati {paid:.0f} € (commissioni {c.get('commissioni')} €).")
+    F = data.get("fisco") or {}
+    if F:
+        lines.append(f"- Zainetto: {F.get('zainetto_totale')} € ({F.get('zainetto_fonte') or 'nessuna fonte'}), "
+                     + ", ".join(f"{z['importo']} € del {z['anno']} entro il {z['scade']}" for z in F.get("zainetto") or [])
+                     + f"; usabile solo con plusvalenze di azioni, ETC, obbligazioni e titoli di Stato (non ETF).")
     return "\n".join(lines)
 
 

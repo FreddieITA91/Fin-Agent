@@ -5,13 +5,16 @@ Due fonti, in quest'ordine:
    dopo ogni giorno con operazioni), valorizzata con i prezzi storici in euro delle serie del ciclo;
 2. il registro giornaliero storico/valore.jsonl che ogni ciclo aggiorna (valore dei titoli, liquidità, costo),
    per i giorni dopo l'ultima operazione importata o quando la ricostruzione manca.
-La liquidità non entra nella ricostruzione (versamenti e prelievi non si ricavano in modo affidabile): il grafico
-confronta il valore dei titoli con quanto sono costati, e la differenza è il guadagno o la perdita latente.
-Un titolo venduto senza quotazioni nelle serie del ciclo resta fuori sia dal valore sia dal costo, e si dichiara.
+Un titolo senza quotazioni nelle serie del ciclo (quasi sempre uno già venduto) si valuta con i prezzi delle sue
+operazioni (acquisti e vendite), interpolati tra una e l'altra: così il suo guadagno o la sua perdita entra nel
+rendimento. Escluderlo, come si faceva prima, lasciava fuori proprio le posizioni chiuse in perdita.
 
-Rendimento (indice base 100, "time-weighted" come per i fondi): ogni giorno conta solo la variazione dei prezzi
-dei titoli che avevi il giorno prima, così acquisti e vendite non lo spostano. Nei giorni presi dal registro dei
-cicli il flusso si stima con la variazione del costo di carico. Accanto, lo stesso indice per un ETF di confronto.
+Rendimento (indice base 100, "time-weighted" come per i fondi):
+- con il conto ricostruito dal CSV (liquidità giorno per giorno, versamenti e prelievi): è il rendimento del CONTO,
+  titoli più liquidità, al netto di commissioni, Tobin, imposte e bollo, che escono dalla liquidità; i versamenti
+  e i prelievi non lo spostano. È il numero da confrontare con il passivo;
+- senza: la variazione dei prezzi (rettificati) dei titoli che avevi il giorno prima, al lordo dei costi.
+Nei giorni presi dal registro dei cicli il flusso si stima con la variazione del costo di carico.
 """
 from __future__ import annotations
 
@@ -49,45 +52,120 @@ def read_log(path: Path) -> list:
     return out
 
 
-def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=600, bench=None) -> dict:
+def xirr(flows, end: str, value: float) -> float | None:
+    """Rendimento annuo ponderato per i versamenti (tasso interno): flows = [[giorno, versamento netto]], value = valore
+    del conto a «end». È quanto ha reso ogni euro versato per il tempo in cui è rimasto nel conto, al netto di tutto."""
+    fl = [(date.fromisoformat(d), float(v)) for d, v in flows if v]
+    if not fl or value <= 0:
+        return None
+    e = date.fromisoformat(end)
+
+    def npv(r):
+        return value - sum(v * (1 + r) ** ((e - d).days / 365.25) for d, v in fl)
+    lo, hi = -0.99, 10.0
+    if npv(lo) * npv(hi) > 0:
+        return None
+    for _ in range(200):
+        m = (lo + hi) / 2
+        lo, hi = (m, hi) if npv(m) > 0 else (lo, m)
+    return round((lo + hi) / 2, 5)
+
+
+def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=600, bench=None, min_conto=1000.0) -> dict:
     """carico: config/carico.json; isin_ticker: {ISIN: ticker}; prices: {ticker: {giorno: prezzo in euro}};
     log: righe di storico/valore.jsonl; bench: (ticker, nome, {giorno: prezzo}) dell'ETF di confronto.
     Restituisce dict(punti=[[giorno, valore, costo, indice, indice_confronto]], eventi=[[giorno, delta_costo]], ...)
     oppure None."""
     storia = (carico or {}).get("storia") or []
-    pts, esclusi, rets = [], {}, {}
+    pts, esclusi, rets, stimati, crets = [], {}, {}, set(), {}
+    conto = (carico or {}).get("conto") or {}
+    giorni = (conto.get("giorni") or []) if storia else []
     if storia:
         ev_days = [d for d, _ in storia]
         start = ev_days[0]
         days = sorted({d for t in set(isin_ticker.values()) for d in (prices.get(t) or {}) if d >= start})
+        obs = (carico or {}).get("prezzi") or {}
+        isin_ticker, prices = dict(isin_ticker), dict(prices)
+        held_isins = {i for _, comp in storia for i in comp}
+        open_isins = set(storia[-1][1])
+        # titoli senza serie: una serie costante a 1, il prezzo lo danno le operazioni (rapporto qui sotto)
+        for isin in held_isins:
+            t = isin_ticker.get(isin)
+            if (t and prices.get(t)) or not obs.get(isin):
+                continue
+            key = "~" + isin
+            isin_ticker[isin], prices[key] = key, {d: 1.0 for d in sorted(set(days) | {d for d, _ in obs[isin]}) if d >= obs[isin][0][0]}
+            stimati.add(isin)
+        days = sorted(set(days) | {d for k in stimati for d in prices["~" + k]} | ({d for d, *_ in giorni} if giorni else set()))
+        days = [d for d in days if d >= start]
         px_days = {t: sorted(v) for t, v in prices.items()}
 
-        def px(t, day):
+        def raw(t, day):
             ds = px_days.get(t)
             if not ds:
                 return None
             k = bisect_right(ds, day) - 1
             return prices[t][ds[k]] if k >= 0 else None
-        # scala dei prezzi: le serie sono rettificate per frazionamenti e raggruppamenti successivi, le quantità
-        # storiche no (es. un raggruppamento 10:1 dopo la vendita gonfierebbe il valore di 10 volte). Il primo giorno
-        # in cui un titolo compare, il prezzo pagato (costo / quantità) dice la scala: se differisce dalla quotazione
-        # più di 2,5 volte si corregge l'intera serie di quel titolo.
+        # ancoraggio ai prezzi effettivi: le serie sono rettificate (dividendi, frazionamenti, raggruppamenti, cambio)
+        # e non coincidono con il prezzo pagato. Per ogni titolo il rapporto prezzo dell'operazione / quotazione si
+        # calcola a ogni acquisto o vendita e si interpola tra un'operazione e l'altra; per le posizioni ancora aperte
+        # vale 1 all'ultima quotazione. Così il valore dei titoli coincide con la cassa del conto a ogni operazione.
+        # Senza operazioni importate (carico.json precedente) resta la vecchia correzione di scala.
+        anchors = {}
+        for isin in held_isins:
+            t = isin_ticker.get(isin)
+            if not t:
+                continue
+            r = [(d, float(v) / raw(t, d)) for d, v in obs.get(isin) or [] if v and raw(t, d)]  # scala finale
+            if r and isin in open_isins and not t.startswith("~") and px_days.get(t) and px_days[t][-1] > r[-1][0]:
+                r.append((px_days[t][-1], 1.0))
+            if r:
+                anchors[isin] = ([d for d, _ in r], [x for _, x in r])
         scale = {}
         for d, comp in storia:
             for isin, (q, cost) in comp.items():
                 t = isin_ticker.get(isin)
-                if isin in scale or not t or not q:
+                if isin in scale or isin in anchors or not t or not q:
                     continue
-                p0 = px(t, d)
+                p0 = raw(t, d)
                 if p0:
                     f = cost / q / p0
                     scale[isin] = f if (f > 2.5 or f < 0.4) else 1.0
-        px0 = px
 
-        def px(t, day, isin=None):  # noqa: F811
-            p = px0(t, day)
-            return p * scale.get(isin, 1.0) if p is not None else None
-        prev = None
+        def ratio(isin, day):
+            if isin not in anchors:
+                return scale.get(isin, 1.0)
+            ds, xs = anchors[isin]
+            k = bisect_right(ds, day) - 1
+            if k < 0:
+                return xs[0]
+            if k + 1 >= len(ds):
+                return xs[-1]
+            w = (date.fromisoformat(day) - date.fromisoformat(ds[k])).days / ((date.fromisoformat(ds[k + 1]) - date.fromisoformat(ds[k])).days or 1)
+            return xs[k] + (xs[k + 1] - xs[k]) * w
+
+        splits = (carico or {}).get("frazionamenti") or {}
+
+        def px(t, day, isin=None):
+            """Prezzo per unità della quantità storica di quel giorno (prima di un frazionamento le quote erano meno)."""
+            p = raw(t, day)
+            if p is None:
+                return None
+            m = 1.0
+            if isin in anchors:  # prezzi delle operazioni e serie rettificate sono sulla scala finale
+                for d, f in splits.get(isin) or []:
+                    if d > day:
+                        m *= f
+            return p * ratio(isin, day) * m
+        g_days = [g[0] for g in giorni]
+
+        def cash_at(day):
+            k = bisect_right(g_days, day) - 1
+            return giorni[k][2] if k >= 0 else 0.0
+
+        def flows_between(d0, d1):  # versamenti e prelievi nei giorni (d0, d1]
+            return sum(g[1] for g in giorni[bisect_right(g_days, d0):bisect_right(g_days, d1)])
+        prev, prev_acc = None, None
         for day in days:
             comp = storia[bisect_right(ev_days, day) - 1][1]
             if prev:  # rendimento del giorno con la composizione del giorno prima
@@ -100,18 +178,23 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
                         b += q * p1
                 if a > 0:
                     rets[day] = b / a - 1
-            prev = day
             v = c = 0.0
             for isin, (q, cost) in comp.items():
                 t = isin_ticker.get(isin)
                 p = px(t, day, isin) if t else None
                 if p is None:
-                    esclusi[isin] = t or isin
+                    esclusi[isin] = (t or isin).lstrip("~")
                     continue
                 v += q * p
                 c += cost
+            if giorni:  # conto intero: titoli + liquidità; i versamenti del giorno non sono rendimento
+                acc = v + cash_at(day)
+                if prev and prev_acc and prev_acc > 1:
+                    crets[day] = (acc - flows_between(prev, day)) / prev_acc - 1
+                prev_acc = acc
+            prev = day
             if c > 0:
-                pts.append([day, round(v, 2), round(c, 2)])
+                pts.append([day, round(v, 2), round(c, 2)] + ([round(v + cash_at(day), 2), round(flows_between("", day), 2)] if giorni else []))
     last = pts[-1][0] if pts else ""
     from_log = False
     for r in sorted(log or [], key=lambda r: r.get("d", "")):
@@ -120,7 +203,10 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
             # (il registro conta anche i titoli senza quotazioni storiche) e non è un rendimento
             if from_log and pts[-1][1] and pts[-1][2] is not None and r.get("costo") is not None:
                 rets[r["d"]] = (r["titoli"] - (r["costo"] - pts[-1][2])) / pts[-1][1] - 1
-            pts.append([r["d"], r["titoli"], r.get("costo")])
+                if giorni and len(pts[-1]) > 3 and pts[-1][3]:  # conto: la liquidità non rende, nessun flusso noto
+                    crets[r["d"]] = rets[r["d"]] * pts[-1][1] / pts[-1][3]
+            liq = r.get("liquidita") if r.get("liquidita") is not None else (cash_at(r["d"]) if giorni else 0)
+            pts.append([r["d"], r["titoli"], r.get("costo")] + ([round(r["titoli"] + liq, 2), pts[-1][4] if pts and len(pts[-1]) > 4 else None] if giorni else []))
             from_log = True
     # si parte dall'inizio dell'investimento continuo: un buco di più di 90 giorni senza titoli valorizzati
     # (es. qualche operazione di prova anni prima) taglia tutto ciò che viene prima, confronto compreso
@@ -128,19 +214,32 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
         if (date.fromisoformat(pts[i][0]) - date.fromisoformat(pts[i - 1][0])).days > 90:
             pts = pts[i:]
             break
+    # con il conto ricostruito si parte dal primo giorno con almeno «min_conto» euro: su poche decine di euro una
+    # commissione di 1 € vale il 2% e il rendimento percentuale di quel periodo non dice nulla
+    if giorni:
+        k = next((i for i, p in enumerate(pts) if len(p) > 3 and (p[3] or 0) >= min_conto), None)
+        if k:
+            pts = pts[k:]
     if len(pts) < 2:
         return None
     idx = 100.0
     bp = bench[2] if bench else {}
     bd = sorted(bp)
     b0 = None
-    for p in pts:
-        idx *= 1 + (rets.get(p[0], 0.0) if p is not pts[0] else 0.0)
+    use = crets if giorni else rets
+    last_day = None
+    for i, p in enumerate(pts):
+        if i:  # tutti i giorni tra il punto precedente e questo (i punti sono già un sottoinsieme dei giorni)
+            for d in sorted(x for x in use if last_day < x <= p[0]):
+                idx *= 1 + use[d]
+        last_day = p[0]
         k = bisect_right(bd, p[0]) - 1
         bv = bp[bd[k]] if k >= 0 else None
         if bv and b0 is None:
             b0 = bv
-        p += [round(idx, 3), round(100 * bv / b0, 3) if bv and b0 else None]
+        extra = p[3:]
+        del p[3:]
+        p += [round(idx, 3), round(100 * bv / b0, 3) if bv and b0 else None] + extra
     eventi = []
     for i, (d, comp) in enumerate(storia):
         c0 = sum(c for _, c in storia[i - 1][1].values()) if i else 0.0
@@ -152,7 +251,19 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
         pts = pts[::k] + ([pts[-1]] if (len(pts) - 1) % k else [])
     return dict(punti=pts, eventi=eventi, confronto=(dict(t=bench[0], nome=bench[1]) if bench and bp else None), fonte=("operazioni importate" if storia else "registro dei cicli") + (" e registro dei cicli" if storia and last and pts[-1][0] > last else ""),
                 dal=pts[0][0], ricostruito_fino_al=last or None, esclusi=sorted(set(esclusi.values())),
+                stimati=len(stimati), metodo="conto" if giorni else "titoli", conto=riepilogo_conto(conto, pts) if giorni else None,
                 liquidita=(log[-1].get("liquidita") if log else None))
+
+
+def riepilogo_conto(conto: dict, pts: list) -> dict | None:
+    """Risultato vero del conto dall'inizio: valore oggi (titoli + liquidità) meno versamenti netti, rendimento annuo
+    ponderato per i versamenti e i costi pagati (commissioni, Tobin, imposte, bollo)."""
+    last = pts[-1]
+    if len(last) < 7 or last[5] is None:
+        return None
+    versato = float(conto.get("versamenti_netti") or 0)
+    return dict(valore=last[5], versato=round(versato, 2), guadagno=round(last[5] - versato, 2), al=last[0],
+                rendimento_annuo=xirr(conto.get("flussi") or [], last[0], last[5]), costi=conto.get("costi") or {})
 
 
 # confronto: lo stesso passivo dello stress test (fa_backtest) con i pesi dell'allocazione del profilo

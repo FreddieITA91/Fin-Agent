@@ -59,7 +59,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.check.outputs.ready == 'true'
-        run: python3 -m pip install --quiet "cryptography>=42" "pypdf>=4"
+        run: python3 -m pip install --quiet "cryptography>=42" "pypdf>=4" "numpy>=1.26"  # numpy: anche i test del registro prospettico
 
       - name: Offline tests
         if: steps.check.outputs.ready == 'true'

@@ -741,6 +741,103 @@ proposte:
         self.assertAlmostEqual(out["X"]["dividendi_eur"], 2.2)
         self.assertEqual([m["isin"] for m in mism], ["Y"])
 
+    def test_movimenti_costo_fiscale(self):
+        import fa_movimenti as M
+        rows = [  # Tobin nel costo; la migrazione al regime amministrato non tocca il costo; obbligazione a prezzo secco
+            dict(datetime="2025-01-02T10:00:00Z", date="2025-01-02", category="TRADING", type="BUY", asset_class="STOCK", symbol="IT1",
+                 shares="10", price="10", amount="-100", fee="-1", tax="-0.10"),
+            dict(datetime="2025-04-15T10:00:00Z", date="2025-04-15", category="DELIVERY", type="MIGRATION", symbol="IT1", shares="-10", price="50"),
+            dict(datetime="2025-04-15T10:00:01Z", date="2025-04-15", category="DELIVERY", type="MIGRATION", symbol="IT1", shares="10", price="50"),
+            dict(datetime="2025-06-02T10:00:00Z", date="2025-06-02", category="TRADING", type="SELL", asset_class="STOCK", symbol="IT1",
+                 shares="-10", price="404.5", amount="120", fee="-1", tax="-4.5"),
+            dict(datetime="2025-07-01T10:00:00Z", date="2025-07-01", category="TRADING", type="BUY", asset_class="BOND", symbol="XS1",
+                 shares="100", price="1.00", amount="-102", fee="-1", tax="1.00"),
+            dict(datetime="2025-08-01T10:00:00Z", date="2025-08-01", category="TRADING", type="SELL", asset_class="BOND", symbol="XS1",
+                 shares="-100", price="0.90", amount="93", fee="-1", tax="-0.5"),
+            dict(datetime="2025-08-02T10:00:00Z", date="2025-08-02", category="CASH", type="CUSTOMER_INBOUND", amount="500", fee=""),
+            dict(datetime="2025-08-03T10:00:00Z", date="2025-08-03", category="CASH", type="CARD_TRANSACTION", amount="-20", fee="")]
+        pos = M.rebuild(rows)
+        v = pos["_vendite"]
+        self.assertAlmostEqual(v[0]["risultato"], 120 - 1 - 101.10, places=2)  # costo storico 101,10, non 500 della migrazione
+        self.assertAlmostEqual(v[1]["risultato"], 90 - 1 - 101, places=2)      # 100 x 0,90 - commissione - (100 + 1)
+        self.assertEqual(v[1]["classe"], "BOND")
+        self.assertEqual(pos["_conto"]["versamenti_netti"], 480)
+        self.assertAlmostEqual(pos["_conto"]["costi"]["commissioni"], 4)
+        self.assertAlmostEqual(pos["_conto"]["costi"]["tobin"], 0.10)
+
+    def test_movimenti_ordine_e_frazionamento(self):
+        import fa_movimenti as M
+        rows = [dict(datetime="2026-01-02T10:00:00Z", date="2026-01-02", category="TRADING", type="BUY", symbol="X", shares="1",
+                     price="300", amount="-300", fee="-1"),
+                # registrata il 10, vale dal 5: deve entrare nella composizione del 5
+                dict(datetime="2026-01-10T10:00:00Z", date="2026-01-05", category="CORPORATE_ACTION", type="SPLIT", symbol="X", shares="2"),
+                dict(datetime="2026-01-08T10:00:00Z", date="2026-01-08", category="TRADING", type="SELL", symbol="X", shares="-3",
+                     price="110", amount="330", fee="-1")]
+        pos = M.rebuild(rows)
+        self.assertEqual(dict(pos["_storia"])["2026-01-05"], {"X": [3.0, 301.0]})
+        self.assertEqual(pos["_frazionamenti"], {"X": [["2026-01-05", 3.0]]})
+        self.assertAlmostEqual(dict(pos["_prezzi"]["X"])["2026-01-02"], 100.0)  # prezzo d'acquisto sulla scala finale
+        self.assertAlmostEqual(pos["_vendite"][0]["risultato"], 330 - 1 - 301, places=2)
+
+    def test_fisco_zainetto_da_vendite(self):
+        import fa_fisco as F
+        V = lambda d, isin, classe, g, descr="", tax=0: dict(d=d, isin=isin, classe=classe, descrizione=descr, risultato=g, imposte=tax)
+        vend = [V("2025-01-10", "US1", "STOCK", -500),            # dichiarativo: non entra nello zainetto del broker
+                V("2025-05-02", "IE1", "FUND", -100),             # minusvalenza di ETF: redditi diversi
+                V("2025-06-02", "IE2", "FUND", 300, tax=78),      # plusvalenza di ETF: redditi di capitale, non compensa
+                V("2025-07-02", "IE3", "FUND", -50, "iShares Physical Gold ETC"),
+                V("2025-08-02", "US1", "STOCK", 120, tax=0),      # assorbita dallo zainetto (100 + 50 → 30 residui)
+                V("2026-02-02", "IT5", "BOND", -100),             # titolo di Stato: 48,08
+                V("2026-03-02", "DE1", "STOCK", 40, tax=2.6)]     # consuma i 30 del 2025, poi 10 dai 48,08 del 2026
+        z = F.zainetto_da_vendite(vend, {}, date(2026, 12, 21), ricalcoli=0)
+        self.assertEqual(z["minusvalenze"], [dict(anno=2026, importo=38.08, fonte="operazioni")])
+        self.assertEqual(z["imposta_modello"], 0)
+        self.assertEqual(z["imposta_trattenuta"], 2.6)
+        self.assertEqual(F.natura_vendita(V("2026-01-01", "GB00B15KXQ89", "FUND", 1, "WisdomTree Copper"), {})["compensabile"], True)
+        self.assertEqual(F.natura_vendita(V("2026-01-01", "IE00X", "FUND", 1, "Global Aggregate Bond"),
+                                          {"IE00X": dict(gruppo="Obbligazioni governative")})["compensabile"], False)
+        real = F.realizzato_da_vendite(vend, {})
+        self.assertEqual([(r["anno"], r["regime"]) for r in real], [(2025, "amministrato"), (2025, "dichiarativo"), (2026, "amministrato")])
+        # quarto anno dopo: le minusvalenze del 2021 non valgono nel 2026
+        old = F.zainetto_da_vendite([V("2021-06-01", "US1", "STOCK", -80), V("2026-01-02", "US1", "STOCK", 80)], {}, date(2026, 6, 1), dal="2021-01-01")
+        self.assertEqual(old["minusvalenze"], [])
+        self.assertAlmostEqual(old["imposta_modello"], 80 * 0.26, places=2)
+
+    def test_andamento_conto(self):
+        import fa_andamento as A
+        # 1000 versati, comprato X a 10 (100 quote), X sale a 11; poi versati altri 1000: il rendimento del conto
+        # deve essere +10% e non contare il versamento; Y senza serie si valuta con le sue operazioni
+        car = dict(storia=[["2026-01-02", {"X": [100.0, 1000.0]}], ["2026-01-06", {"X": [100.0, 1000.0], "Y": [10.0, 500.0]}],
+                           ["2026-01-08", {"X": [100.0, 1000.0]}]],
+                   prezzi={"X": [["2026-01-02", 10.0]], "Y": [["2026-01-06", 50.0], ["2026-01-08", 40.0]]},
+                   conto=dict(versamenti_netti=2000.0, flussi=[["2026-01-02", 1000.0], ["2026-01-05", 1000.0]],
+                              giorni=[["2026-01-02", 1000.0, 0.0], ["2026-01-05", 1000.0, 1000.0], ["2026-01-06", 0.0, 500.0],
+                                      ["2026-01-08", 0.0, 900.0]], costi={}))
+        prices = {"X.MI": {"2026-01-02": 10.0, "2026-01-05": 11.0, "2026-01-06": 11.0, "2026-01-07": 11.0, "2026-01-08": 11.0}}
+        out = A.serie(car, {"X": "X.MI"}, prices, [], min_conto=0)
+        p = {r[0]: r for r in out["punti"]}
+        self.assertAlmostEqual(p["2026-01-05"][3], 110.0, places=2)
+        self.assertAlmostEqual(p["2026-01-06"][3], 110.0, places=2)       # acquisto di Y: nessun rendimento
+        self.assertAlmostEqual(p["2026-01-08"][3] / p["2026-01-06"][3], (1100 + 900) / (1100 + 500 + 500), places=4)  # Y venduto a 40
+        self.assertEqual(out["metodo"], "conto")
+        self.assertEqual(out["stimati"], 1)
+        self.assertEqual(out["conto"]["guadagno"], 0.0)
+        self.assertAlmostEqual(A.xirr([["2025-01-01", 1000]], "2026-01-01", 1100), 0.0999, places=3)
+
+    def test_consiglio_risultato_reale(self):
+        import fa_consiglio as C
+        A = dict(metodo="conto", punti=[["2024-12-30", 1, 1, 100.0, 100.0], ["2025-06-30", 1, 1, 110.0, 104.0],
+                                         ["2025-12-31", 1, 1, 121.0, 110.0], ["2026-12-18", 1, 1, 133.1, 121.0]],
+                 conto=dict(guadagno=500.0, versato=5000.0, rendimento_annuo=0.08, costi=dict(commissioni=40.0, imposte_vendite=10.0)))
+        R = C.risultato_reale(A)
+        self.assertEqual(R["rendimento"], 0.331)
+        self.assertEqual([(x["anno"], x["conto"], x["passivo"]) for x in R["per_anno"]], [("2024", 0.0, 0.0), ("2025", 0.21, 0.1), ("2026", 0.1, 0.1)])
+        txt = C._key_numbers(dict(andamento=A, fisco=dict(zainetto_totale=300.0, zainetto_fonte="operazioni",
+                                                         zainetto=[dict(anno=2026, importo=300.0, scade="2030-12-31")])))
+        self.assertIn("costi pagati 50 €", txt)
+        self.assertIn("300.0 € del 2026 entro il 2030-12-31", txt)
+        self.assertIsNone(C.risultato_reale(None))
+
     def test_parse_rejects_incomplete(self):
         import fa_import as I
         with self.assertRaises(ValueError):

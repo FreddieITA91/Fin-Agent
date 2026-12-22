@@ -203,9 +203,10 @@ class Prepared:
 
 # ------------------------------------------------------------------ regole del consulente
 
-def target(risk, objective="bilanciato"):
+def target(risk, objective="bilanciato", propria=None):
+    """`propria`: allocazione_obiettivo scritta nel profilo; vale al posto di quella derivata dall'obiettivo."""
     from fa_advisor import target_allocation
-    a = target_allocation(dict(obiettivo=objective, rischio=risk, orizzonte_anni=5))
+    a = target_allocation(dict(obiettivo=objective, rischio=risk, orizzonte_anni=5, allocazione_obiettivo=propria))
     return dict(az=a.get("Azioni", 0) / 100, ob=a.get("Obbligazioni", 0) / 100,
                 mm=a.get("Liquidità e monetario", 0) / 100, oro=a.get("Materie prime e oro", 0) / 100)
 
@@ -502,6 +503,7 @@ GRID = dict(satelliti=[0.0, 0.1, 0.2, 0.3, 0.4], n=[3, 5, 8], ingresso=[60, 75, 
 BASELINE = dict(satelliti=0.2, n=5, ingresso=75, uscita=None, trend=False, ribilancia=21, tattica=5, obbligazioni=(2, "forza"), banda=0, relativo=False, protezione=0, difesa=0)
 PASSIVE = dict(satelliti=0.0, n=3, ingresso=90, uscita=None, trend=False, ribilancia=63, tattica=0, obbligazioni=(2, "fisso"), banda=0, relativo=False, protezione=0, difesa=0)
 OBJECTIVE = "bilanciato"  # obiettivo del profilo (bilanciato, crescita, ...): stessa allocazione strategica del consulente
+ALLOCAZIONE = {}  # {livello di rischio del profilo: allocazione_obiettivo}, se il profilo ne ha una propria
 HAIRCUT = 0.03  # vantaggio annuo stimato delle azioni sopravvissute, tolto nelle simulazioni con azioni singole
 
 
@@ -558,7 +560,7 @@ def tune(pp: Prepared, risk, start=None, end=None, pp_etf: Prepared | None = Non
     il punteggio è la media dei due, così non vincono regole che funzionano solo grazie alle azioni
     sopravvissute fino a oggi."""
     import itertools
-    tgt = target(risk, OBJECTIVE)
+    tgt = target(risk, OBJECTIVE, ALLOCAZIONE.get(risk))
     combos = {}
     for vals in itertools.product(*GRID.values()):
         P = canon(dict(zip(GRID, vals)))
@@ -614,7 +616,7 @@ def run(cache: Path, out: Path, split="2019-01-02"):
                   griglia={k: [list(v) if isinstance(v, tuple) else v for v in vals] for k, vals in GRID.items()},
                   crisi=[dict(nome=n, dal=a, al=b) for n, a, b in CRISES], strumenti=len(mk.tickers))
     for risk in ("basso", "medio", "alto"):
-        tgt = target(risk, OBJECTIVE)
+        tgt = target(risk, OBJECTIVE, ALLOCAZIONE.get(risk))
         # 1. taratura sul periodo iniziale e verifica in avanti
         p_is, _, _, _, _ = tune(pp, risk, end=isplit, pp_etf=pp_etf)
         ref_oos = simulate(pp, PASSIVE, tgt, start=isplit)
@@ -675,7 +677,10 @@ def main():
     args = ap.parse_args()
     global OBJECTIVE
     if args.profile and args.profile.exists():
-        OBJECTIVE = json.loads(args.profile.read_text(encoding="utf-8")).get("obiettivo") or OBJECTIVE
+        prof = json.loads(args.profile.read_text(encoding="utf-8"))
+        OBJECTIVE = prof.get("obiettivo") or OBJECTIVE
+        if prof.get("allocazione_obiettivo"):
+            ALLOCAZIONE[prof.get("rischio", "medio")] = prof["allocazione_obiettivo"]
     if args.download or not args.cache.exists():
         print(download(args.cache))
     run(args.cache, args.out)

@@ -2,7 +2,9 @@
 quota azionaria diversa.
 
 - config/checkpoint.json nello stato: {"prossimo": "AAAA-MM-GG", "frequenza_mesi": 12, "simula_azioni": 70,
-  "storico": [{"data", "obiettivo", "quando_servono", "perdita_max_pct", "decisione"}]}. Senza file la scheda non compare.
+  "simula_profilo": {"esclusioni": [...], "parametri_attivi": {...}}, "storico": [{"data", "obiettivo", "quando_servono", "perdita_max_pct", "decisione"}]}. Senza file la scheda non compare.
+- «simula_profilo» (facoltativo): modifiche al profilo valide solo dentro la simulazione, per provare per esempio altre
+  obbligazioni insieme alla nuova quota. «simula_nota» le spiega nella pagina.
 - La simulazione rifà il portafoglio modello con le stesse regole e gli stessi dati del ciclo, cambiando solo la quota di
   azioni (la differenza va alle obbligazioni). Non tocca il profilo, il modello in uso né il registro.
 - fa_storia_lunga.json: cosa è successo dal 1993 con quote diverse di azioni (studio a parte, non ricalcolato qui).
@@ -32,6 +34,13 @@ def controlla(cfg) -> list:
     q = cfg.get("simula_azioni")
     if q is not None and (isinstance(q, bool) or not isinstance(q, (int, float)) or not 0 <= q <= 100):
         err.append("«simula_azioni» deve essere un numero tra 0 e 100")
+    sp = cfg.get("simula_profilo")
+    if sp is not None and not isinstance(sp, dict):
+        err.append("«simula_profilo» deve essere un oggetto")
+    elif sp and set(sp) - {"esclusioni", "parametri_attivi"}:
+        err.append("«simula_profilo» ammette solo «esclusioni» e «parametri_attivi»")
+    elif sp and (not isinstance(sp.get("esclusioni", []), list) or not isinstance(sp.get("parametri_attivi", {}), dict)):
+        err.append("in «simula_profilo», «esclusioni» deve essere un elenco e «parametri_attivi» un oggetto")
     st = cfg.get("storico", [])
     if not isinstance(st, list) or any(not isinstance(v, dict) or not v.get("data") for v in st):
         err.append("«storico» deve essere un elenco di voci con «data»")
@@ -45,6 +54,16 @@ def allocazione(target: dict, azioni: float):
     if target.get(OB, 0) + d < -1e-9:
         return None
     return dict(target, **{AZ: round(float(azioni), 1), OB: round(target.get(OB, 0) + d, 1)})
+
+
+def profilo_di_prova(profile: dict, modifiche: dict | None) -> dict:
+    """Copia del profilo con le modifiche della simulazione: le esclusioni si aggiungono, i parametri si sovrappongono."""
+    p, m = copy.deepcopy(profile), modifiche or {}
+    if m.get("esclusioni"):
+        p["esclusioni"] = list(dict.fromkeys(list(p.get("esclusioni") or []) + list(m["esclusioni"])))
+    if m.get("parametri_attivi"):
+        p["parametri_attivi"] = dict(p.get("parametri_attivi") or {}, **m["parametri_attivi"])
+    return p
 
 
 def _costi(advice):
@@ -147,6 +166,8 @@ def build(cfg, oggi, target, costruisci, attuale, port=None, meta=None):
     if cfg.get("simula_azioni") is not None:
         try:
             sim = simula(costruisci, target, cfg["simula_azioni"], attuale, port, meta)
+            if sim and cfg.get("simula_nota"):
+                sim["nota"] = str(cfg["simula_nota"])
         except Exception as exc:  # noqa: BLE001
             guasto = f"{type(exc).__name__}: {exc}"[:200]
     out = scheda(cfg, oggi, target, sim, storia)

@@ -1139,7 +1139,7 @@ function checkpoint(el){
     const a = S.costi_oggi, b = S.costi_nuovo, Qo = S.quote_oggi, Qn = S.quote_nuovo, A = nf(S.azioni_da,0)+"%", B = nf(S.azioni_a,0)+"%";
     const r = (l, x, y, f, d=true) => `<tr><td>${l}</td><td class="n">${f(x)}</td><td class="n">${f(y)}</td><td class="n">${d&&x!=null&&y!=null?f(y-x):""}</td></tr>`;
     const e = x => eur(Math.round(x)||0), pp = x => pct(x,1,false), so = S.statistiche_oggi, sn = S.statistiche_nuovo;
-    h += `<h2>Simulazione: quota di azioni ${A} → ${B}</h2><div class="card note"><b>Non è applicata.</b> Stesse regole e stessi dati di oggi; cambia solo la quota: ${nf(S.azioni_da-S.azioni_a,0)} punti dalle azioni alle obbligazioni.</div>
+    h += `<h2>Simulazione: quota di azioni ${A} → ${B}</h2><div class="card note"><b>Non è applicata.</b> Stesse regole e stessi dati di oggi; cambia solo la quota: ${nf(S.azioni_da-S.azioni_a,0)} punti dalle azioni alle obbligazioni.${S.nota?` ${esc(S.nota)}`:""}</div>
       <div class="card"><div class="tbl"><table class="small"><tr><th></th><th class="n">Piano al ${A}</th><th class="n">Piano al ${B}</th><th class="n">Differenza</th></tr>
       ${r("Azioni oggi", Qo.ora, Qn.ora, pp, false)}${r("Azioni dopo gli ordini", Qo.dopo, Qn.dopo, pp)}${r("Azioni, obiettivo", Qo.obiettivo, Qn.obiettivo, pp)}
       ${r("Ordini", a.ordini, b.ordini, x => nf(x,0))}${r("Vendite", a.vendite, b.vendite, e)}${r("Acquisti", a.acquisti, b.acquisti, e)}

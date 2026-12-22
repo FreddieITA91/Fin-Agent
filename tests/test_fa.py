@@ -315,6 +315,16 @@ class Advisor(unittest.TestCase):
         self.assertIsNone(K.build(None, date(2026, 12, 22), target, fa, now, port))
         self.assertTrue(K.build(dict(prossimo="domani"), date(2026, 12, 22), target, fa, now, port)["errori"])
 
+        # modifiche di prova al profilo: valgono solo nella simulazione
+        base = dict(profile, esclusioni=["A"], parametri_attivi=dict(n=4, obbligazioni=[2, "forza"]))
+        copia = copy.deepcopy(base)
+        p2 = K.profilo_di_prova(base, dict(esclusioni=["BOND1", "A"], parametri_attivi=dict(obbligazioni=[1, "forza"])))
+        self.assertEqual(base, copia)
+        self.assertEqual((p2["esclusioni"], p2["parametri_attivi"]), (["A", "BOND1"], dict(n=4, obbligazioni=[1, "forza"])))
+        self.assertTrue(K.controlla(dict(cfg, simula_profilo=dict(rischio="alto"))))
+        self.assertTrue(K.controlla(dict(cfg, simula_profilo=dict(esclusioni="BOND1"))))
+        self.assertEqual(K.controlla(dict(cfg, simula_profilo=dict(esclusioni=["BOND1"]))), [])
+
         def rotto(al):
             raise ValueError("dati mancanti")
         out = K.build(cfg, date(2028, 1, 1), target, rotto, now, port)

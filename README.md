@@ -130,7 +130,7 @@ riepilogo in `risultato_reale`.
 ### Checkpoint
 `fa_checkpoint.py` alimenta la scheda «Checkpoint»: data della prossima revisione, tre domande (obiettivo, quando servono i
 soldi, perdita sopportabile), checkpoint già fatti e simulazione di una quota di azioni diversa. Si configura in
-`config/checkpoint.json` nello stato (`prossimo`, `frequenza_mesi`, `simula_azioni`, `storico`); senza file la scheda non
+`config/checkpoint.json` nello stato (`prossimo`, `frequenza_mesi`, `simula_azioni`, `simula_profilo`, `simula_nota`, `storico`); senza file la scheda non
 compare. La simulazione rifà il piano con le stesse regole cambiando solo la quota: non modifica profilo né modello.
 `fa_storia_lunga.json` contiene i risultati dello studio dal 1993, che non si ricalcola a ogni ciclo.
 

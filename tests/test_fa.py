@@ -664,6 +664,23 @@ proposte:
         self.assertEqual((f["episodi"][0]["n"], f["episodi"][0]["data"], f["sito"]), (330, "2026-06-25", "https://x.it"))
         self.assertIn("tasse", f["episodi"][0]["temi"])
 
+    def test_sbobinati(self):
+        import fa_educazione as E
+        ok = dict(id="tb-1", fonte="The Bull", titolo="1. Prova", data="2026-12-01", link="https://x.it/1", argomento="costi", base="trascrizione",
+                  riassunto=["Testo."], mappa=dict(centro="Costi", rami=[dict(titolo="TER", punti=["a"])]),
+                  accettati=[dict(punto="p", motivo="m", appunto="a1")], rifiutati=[])
+        self.assertEqual(E.controlla_sbobinati([ok], {"a1"}), [])
+        self.assertIn("inesistente", E.controlla_sbobinati([ok], {"altro"})[0])
+        for guasto in (dict(base="memoria"), dict(mappa={}), dict(riassunto=[]), dict(rifiutati=[dict(punto="senza motivo")])):
+            self.assertTrue(E.controlla_sbobinati([dict(ok, **guasto)]), guasto)
+        self.assertIn("ripetuto", E.controlla_sbobinati([ok, ok])[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "consiglio" / "educazione"
+            d.mkdir(parents=True)
+            (d / "sbobinati.json").write_text(json.dumps(dict(aggiornato="2026-12-22", episodi=[ok, dict(ok, id="tb-2", mappa={})])), encoding="utf-8")
+            out = E.load(Path(tmp))
+            self.assertEqual(([v["id"] for v in out["sbobinati"]], out["sbobinati_scartati"]), (["tb-1"], 1))   # una voce a metà non rompe la pagina
+
     def test_tax_netting(self):
         import fa_advisor as A
         from datetime import date

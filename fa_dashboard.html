@@ -129,6 +129,10 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 .enote{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14px}.enote p{margin:6px 0}.enote .who{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .enote.ok{border-left-color:var(--ok)}.enote.ad{border-left-color:var(--acc)}.enote.wt{border-left-color:var(--warn)}.enote.ko{border-left-color:var(--ko)}
 .esrc{margin:0}.esrc p{margin:6px 0}
+.sbo{border-bottom:1px solid var(--line)}.sbo:last-child{border-bottom:0}.sbo>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:78px 1fr auto;gap:10px;align-items:start;padding:11px 12px;font-size:14px}.sbo>summary::-webkit-details-marker{display:none}.sbo>summary:hover,.sbo[open]>summary{background:var(--chip)}.sbo>summary b{display:block}.sbo .cnt{display:flex;gap:4px;white-space:nowrap}.sbo .sdet{padding:4px 14px 18px}.sbo .sdet h4{margin:16px 0 6px;font-size:13px}.sbo .sdet p{margin:0 0 8px;line-height:1.55;font-size:14px;max-width:78ch}
+.cmap{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:0 26px;align-items:center}.cmap .cc{background:var(--acc);color:var(--onacc);border-radius:12px;padding:12px;font-weight:700;text-align:center;font-size:14px}.cmap .rr{border-left:2px solid var(--acc);display:grid;gap:10px;padding:4px 0}.cmap .ra{position:relative;margin-left:20px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13.5px}.cmap .ra:before{content:"";position:absolute;left:-21px;top:50%;width:20px;border-top:2px solid var(--acc)}.cmap .ra ul{margin:4px 0 0;padding-left:18px;color:var(--mute)}
+.spt{display:grid;gap:8px}.spt>div{border-left:4px solid var(--line);padding:4px 0 4px 10px;font-size:14px;max-width:78ch}.spt.ok>div{border-color:var(--ok)}.spt.wt>div{border-color:var(--warn)}.spt.ko>div{border-color:var(--ko)}.spt .small{display:block;margin-top:2px}
+@media (max-width:600px){.sbo>summary{grid-template-columns:1fr auto}.sbo>summary>.small{grid-column:1/-1}.cmap{grid-template-columns:1fr;gap:10px}.cmap .rr{margin-left:12px}}
 .eep{display:grid;grid-template-columns:86px 1fr;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}.eep:last-child{border-bottom:0}.eep a{color:var(--ink);text-decoration:none;font-weight:600}.eep a:hover{color:var(--acc)}
 @media (max-width:760px){.fbal{grid-template-columns:1fr 80px}.fbal .meter{grid-column:1/-1;order:3}}
 .kav.xs{width:20px;height:20px;font-size:9px;border-radius:6px;display:inline-grid;vertical-align:middle}
@@ -240,7 +244,7 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
     <button data-s="confronto">Confronto</button>
     <button data-s="verifica">Verifica e metodo</button>
     <button data-s="fisco">Scheda fiscale</button>
-    <button data-s="educazione">Educazione</button>
+    <button data-s="educazione">Sbobinatore</button>
     <button data-s="consiglio">Consiglio AI</button>
   </nav>
 </div></header>
@@ -316,7 +320,7 @@ function start(data){
   const rg = D.regime.etichetta;
   $("#regchip").innerHTML = `<span class="dec" style="background:${rg.startsWith("Propenso")?"#1a7f37":rg.startsWith("Avverso")?"#cf222e":"#6e7781"}">${esc(rg)}</span>`;
   document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.s));
-  const alias = k => ({oggi:"portafoglio", consulente:"portafoglio", scanner:"mercati", strumenti:"mercati", metodo:"verifica", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione"})[k] || k;
+  const alias = k => ({oggi:"portafoglio", consulente:"portafoglio", scanner:"mercati", strumenti:"mercati", metodo:"verifica", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione", sbobinatore:"educazione"})[k] || k;
   window.addEventListener("hashchange", () => { const k = alias(location.hash.slice(1)); if (k && document.getElementById(k)) show(k); });
   const h = alias(location.hash.slice(1)); show(["portafoglio","mercati","confronto","verifica","fisco","educazione","consiglio"].includes(h) ? h : "portafoglio");
 }
@@ -1335,23 +1339,56 @@ function fisco(el){
     <div class="card"><ul class="small">
       <li><b>Fuori dal portafoglio</b>: il fondo pensione ha contributi deducibili entro un limite annuo e una tassazione della prestazione dal 15% al 9%; conviene con costi bassi e contributo del datore di lavoro (The Bull ${ep(61)}, ${ep(335)}, ${ep(371)}).</li>
       <li>Fiscalità del portafoglio: The Bull ${ep(65)} e ${ep(330)}.</li>
-      <li>Approfondimenti e appunti nel tab <a href="#educazione">Educazione</a>.</li></ul></div></div>`;
+      <li>Approfondimenti e appunti nel tab <a href="#educazione">Sbobinatore</a>.</li></ul></div></div>`;
   el.innerHTML = h;
 }
 
 // ---------------------------------------------------------------- Educazione finanziaria
-const EV = {fonte:"tutte", tema:"tutti", q:"", n:60, stato:"tutti"};
+const EV = {fonte:"tutte", tema:"tutti", q:"", n:60, stato:"tutti", vista:"sbobinati", sf:"tutte", sq:""};
+// una riga per episodio analizzato; aprendola: riassunto, mappa concettuale, punti accettati, da collaudare e rifiutati
+function mappaHTML(m){ return `<div class="cmap"><div class="cc">${esc(m.centro)}</div><div class="rr">${m.rami.map(r => `<div class="ra"><b>${esc(r.titolo)}</b>${(r.punti||[]).length?`<ul>${r.punti.map(p => `<li>${esc(p)}</li>`).join("")}</ul>`:""}</div>`).join("")}</div></div>`; }
+function sboHTML(v, app){
+  const A = v.accettati||[], W = v.da_collaudare||[], R = v.rifiutati||[];
+  const nota = p => { const a = app.find(x => x.id===p.appunto); return a ? `<span class="small">Appunto: ${esc(a.lezione)} <span class="est ${ESTATI[a.stato]||""}">${esc(a.stato)}</span></span>` : ""; };
+  const lista = (L, c, vuoto) => L.length ? `<div class="spt ${c}">${L.map(p => `<div><b>${esc(p.punto)}</b><span class="small">${esc(p.motivo)}</span>${p.motore?`<span class="small"><b>Nel motore:</b> ${esc(p.motore)}</span>`:""}${nota(p)}</div>`).join("")}</div>` : `<p class="small">${vuoto}</p>`;
+  return `<details class="sbo" data-sbo="${esc(v.id)}"><summary><span class="small">${dday(v.data)}</span><span><b>${esc(v.titolo)}</b><span class="small">${esc(v.argomento)} · ${esc(v.fonte)}${v.base==="descrizione"?" · solo descrizione":""}</span></span>
+    <span class="cnt"><span class="est ok" title="punti accettati">✓ ${A.length}</span><span class="est wt" title="punti da collaudare">? ${W.length}</span><span class="est ko" title="punti rifiutati">✕ ${R.length}</span></span></summary>
+    <div class="sdet"><h4>Riassunto</h4>${[].concat(v.riassunto).map(p => `<p>${esc(p)}</p>`).join("")}
+    ${v.base==="descrizione"?`<p class="note">Analisi fatta su titolo e descrizione dell'episodio: il testo integrale non è stato letto.</p>`:""}
+    <h4>Mappa concettuale</h4>${mappaHTML(v.mappa)}
+    <h4>Punti accettati (nel motore o nella strategia)</h4>${lista(A, "ok", "Nessun punto accettato da questo episodio.")}
+    <h4>Punti da collaudare</h4>${lista(W, "wt", "Nessun punto in attesa di collaudo.")}
+    <h4>Punti rifiutati</h4>${lista(R, "ko", "Nessun punto rifiutato.")}
+    <p class="small" style="margin-top:12px"><a href="${esc(v.link)}" target="_blank" rel="noopener">Ascolta l'episodio</a>${v.trascrizione?` · <a href="${esc(v.trascrizione)}" target="_blank" rel="noopener">Trascrizione della fonte</a>`:""}${v.analizzato?` · analizzato il ${dday(v.analizzato)}`:""}</p></div></details>`;
+}
 function eduEp(fid, n){ const f = ((D.educazione||{}).catalogo||{}).fonti?.find(x => x.id===fid); return f ? f.episodi.find(e => e.n===n) : null; }
 const ESTATI = {"confermato":"ok","adottato":"ad","da collaudare":"wt","smentito per FinAgent":"ko","fuori dal motore":"na"};
 function educazione(el){
   const E = D.educazione;
-  const intro = `<h2>Educazione finanziaria</h2><p class="small expl">Le fonti più preparate sulla finanza personale, con tutti gli episodi di The Bull e degli altri podcast scelti, e gli appunti su cosa insegnano a FinAgent: confermato dai collaudi, smentito per questa strategia, da collaudare o adottato. Gli appunti li scrivono e li correggono le AI del consiglio a ogni sessione, citando la fonte.</p>`;
+  const intro = `<h2>Sbobinatore</h2><p class="small expl">Le fonti più preparate sulla finanza personale, con tutti gli episodi di The Bull e degli altri podcast scelti, e gli appunti su cosa insegnano a FinAgent: confermato dai collaudi, smentito per questa strategia, da collaudare o adottato. Gli appunti li scrivono e li correggono le AI del consiglio a ogni sessione, citando la fonte.</p>`;
   if (!E) { el.innerHTML = intro + `<div class="kempty">Il catalogo compare dal prossimo ciclo.</div>`; return; }
   const fonti = (E.catalogo||{}).fonti || [], app = E.appunti || [];
+  const sbo = [...(E.sbobinati||[])].sort((a,b) => (b.data||"").localeCompare(a.data||"")), fatti = new Set(sbo.map(v => v.link));
   const cited = new Set(app.flatMap(a => (a.fonti||[]).map(f => f.link)).filter(Boolean));
   const draw = () => {
     let h = intro;
-    const temiA = [...new Set(app.map(a => a.tema))];
+    h += `<div class="seg wide">${[["sbobinati",`Episodi sbobinati (${sbo.length})`],["appunti",`Appunti (${app.length})`],["catalogo","Fonti e catalogo"]].map(([k,l]) => `<button type="button" data-ev="${k}" class="${EV.vista===k?"on":""}">${l}</button>`).join("")}</div>`;
+    const viste = () => el.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { EV.vista = b.dataset.ev; draw(); });
+    if (EV.vista==="sbobinati") {
+      const q = EV.sq.toLowerCase(), nomi = [...new Set(sbo.map(v => v.fonte))].sort();
+      const L = sbo.filter(v => (EV.sf==="tutte" || v.fonte===EV.sf) && (!q || JSON.stringify([v.titolo,v.argomento,v.riassunto,v.mappa]).toLowerCase().includes(q)));
+      const tot = k => sbo.reduce((a,v) => a + (v[k]||[]).length, 0);
+      h += `<p class="small expl">Una riga per episodio: toccala per riassunto, mappa concettuale e punti accettati, da collaudare e rifiutati. Un punto cambia le regole del motore solo dopo un collaudo.</p>
+        <div class="kpis"><div class="kpi"><b>${tot("accettati")}</b><span><span class="est ok">accettati</span></span></div><div class="kpi"><b>${tot("da_collaudare")}</b><span><span class="est wt">da collaudare</span></span></div><div class="kpi"><b>${tot("rifiutati")}</b><span><span class="est ko">rifiutati</span></span></div><div class="kpi"><b>${sbo.filter(v => v.base==="trascrizione").length}</b><span>letti in trascrizione integrale</span></div></div>
+        <div class="filters"><select id="sf">${["tutte",...nomi].map(n => `<option value="${esc(n)}"${EV.sf===n?" selected":""}>${n==="tutte"?"Tutte le fonti":esc(n)}</option>`).join("")}</select><input id="sq" placeholder="Cerca in titoli e riassunti" value="${esc(EV.sq)}"></div>
+        <div class="list">${L.map(v => sboHTML(v, app)).join("") || `<div class="kempty">${sbo.length?"Nessun episodio con questi filtri.":"Nessun episodio sbobinato finora."}</div>`}</div>
+        <p class="small">Aggiornato ${E.sbobinati_aggiornati?dday(E.sbobinati_aggiornati.slice(0,10)):"–"}.${E.sbobinati_scartati?` ${E.sbobinati_scartati} voci non mostrate perché incomplete.`:""}</p>`;
+      el.innerHTML = h; viste();
+      $("#sf").onchange = e => { EV.sf = e.target.value; draw(); };
+      $("#sq").onchange = e => { EV.sq = e.target.value; draw(); };
+      return;
+    }
+    if (EV.vista==="appunti") {
     const cnt = s => app.filter(a => a.stato===s).length;
     h += `<div class="kpis">${Object.keys(ESTATI).map(s => `<div class="kpi"><b>${cnt(s)}</b><span><span class="est ${ESTATI[s]}">${esc(s)}</span></span></div>`).join("")}<div class="kpi"><b>${fonti.reduce((a,f) => a + f.episodi.length, 0)}</b><span>episodi in ${fonti.length} fonti</span></div></div>`;
     h += `<h3>Appunti: cosa abbiamo imparato</h3><div class="kbar">${["tutti",...Object.keys(ESTATI)].map(s => `<button data-es="${esc(s)}" class="${EV.stato===s?"on":""}">${s==="tutti"?"Tutti":esc(s)}</button>`).join("")}</div>`;
@@ -1366,6 +1403,10 @@ function educazione(el){
       ${x.motore?`<h4>${SP.motore}</h4><p>${esc(x.motore)}</p>`:""}
       <h4>Fonti</h4><div class="small">${(a.fonti||[]).map(f => f.link?`<a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.nome)} · ${esc(f.episodio||"")}</a>`:`${esc(f.nome)} · ${esc(f.episodio||"")}`).join("<br>")||"–"}</div>
       <div class="small" style="margin-top:6px;opacity:.75">${esc(a.autore||"")} · ${esc(a.aggiornato||"")}</div></div></details>`; }).join("")}</div>` : `<div class="kempty">Nessun appunto in questo stato.</div>`;
+      el.innerHTML = h; viste();
+      el.querySelectorAll("[data-es]").forEach(b => b.onclick = () => { EV.stato = b.dataset.es; draw(); });
+      return;
+    }
     h += `<h3>Fonti</h3><div class="egrid">${fonti.map(f => `<div class="card esrc"><b>${esc(f.nome)}</b> <span class="small">${esc(f.autore||"")} · ${f.lingua==="it"?"🇮🇹":"🇬🇧"} · ${f.episodi.length} episodi</span><p class="small">${esc(f.perche||"")}</p>${f.sito?`<a class="small" href="${esc(f.sito)}" target="_blank" rel="noopener">Sito</a>`:""}</div>`).join("")}</div>`;
     const temi = [...new Set(fonti.flatMap(f => f.episodi.flatMap(e => e.temi||[])))].sort();
     h += `<h3>Episodi</h3><div class="filters"><select id="ef">${[["tutte","Tutte le fonti"],...fonti.map(f => [f.id,f.nome])].map(([v,l]) => `<option value="${esc(v)}"${EV.fonte===v?" selected":""}>${esc(l)}</option>`).join("")}</select>
@@ -1374,7 +1415,7 @@ function educazione(el){
     const eps = fonti.filter(f => EV.fonte==="tutte" || f.id===EV.fonte).flatMap(f => f.episodi.map(e => ({...e, fonte:f.nome})))
       .filter(e => (EV.tema==="tutti" || (e.temi||[]).includes(EV.tema)) && (!q || e.titolo.toLowerCase().includes(q)))
       .sort((a,b) => (b.data||"").localeCompare(a.data||""));
-    h += `<div class="list">${eps.slice(0, EV.n).map(e => `<div class="eep"><span class="small">${dday(e.data)}</span><span><a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.titolo)}</a>${cited.has(e.link)?` <span title="citato negli appunti">📝</span>`:""}<div class="small">${esc(e.fonte)}${(e.temi||[]).length?" · "+e.temi.map(esc).join(", "):""}</div></span></div>`).join("") || `<div class="kempty">Nessun episodio.</div>`}</div>
+    h += `<div class="list">${eps.slice(0, EV.n).map(e => `<div class="eep"><span class="small">${dday(e.data)}</span><span><a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.titolo)}</a>${cited.has(e.link)?` <span title="citato negli appunti">📝</span>`:""}${fatti.has(e.link)?` <span class="est ok">sbobinato</span>`:""}<div class="small">${esc(e.fonte)}${(e.temi||[]).length?" · "+e.temi.map(esc).join(", "):""}</div></span></div>`).join("") || `<div class="kempty">Nessun episodio.</div>`}</div>
       ${eps.length > EV.n ? `<p><button class="b" id="emore">Mostra altri (${eps.length - EV.n})</button></p>` : ""}
       <p class="small">Catalogo aggiornato ${E.catalogo&&E.catalogo.aggiornato?dday(E.catalogo.aggiornato.slice(0,10)):"–"}, una volta a settimana dai feed pubblici. Appunti aggiornati ${esc(E.appunti_aggiornati||"–")}.</p>`;
     el.innerHTML = h;
@@ -1383,7 +1424,7 @@ function educazione(el){
     $("#et").onchange = e => { EV.tema = e.target.value; re(); };
     $("#eq").onchange = e => { EV.q = e.target.value; re(); };
     if ($("#emore")) $("#emore").onclick = () => { EV.n += 100; draw(); };
-    el.querySelectorAll("[data-es]").forEach(b => b.onclick = () => { EV.stato = b.dataset.es; draw(); });
+    viste();
   };
   draw();
 }

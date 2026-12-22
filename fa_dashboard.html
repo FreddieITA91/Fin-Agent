@@ -481,6 +481,7 @@ function detail(x, nested){
     ${x.ingresso&&(!F||F.codice==="compra")?`<p class="small">Ingresso: <b>${esc(x.ingresso)}</b></p>`:""}
     ${sell?"":fasciaBox(x)}
     ${x.consulente?`<p class="small">★ Nel portafoglio consigliato dal consulente come <b>${esc(x.consulente)}</b>.</p>`:(!F&&["Compra","Accumula"].includes(x.giudizio)?'<p class="small">Non incluso nel portafoglio consigliato: resta in osservazione (vedi «Consulente»).</p>':"")}
+    ${x.disponibile===false?`<p class="note">Non disponibile su Trade Republic (elenco in <code>config/non_disponibili.json</code>): il consulente non lo propone, resta in osservazione.</p>`:""}
     ${!x.ue?`<p class="note">ETF quotato negli USA: senza documento KID non è acquistabile da un investitore retail nell'UE. ${x.equivalente_ue?`Equivalente UCITS: <a href="#" data-open="${esc(x.equivalente_ue)}">${esc(x.equivalente_ue)}</a>.`:"Usalo come termometro del mercato."}</p>`:""}
     <div class="bars">
       <div class="b"><span>Punteggio</span>${meter(x.punteggio)}<span><b>${nf(x.punteggio,0)}</b>/100</span></div>
@@ -538,7 +539,7 @@ function rowsList(items, opts={}){
   return `<div class="list"><div class="lh"><span>Ticker</span><span>Strumento</span><span>Decisione o giudizio</span><span>Punteggio</span><span>Salute</span><span>Forza</span><span>1 mese</span><span>12 mesi</span><span>Batte 60s</span><span></span></div>
   ${items.map(x => `<details class="row" data-t="${esc(x.t)}"><summary>
     <span class="tk">${esc(x.t)}${x.in_portafoglio?'<span class="held">◆</span>':""}${x.consulente?'<span class="mod" title="Nel portafoglio consigliato">★</span>':""}</span>
-    <span class="nm">${esc(x.nome)}${x.ue?"":'<span class="tag-ue">USA</span>'}<small>${esc(x.gruppo)}${x.settore?" · "+esc(x.settore):""}${x.isin?" · "+esc(x.isin):""}</small></span>
+    <span class="nm">${esc(x.nome)}${x.ue?"":'<span class="tag-ue">USA</span>'}${x.disponibile===false?'<span class="tag-ue">non su TR</span>':""}<small>${esc(x.gruppo)}${x.settore?" · "+esc(x.settore):""}${x.isin?" · "+esc(x.isin):""}</small></span>
     <span class="dcx">${decx(x)}</span>
     <span class="scx">${sbar(x.punteggio)}</span>
     <span>${nf(x.salute,0)}</span><span>${nf(x.forza_relativa,0)}°</span>
@@ -1014,7 +1015,7 @@ function principale(el){
   if (P) risk += portafoglioHTML(P);
   h += fold("Rischio, allocazione ed esposizioni", risk);
   const buysAll = D.strumenti.filter(x => x.giudizio==="Compra"), watch = buysAll.filter(x => !x.consulente);
-  const above = D.strumenti.filter(x => x.fascia_acquisto && !x.fascia_acquisto.dentro && x.prezzo > x.fascia_acquisto.a && x.punteggio >= 66 && x.ue);
+  const above = D.strumenti.filter(x => x.fascia_acquisto && !x.fascia_acquisto.dentro && x.prezzo > x.fascia_acquisto.a && x.punteggio >= 66 && x.ue && x.disponibile!==false);
   h += fold(`Giudizi «Compra» in osservazione (${watch.length})`, `<p class="small expl">Giudizio positivo ma fuori dal modello: da seguire, non da comprare tutti.</p>${rowsList(watch.slice(0,15))}`);
   if (above.length) h += fold(`Buoni ma cari: prezzo sopra la fascia (${above.length})`, `<div class="tbl"><table><tr><th>Strumento</th><th class="n">Punteggio</th><th class="n">Prezzo</th><th class="n">Acquistabile sotto</th><th class="n">Distanza</th></tr>${above.slice(0,15).map(x => `<tr><td>${instr(x.t, x.nome, x.isin)}</td><td class="n">${nf(x.punteggio,0)}</td><td class="n">${px(x.prezzo,x.valuta)}</td><td class="n">${px(x.fascia_acquisto.a)}</td><td class="n">${pct(x.fascia_acquisto.a/x.prezzo-1)}</td></tr>`).join("")}</table></div>`);
   if (S.curva) {
@@ -1035,7 +1036,8 @@ function principale(el){
     <li>Satelliti (${pct(C.quota_satellite,0,false)} dell'azionario, fino a ${C.parametri?C.parametri.n:"–"}): giudizi «Compra» con forza relativa almeno al ${C.parametri?C.parametri.ingresso:"–"}° percentile${C.parametri&&C.parametri.trend?", sopra la media a 200 sedute":""}${C.parametri&&C.parametri.relativo?", che battono la base a 12 mesi":""}. Al massimo due per settore (insieme entro il 10% del portafoglio), poco correlati. Una posizione già tua che passa ancora le soglie ma resta senza posto si tiene senza aumentarla.</li>
     <li>Banda di tolleranza: ${C.parametri&&C.parametri.banda?`una posizione entro ±${Math.round(C.parametri.banda*100)}% del suo peso non si tocca`:"nessuna"}; ribilanciamento ${C.parametri&&C.parametri.ribilancia>=63?"trimestrale":"mensile"}.</li>
     <li>Gli strumenti già posseduti con giudizio non negativo hanno la precedenza; un ETF obbligazionario posseduto dello stesso tipo resta al suo posto.</li>
-    <li>Solo strumenti acquistabili da un investitore retail nell'UE e adeguati al profilo.</li></ol></div>`);
+    <li>Un ETF già tuo con giudizio non negativo non si scambia con un altro sullo stesso indice.</li>
+    <li>Solo strumenti acquistabili da un investitore retail nell'UE, adeguati al profilo e non segnati come assenti da Trade Republic (<code>config/non_disponibili.json</code>): al posto di quelli assenti va un ETF sullo stesso indice o il migliore disponibile per quel ruolo.</li></ol></div>`);
   h += fold("Mercati e macro", `<div class="kpis">${D.macro.map(m => `<div class="kpi"><span>${esc(m.nome)}</span><b>${nf(m.valore, m.valore>=1000?0:2)}${m.unita==="%"?"%":""}</b><span>${m.un_anno_fa!=null?"un anno fa "+nf(m.un_anno_fa,2)+(m.unita==="%"?"%":""):""} · ${dday(m.data)}</span></div>`).join("")}</div>`);
   if (D.revisione_ai) h += fold("Revisione dell'analista AI", `<div class="card"><p class="small">${esc(D.revisione_ai.data||"")}</p><div class="ai">${esc(D.revisione_ai.testo||"")}</div></div>`);
   el.innerHTML = h;
@@ -1497,7 +1499,7 @@ function confronto(el){
     ["Rendimento 1 mese", x => pc(x.tecnico.r1m)],["Rendimento 6 mesi", x => pc(x.tecnico.r6m)],["Rendimento 12 mesi", x => pc(x.tecnico.r12m)],["Volatilità annua", x => pct(x.tecnico.vol1a,0,false)],
     ["Ribasso max 1 anno", x => pct(x.tecnico.dd_max_1a,0)],["Dal massimo", x => pct(x.tecnico.dal_massimo)],["Beta", x => nf(x.beta,2)],["P/E atteso", x => x.fondamentali.pe_fwd>0?nf(x.fondamentali.pe_fwd,1):"–"],
     ["Dividendo/cedola", x => x.rendimento_cedola!=null?nf(x.rendimento_cedola,2)+"%":"–"],["Costo annuo", x => x.fondamentali.costo_annuo!=null?nf(x.fondamentali.costo_annuo,2)+"%":"–"],
-    ["Strategia scelta", x => x.strategia?esc(x.strategia.scelta)+(x.strategia.investita_ora?" (dentro)":" (fuori)"):"–"],["Acquistabile in UE", x => x.ue?"sì":"no"]];
+    ["Strategia scelta", x => x.strategia?esc(x.strategia.scelta)+(x.strategia.investita_ora?" (dentro)":" (fuori)"):"–"],["Acquistabile in UE", x => x.ue?"sì":"no"],["Su Trade Republic", x => x.disponibile===false?"no":"non segnalato come assente"]];
   const xs = CMP.map(t => BY[t]).filter(Boolean);
   el.innerHTML = engine("Motore di confronto", "mette a confronto strumenti tra loro, con il gruppo e con il passato (collaudo storico).") + `<div class="card"><div class="cmp-sel">${CMP.map(t => `<span class="chip">${esc(t)}<b data-rm="${esc(t)}">✕</b></span>`).join("")}
     <input id="cmpadd" list="cmplist" placeholder="Aggiungi ticker (max 8)"><datalist id="cmplist">${D.strumenti.map(x => `<option value="${esc(x.t)}">${esc(x.nome)}</option>`).join("")}</datalist>
@@ -1549,7 +1551,7 @@ function metodo(el){
   el.innerHTML = `<div class="grid2"><div class="card"><h3 style="margin-top:0">Il tuo profilo</h3>
     <div class="mgrid"><div>Obiettivo<b>${esc(p.obiettivo)}</b></div><div>Orizzonte<b>${p.orizzonte_anni} anni</b></div><div>Rischio<b>${esc(p.rischio)}</b></div><div>Peso massimo per posizione<b>${pct(p.max_peso_posizione,0,false)}</b></div></div>
     <p class="small"><b>Allocazione obiettivo</b>: ${Object.entries(A).map(([k,v]) => `<span class="chip">${esc(k)} ${nf(v,0)}%</span>`).join("")}</p>
-    <p class="small expl">Si cambia in <code>config/profilo.json</code> nel repository privato dello stato: <code>obiettivo</code> (crescita, reddito, bilanciato, preservazione), <code>orizzonte_anni</code>, <code>rischio</code> (basso, medio, alto), <code>max_peso_posizione</code>, <code>esclusioni</code>, <code>capitale_eur</code>, <code>numero_strumenti_max</code>, <code>importo_minimo_eur</code>, <code>quota_satellite</code>, <code>tattica_regime</code> e, facoltativa, <code>allocazione_obiettivo</code>.</p></div>
+    <p class="small expl">Si cambia in <code>config/profilo.json</code> nel repository privato dello stato: <code>obiettivo</code> (crescita, reddito, bilanciato, preservazione), <code>orizzonte_anni</code>, <code>rischio</code> (basso, medio, alto), <code>max_peso_posizione</code>, <code>esclusioni</code>, <code>capitale_eur</code>, <code>numero_strumenti_max</code>, <code>importo_minimo_eur</code>, <code>quota_satellite</code>, <code>tattica_regime</code> e, facoltativa, <code>allocazione_obiettivo</code>. Gli strumenti che Trade Republic non offre si elencano per ISIN in <code>config/non_disponibili.json</code>.</p></div>
     <div class="card"><h3 style="margin-top:0">I motori, uno dopo l'altro</h3><p class="small expl">Ogni motore riceve solo l'uscita del precedente: la ricerca non dà giudizi, l'analisi misura, la decisione giudica il singolo strumento, il consulente costruisce il portafoglio.</p><ol class="small" style="padding-left:18px">
       <li><b>Ricerca</b> (scheda «Mercati», in alto): prezzi giornalieri a 5 anni, multipli, bilanci, calendari di trimestrali e dividendi, giudizi degli analisti (Yahoo Finance), tassi, spread e volatilità (FRED), notizie da 16 fonti; temi, stagionalità, movimenti.</li>
       <li><b>Analisi</b> (scheda «Mercati», «Tutti gli strumenti»): trend, momentum, volatilità, ribassi, RSI, beta e forza rispetto al benchmark; per le azioni valutazione, qualità, crescita e consenso in percentili; tono delle notizie.</li>

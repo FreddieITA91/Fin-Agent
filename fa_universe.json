@@ -9,6 +9,11 @@
   "EURSEK=X",
   "EURGBP=X"
  ],
+ "stesso_indice": [
+  {"indice": "Bloomberg Commodity", "isin": ["IE00BD6FTQ80", "IE00BF4J0300"]},
+  {"indice": "MSCI World Salute", "isin": ["IE00BM67HK77", "IE00BYTRRB94"]},
+  {"indice": "Governativi euro 1-3 anni (iShares)", "isin": ["IE00B14X4Q57", "IE00B3VTMJ91"]}
+ ],
  "strumenti": [
   {
    "t": "ACWI",

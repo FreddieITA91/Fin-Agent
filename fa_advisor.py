@@ -513,7 +513,10 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
        «Compra» del motore decisionale, con prezzo nella fascia di acquisto, al massimo due per settore (entro il 10% del portafoglio) e poco
        correlati tra loro e con la base;
     4. gli strumenti già in portafoglio hanno la precedenza a parità di merito (meno costi e meno tasse);
-    5. tutto il resto rimane in osservazione: serve per ricerca, confronto e verifica storica.
+    5. ciò che il broker non offre (config/non_disponibili.json) non si compra: al suo posto va un ETF sullo stesso
+       indice, meglio se già in portafoglio, altrimenti il migliore disponibile per quel ruolo;
+    6. un ETF in portafoglio con giudizio non negativo non si cambia con un altro sullo stesso indice;
+    7. tutto il resto rimane in osservazione: serve per ricerca, confronto e verifica storica.
     """
     held = {p["t"]: p for p in (port or {}).get("posizioni", [])}
     capital = profile.get("capitale_eur") or (port or {}).get("totale") or 10000.0
@@ -575,8 +578,36 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
             bonus = 12 if x["giudizio"] in ("Accumula", "Mantieni", "Alleggerisci") else 0
         return x["punteggio"] + bonus
     picks, discarded = [], []
+    sostituzioni = {}  # {ticker scelto: perché è stato scelto al posto di un altro}
+    comprabile = lambda x: x.get("disponibile", True)
+
+    def risolvi(ordered):
+        """Applica disponibilità e gemelli a una lista già ordinata per merito: toglie ciò che il broker non offre
+        (salvo ciò che si possiede già) e mette al suo posto, nella stessa posizione, un ETF sullo stesso indice."""
+        out = []
+        for x in ordered:
+            y = x
+            if x["t"] not in held:
+                gem = [g for g in ordered if x.get("indice") and g is not x and g.get("indice") == x["indice"]]
+                y = next((g for g in gem if g["t"] in held and g["giudizio"] in ("Compra", "Accumula", "Mantieni")), None)
+                if y is None and comprabile(x):
+                    y = x
+                elif y is None:
+                    y = next((g for g in gem if comprabile(g) and g["giudizio"] not in ("Vendi", "Evita", "Non adatto", "Alleggerisci")), None)
+                if y is not x:
+                    why = f"stesso indice di {y['t']}, già in portafoglio: cambiarlo costerebbe senza vantaggio" if y and comprabile(x) else (
+                        "non disponibile su Trade Republic" + (f"; al suo posto {y['t']}, sullo stesso indice" if y else ""))
+                    discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=why))
+                    if y and y not in out:
+                        sostituzioni.setdefault(y["t"], f"scelto al posto di {x['t']} (stesso indice, " + (
+                            "già in portafoglio)" if comprabile(x) else "non disponibile su Trade Republic)"))
+            if y is not None and y not in out:
+                out.append(y)
+        return out
 
     def pick(x, role, weight, why):
+        if x["t"] in sostituzioni:
+            why += "; " + sostituzioni[x["t"]]
         picks.append(dict(t=x["t"], nome=x["nome"], ruolo=role, macro=MACRO.get(x["classe"]), peso=weight, motivo=why,
                           giudizio=x["giudizio"], punteggio=x["punteggio"], classe=x["classe"], area=x["area"],
                           settore=x["settore"], valuta=x["valuta"], prezzo=x["prezzo"], fascia=x.get("fascia_acquisto"),
@@ -595,9 +626,11 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
     bond_w = tgt.get("Obbligazioni", 0) / 100
     eq_w = tgt.get("Azioni", 0) / 100
     cash_left = 0.0
+    for k in ("Liquidità e monetario", "Materie prime e oro"):
+        by_macro[k] = risolvi(sorted(by_macro.get(k, []), key=lambda x: -rank(x)))
     # liquidità
     if liq_w >= 0.03 and by_macro.get("Liquidità e monetario"):
-        x = max(by_macro["Liquidità e monetario"], key=rank)
+        x = by_macro["Liquidità e monetario"][0]
         pick(x, "Liquidità", liq_w, "rende il tasso a breve dell'euro con rischio minimo; riserva per gli acquisti a rate")
         used += 1
         drop_held(by_macro["Liquidità e monetario"], x, "per la liquidità basta un solo strumento")
@@ -605,7 +638,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         cash_left += liq_w
     # oro e materie prime
     if gold_w >= 0.03 and by_macro.get("Materie prime e oro") and used < n_max - 2:
-        x = max(by_macro["Materie prime e oro"], key=rank)
+        x = by_macro["Materie prime e oro"][0]
         pick(x, "Oro e materie prime", gold_w, "diversifica rispetto ad azioni e obbligazioni nelle fasi di stress")
         used += 1
         drop_held(by_macro["Materie prime e oro"], x, "per oro e materie prime il modello tiene un solo strumento")
@@ -613,7 +646,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         eq_w += gold_w if gold_w and not by_macro.get("Materie prime e oro") else 0
         cash_left += gold_w if by_macro.get("Materie prime e oro") else 0
     # obbligazioni
-    if bond_w > 0 and by_macro.get("Obbligazioni"):
+    if bond_w > 0 and any(comprabile(x) or x["t"] in held for x in by_macro.get("Obbligazioni", [])):
         k_t, mode = par["obbligazioni"]
         bs = sorted(by_macro["Obbligazioni"], key=lambda x: -(rank(x) + (5 if x["giudizio"] in ("Compra", "Accumula") else 0)))
         if mode == "fisso":  # la taratura preferisce obbligazioni ampie e stabili alla scelta per forza
@@ -624,6 +657,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
             kept = [x for x in bs if x["t"] in held and x["gruppo"] in groups and x["giudizio"] in ("Compra", "Accumula", "Mantieni")]
             fixed = kept + [x for x in fixed if x["gruppo"] not in {k["gruppo"] for k in kept}]
             bs = fixed + [x for x in bs if x not in fixed] if fixed else bs
+        bs = risolvi(bs)
         k = 2 if k_t == 2 and bond_w >= 0.15 and n_max - used >= 4 else 1
         first = bs[0]
         chosen = [first]
@@ -650,7 +684,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
     sats = []
     sat_vs = []
     frozen = []
-    if core_c and eq_w > 0:
+    if any(comprabile(x) or x["t"] in held for x in core_c) and eq_w > 0:
         best = max(x["punteggio"] for x in core_c)
         cost = lambda x: ((x["fondamentali"] or {}).get("costo_annuo") or 0.5, -((x["fondamentali"] or {}).get("patrimonio") or 0))
         pool = sorted([x for x in core_c if x["punteggio"] >= best - 8], key=lambda x: (x["t"] not in held, cost(x)))
@@ -659,6 +693,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         kept = sorted([x for x in core_c if x["t"] in uscenti and x["giudizio"] not in ("Vendi", "Evita", "Non adatto")],
                       key=lambda x: (x["t"] not in held, cost(x)))
         pool = kept + [x for x in pool if x not in kept]
+        pool = risolvi(pool + sorted([x for x in core_c if x not in pool], key=cost))
         core = [pool[0]]
         max_div = profile.get("max_peso_fondo_diversificato", 0.5)
         # satelliti
@@ -688,7 +723,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         margin = profile.get("margine_conferma")
         margin = math.inf if margin is None else float(margin)
         merit = lambda x: rank(x) + (margin if x["t"] in uscenti else 0)
-        sat_pool = sorted([x for x in eq if eligible(x)], key=lambda x: (-merit(x), -rank(x)))
+        sat_pool = risolvi(sorted([x for x in eq if eligible(x)], key=lambda x: (-merit(x), -rank(x))))
         for x in eq:  # per le posizioni attuali escluse, il motivo esplicito
             if x["t"] not in held or x in sat_pool or x in core_c:
                 continue
@@ -751,7 +786,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         split_min = float(profile.get("soglia_due_basi_eur") or 0)
         if core_w > max_div and eq_slots - len(sats) >= 2 and capital >= split_min:
             issuer = core[0]["nome"].split()[0]
-            other = next((x for x in pool[1:] + sorted(core_c, key=cost) if x["nome"].split()[0] != issuer), None)
+            other = next((x for x in pool[1:] if x["nome"].split()[0] != issuer), None)
             if other:
                 core.append(other)
         for i, x in enumerate(core):
@@ -797,6 +832,9 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
                 p["azione"] += " in 3 tranche mensili"
         else:
             p["azione"] = "Ridurre"
+        if diff > 0 and not (meta.get(p["t"]) or {}).get("disponibile", True):  # si possiede ma il broker non lo vende più
+            p["azione"] = "Mantenere"
+            p["motivo"] += "; non più acquistabile su Trade Republic: si tiene senza aumentarlo"
     out_model = []
     frozen_ts = {x["t"] for x in frozen}
     for t, h in held.items():

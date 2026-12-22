@@ -127,6 +127,13 @@ perdita. Il grafico parte dal primo giorno con almeno 1.000 € nel conto. Accan
 versato, rendimento annuo ponderato per i versamenti e costi pagati. Il fascicolo del consiglio riceve lo stesso
 riepilogo in `risultato_reale`.
 
+### Checkpoint
+`fa_checkpoint.py` alimenta la scheda «Checkpoint»: data della prossima revisione, tre domande (obiettivo, quando servono i
+soldi, perdita sopportabile), checkpoint già fatti e simulazione di una quota di azioni diversa. Si configura in
+`config/checkpoint.json` nello stato (`prossimo`, `frequenza_mesi`, `simula_azioni`, `storico`); senza file la scheda non
+compare. La simulazione rifà il piano con le stesse regole cambiando solo la quota: non modifica profilo né modello.
+`fa_storia_lunga.json` contiene i risultati dello studio dal 1993, che non si ricalcola a ogni ciclo.
+
 ### Educazione finanziaria
 `fa_educazione.py` legge una volta a settimana i feed di `studi/fonti_educazione.json` (tutti gli episodi di The Bull
 e di Educati e Finanziati, gli ultimi e quelli sui temi del motore per gli altri) e scrive

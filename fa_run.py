@@ -203,6 +203,13 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                  (port or {}).get("posizioni", [])):
         for x in coll:
             x["isin"] = isin(x["t"])
+    try:  # checkpoint: data della prossima revisione e simulazione di una quota di azioni diversa (nulla viene applicato)
+        import fa_checkpoint
+        checkpoint = fa_checkpoint.build(
+            load_json(state / "config" / "checkpoint.json", None), now.date(), target,
+            lambda al: Adv.build(results, series, meta, dict(profile), al, reg, port, now.date(), uscenti=uscenti), advice, port, meta)
+    except Exception as exc:  # noqa: BLE001 — anche un file scritto a mano con un errore non deve fermare il ciclo
+        checkpoint = dict(errori=[f"{type(exc).__name__}: {exc}"[:200]])
     timing["consulente"] = time.time() - tc
 
     news_since = novita(state / "storico" / "ultimo_ciclo.json", now.date().isoformat(), advice, results, reg, now.isoformat()[:19])
@@ -261,7 +268,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     data = dict(
         versione=VERSION, generato=now.isoformat(), durata_s=round(time.time() - t0, 1),
         profilo=profile, allocazione_obiettivo=target, regime=reg, macro=macro_view, strumenti=results,
-        grafici=chart, andamenti=spark, portafoglio=port, scanner=scanner, consulente=advice, allerte=alerts, novita=news_since, studio_attivo=load_json(ROOT / "fa_studio_attivo.json", None), repo_stato=os.environ.get("FA_STATE_REPOSITORY") or None,
+        grafici=chart, andamenti=spark, portafoglio=port, scanner=scanner, consulente=advice, checkpoint=checkpoint, allerte=alerts, novita=news_since, studio_attivo=load_json(ROOT / "fa_studio_attivo.json", None), repo_stato=os.environ.get("FA_STATE_REPOSITORY") or None,
         taratura=load_tuning(profile.get("rischio", "medio"), Adv.TUNING_PATH),
         motori={k: round(v, 1) for k, v in timing.items()},
         notizie=[dict(titolo=n["titolo"], url=n["url"], fonte=n["fonte"], data=n["data"], tickers=n.get("tickers", []))

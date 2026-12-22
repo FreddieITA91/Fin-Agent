@@ -205,9 +205,11 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
             x["isin"] = isin(x["t"])
     try:  # checkpoint: data della prossima revisione e simulazione di una quota di azioni diversa (nulla viene applicato)
         import fa_checkpoint
+        cfg_ck = load_json(state / "config" / "checkpoint.json", None)
+        prova = profile if not cfg_ck or fa_checkpoint.controlla(cfg_ck) else fa_checkpoint.profilo_di_prova(profile, cfg_ck.get("simula_profilo"))
         checkpoint = fa_checkpoint.build(
-            load_json(state / "config" / "checkpoint.json", None), now.date(), target,
-            lambda al: Adv.build(results, series, meta, dict(profile), al, reg, port, now.date(), uscenti=uscenti), advice, port, meta)
+            cfg_ck, now.date(), target,
+            lambda al: Adv.build(results, series, meta, dict(prova), al, reg, port, now.date(), uscenti=uscenti), advice, port, meta)
     except Exception as exc:  # noqa: BLE001 — anche un file scritto a mano con un errore non deve fermare il ciclo
         checkpoint = dict(errori=[f"{type(exc).__name__}: {exc}"[:200]])
     timing["consulente"] = time.time() - tc

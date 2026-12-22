@@ -422,6 +422,93 @@ class Advisor(unittest.TestCase):
                              dict(posizioni=held, liquidita=8500.0, totale=10000.0), date(2026, 12, 16))
         self.assertNotEqual(next(o for o in out["fuori_modello"] if o["t"] == "FIN")["azione"], "Tenere senza aumentare")
 
+    def _gemello(self, t, base, held=False, **kw):
+        """Aggiunge allo scenario un ETF sullo stesso indice di `base`."""
+        x = dict(next(r for r in self.results if r["t"] == base), t=t, nome=t, **kw)
+        self.results.append(x)
+        self.series[t], self.meta[t] = self.series[base], dict(self.meta[base], t=t, nome=t)
+        return x
+
+    def _ruolo(self, ruolo, posizioni=()):
+        prof = dict(self.adv.DEFAULT_PROFILE, forza_ingresso=60, numero_satelliti=5, quota_satellite=0.3, capitale_eur=60000)
+        port = dict(posizioni=list(posizioni), liquidita=50000.0, totale=60000.0) if posizioni else None
+        out = self.adv.build(self.results, self.series, self.meta, prof, self.adv.target_allocation(prof), dict(etichetta="Neutrale"),
+                             port, date(2026, 12, 22))
+        return out, [p["t"] for p in out["portafoglio"] if p["ruolo"] == ruolo]
+
+    def _segna(self, *ts, indice=None):
+        for x in self.results:
+            if x["t"] in ts:
+                x.update(dict(indice=indice) if indice else dict(disponibile=False))
+                self.meta[x["t"]].update(dict(indice=indice) if indice else dict(disponibile=False))
+
+    def test_non_disponibile_sostituito(self):
+        self._gemello("GOLD2", "GOLD", punteggio=60, giudizio="Osserva")       # stesso indice, punteggio più basso
+        self._gemello("SILVER", "GOLD", punteggio=68)
+        self._segna("GOLD", "GOLD2", indice="Oro")
+        self.assertEqual(self._ruolo("Oro e materie prime")[1], ["GOLD"])
+        self._segna("GOLD")
+        out, ts = self._ruolo("Oro e materie prime")
+        self.assertEqual(ts, ["GOLD2"])                                        # prima il gemello, poi il merito
+        self.assertIn("al suo posto GOLD2", next(d["motivo"] for d in out["scartati"] if d["t"] == "GOLD"))
+        self.assertIn("al posto di GOLD", next(p["motivo"] for p in out["portafoglio"] if p["t"] == "GOLD2"))
+        self._segna("GOLD2")
+        self.assertEqual(self._ruolo("Oro e materie prime")[1], ["SILVER"])    # senza gemelli, il migliore del ruolo
+        self._segna("SILVER")
+        out, ts = self._ruolo("Oro e materie prime")
+        self.assertEqual(ts, [])
+        self.assertAlmostEqual(sum(p["peso"] for p in out["portafoglio"]), 1.0, places=2)
+
+    def test_non_disponibile_in_ogni_ruolo(self):
+        via = ("CORE1", "BOND1", "TECH1")
+        prima = {p["t"] for p in self._ruolo("Satellite")[0]["portafoglio"]}
+        self.assertTrue(set(via) <= prima, prima)
+        self._segna(*via)
+        out, base = self._ruolo("Base azionaria")
+        self.assertEqual(base, ["CORE2"])
+        self.assertFalse(set(via) & {p["t"] for p in out["portafoglio"]})
+        self._segna("CORE2", "BOND2", "MM")                                    # ruoli interi senza strumenti: nessun errore
+        out, base = self._ruolo("Base azionaria")
+        self.assertEqual(base, [])
+
+    def test_gemello_in_portafoglio_non_si_scambia(self):
+        # lo sfidante supera anche i 12 punti di precedenza di chi è in portafoglio
+        mio = self._gemello("GOLD2", "GOLD", punteggio=70, giudizio="Accumula")
+        next(x for x in self.results if x["t"] == "GOLD")["punteggio"] = 90
+        pos = [dict(t="GOLD2", nome="GOLD2", macro="Materie prime e oro", settore="", valore=3000.0, peso=0.05, costo=2900.0)]
+        self.assertEqual(self._ruolo("Oro e materie prime", pos)[1], ["GOLD"])  # indici diversi: conta il merito
+        self._segna("GOLD", "GOLD2", indice="Oro")
+        out, ts = self._ruolo("Oro e materie prime", pos)
+        self.assertEqual(ts, ["GOLD2"])
+        self.assertFalse({"GOLD", "GOLD2"} & {o["t"] for f in out["piano"]["fasi"] for o in f["ordini"]})
+        mio["giudizio"] = "Vendi"                                              # giudizio negativo: la protezione cade
+        self.assertEqual(self._ruolo("Oro e materie prime", pos)[1], ["GOLD"])
+
+    def test_posseduto_non_piu_acquistabile(self):
+        next(x for x in self.results if x["t"] == "GOLD")["giudizio"] = "Accumula"
+        self._segna("GOLD")
+        pos = [dict(t="GOLD", nome="GOLD", macro="Materie prime e oro", settore="", valore=500.0, peso=0.01, costo=400.0)]
+        out, ts = self._ruolo("Oro e materie prime", pos)
+        self.assertEqual(ts, ["GOLD"])
+        self.assertEqual(next(p["azione"] for p in out["portafoglio"] if p["t"] == "GOLD"), "Mantenere")
+        self.assertNotIn("GOLD", {o["t"] for f in out["piano"]["fasi"] for o in f["ordini"]})
+
+    def test_elenco_non_disponibili(self):
+        import fa_decision as D
+        import fa_run as R
+        uni = json.loads((Path(R.__file__).parent / "fa_universe.json").read_text(encoding="utf-8"))
+        meta = {s["t"]: dict(s) for s in uni["strumenti"]}
+        meta["CMOE.MI"] = dict(t="CMOE.MI", isin="IE00BF4J0300")               # strumento fuori universo
+        ignote = R.segna_disponibilita(meta, uni["stesso_indice"], {"strumenti": [dict(isin=" ie00bd6ftq80 "), "SGLD.MI", "XX0000000000"]})
+        self.assertEqual(ignote, ["XX0000000000"])
+        self.assertEqual({t for t, m in meta.items() if m.get("disponibile") is False}, {"CMOD.MI", "SGLD.MI"})
+        self.assertEqual(meta["CMOD.MI"]["indice"], meta["CMOE.MI"]["indice"])
+        self.assertEqual(R.segna_disponibilita(meta, [], {}), [])
+        self.assertEqual(D.decide(80, False, None, 0.1, 90, False)[0], "Compra")
+        g, why = D.decide(80, False, None, 0.1, 90, False, disponibile=False)
+        self.assertEqual(g, "Osserva")
+        self.assertIn("Trade Republic", why)
+
     def test_buy_range(self):
         tm = dict(prezzo=100.0, vol60=0.2, vol1a=0.2, sma50=95.0)
         lv = dict(invalidazione=92.0, obiettivo=115.0, obiettivo_analisti=None)

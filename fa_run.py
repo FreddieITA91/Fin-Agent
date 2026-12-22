@@ -39,6 +39,29 @@ def load_json(path, default):
         return default
 
 
+def segna_disponibilita(meta, gruppi, elenco):
+    """Segna in meta gli strumenti che il broker non offre («disponibile»: False) e l'indice seguito dagli ETF gemelli.
+    elenco: contenuto di config/non_disponibili.json, {"strumenti": [...]} oppure direttamente la lista; ogni voce è un
+    ISIN o un ticker, da solo o come {"isin": ..., "ticker": ..., "nota": ...}. Restituisce le voci non riconosciute."""
+    norm = lambda v: str(v or "").strip().upper()
+    for g in gruppi or []:
+        codici = {norm(i) for i in g["isin"]}
+        for m in meta.values():
+            if norm(m.get("isin")) in codici:
+                m["indice"] = g["indice"]
+    voci = elenco.get("strumenti") if isinstance(elenco, dict) else elenco
+    ignote = []
+    for v in voci or []:
+        codici = {norm(v.get("isin")), norm(v.get("ticker"))} if isinstance(v, dict) else {norm(v)}
+        codici.discard("")
+        trovati = [m for t, m in meta.items() if codici & {norm(t), norm(m.get("isin"))}]
+        for m in trovati:
+            m["disponibile"] = False
+        if codici and not trovati:
+            ignote.append("/".join(sorted(codici)))
+    return ignote
+
+
 def pct(x, d=1):
     return f"{x * 100:+.{d}f}%" if x is not None else "n.d."
 
@@ -79,6 +102,12 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     for p in portfolio.get("posizioni", []):  # l'ISIN dell'estratto conto prevale
         if p.get("isin"):
             meta[p["ticker"]]["isin"] = p["isin"]
+    try:
+        ignote = segna_disponibilita(meta, uni.get("stesso_indice"), load_json(state / "config" / "non_disponibili.json", {}))
+        avviso_nd = f"non trovati nell'universo: {', '.join(ignote)}" if ignote else None
+    except ValueError as exc:  # file scritto a mano: un errore di sintassi non deve fermare il ciclo, ma va mostrato
+        segna_disponibilita(meta, uni.get("stesso_indice"), [])
+        avviso_nd = f"file non leggibile, elenco ignorato: {exc}"
     if not profile["_minusvalenze"]:  # zainetto ricostruito dalle vendite del CSV delle operazioni
         import fa_fisco
         car = load_json(state / "config" / "carico.json", {}) or {}
@@ -121,6 +150,8 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
 
     timing = {"ricerca": t_research}
     gaps = dict(snap.get("gap", {}))
+    if avviso_nd:
+        gaps["config/non_disponibili.json"] = avviso_nd
 
     # ------------------------------------------------ 2. analisi: solo misure
     tc = time.time()

@@ -49,6 +49,14 @@ Il ticker è quello di Yahoo Finance (`.MI` Borsa Italiana, `.DE` Xetra, `.PA` P
 
 `config/profilo.json`: `obiettivo` (crescita, reddito, bilanciato, preservazione), `orizzonte_anni`, `rischio` (basso, medio, alto), `max_peso_posizione`, `max_peso_fondo_diversificato`, `esclusioni` (ticker o classi); per il consulente `capitale_eur` (altrimenti il valore del portafoglio, o 10.000 € di esempio), `numero_strumenti_max`, `importo_minimo_eur` (1000), `commissione_eur` (1, costo per ordine), `quota_satellite`, `numero_satelliti`, `forza_ingresso`, `forza_uscita`, `filtro_trend`, `tattica_punti` (se assenti valgono i valori tarati dallo stress test per il livello di rischio), `tattica_regime` (true/false); facoltativa, `allocazione_obiettivo` (es. `{"Azioni": 60, "Obbligazioni": 30, "Liquidità e monetario": 5, "Materie prime e oro": 5}`).
 
+`config/non_disponibili.json` (facoltativo): gli strumenti che Trade Republic non offre, per ISIN o ticker. L'elenco si tiene a mano: se cercando l'ISIN nell'app non compare, si aggiunge qui.
+
+```json
+{"strumenti": [{"isin": "IE00BD6FTQ80", "nota": "non trovato nell'app il 22/12/2026"}]}
+```
+
+Uno strumento in elenco resta in osservazione ma non riceve mai «Compra» e non entra nel modello. Al suo posto va un ETF sullo stesso indice (gruppi in `stesso_indice` di `fa_universe.json`), meglio se già in portafoglio, altrimenti il migliore disponibile per quel ruolo. Se lo si possiede già, si tiene senza aumentarlo. Un ETF in portafoglio con giudizio non negativo non viene mai scambiato con un altro sullo stesso indice, anche se entrambi sono disponibili. Voci non riconosciute ed errori di sintassi compaiono tra i dati mancanti della pagina. La taratura a ritroso (`fa_backtest.py`) non usa questo elenco.
+
 ## Uso locale
 
 ```

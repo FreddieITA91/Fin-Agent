@@ -70,7 +70,7 @@ def profile_fit(profile, inst, tm, yld):
 
 # ------------------------------------------------------------- giudizio
 
-def decide(score, held, weight, max_w, fit, signal_out, eu=True, eu_alt=None):
+def decide(score, held, weight, max_w, fit, signal_out, eu=True, eu_alt=None, disponibile=True):
     """Restituisce (giudizio, motivo). Le soglie sono fisse e dichiarate nella pagina."""
     if held:
         if fit < 25:
@@ -91,6 +91,8 @@ def decide(score, held, weight, max_w, fit, signal_out, eu=True, eu_alt=None):
         if not eu:
             alt = f"; equivalente acquistabile: {eu_alt}" if eu_alt else ""
             return "Osserva", f"punteggio {score:.0f}, ETF USA non acquistabile da investitore retail UE{alt}"
+        if not disponibile:
+            return "Osserva", f"punteggio {score:.0f}, ma non disponibile su Trade Republic"
         return "Compra", f"punteggio {score:.0f}"
     if score >= 54:
         return "Osserva", f"punteggio {score:.0f}: interessante ma sotto la soglia di acquisto (66)"
@@ -259,7 +261,7 @@ def run(rows, comp, meta, profile, held, port_weights):
         w = port_weights.get(t)
         max_w = profile.get("max_peso_fondo_diversificato", 0.5) if m.get("diversificato") else profile.get("max_peso_posizione", 0.1)
         dec, why = decide(score, t in held, w, max_w, fit, bool(strat and not strat["investita_ora"]),
-                          m.get("ue", True), m.get("equivalente_ue"))
+                          m.get("ue", True), m.get("equivalente_ue"), m.get("disponibile", True))
         analyst = f.get("targetMeanPrice") if (f.get("numberOfAnalystOpinions") or 0) >= 3 else None
         lv = levels(tm, analyst, cal)
         lv["obiettivo_analisti"] = analyst
@@ -277,6 +279,7 @@ def run(rows, comp, meta, profile, held, port_weights):
         results.append(dict(
             t=t, nome=m["nome"], classe=m["classe"], gruppo=m["gruppo"], area=m.get("area", ""), settore=m.get("settore", ""),
             ue=m.get("ue", True), equivalente_ue=m.get("equivalente_ue"), diversificato=bool(m.get("diversificato")),
+            disponibile=m.get("disponibile", True), indice=m.get("indice"),
             in_portafoglio=t in held, peso=w, valuta=r["valuta"], prezzo=r["prezzo"], seduta=r["seduta"],
             giudizio=dec, motivo=why, punteggio=round(score, 1), forza_relativa=round(forza, 1), rango_forza=c.get("rango_forza"),
             opportunita=round(opp, 1), salute=round(health, 1), salute_etichetta=label_health(health),
@@ -296,7 +299,7 @@ def run(rows, comp, meta, profile, held, port_weights):
         xs.sort(key=lambda x: -x["punteggio"])
         for i, x in enumerate(xs):
             x["rango_gruppo"] = f"{i + 1}/{len(xs)}"
-            alt = next((y for y in xs if y["t"] != x["t"] and y["ue"] and y["punteggio"] > x["punteggio"] + 5
+            alt = next((y for y in xs if y["t"] != x["t"] and y["ue"] and y["disponibile"] and y["punteggio"] > x["punteggio"] + 5
                         and y["adeguatezza"] >= 50), None)
             x["alternativa"] = dict(t=alt["t"], nome=alt["nome"], punteggio=alt["punteggio"], giudizio=alt["giudizio"]) if alt else None
     results.sort(key=lambda x: -x["punteggio"])

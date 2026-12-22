@@ -134,6 +134,10 @@ soldi, perdita sopportabile), checkpoint già fatti e simulazione di una quota d
 compare. La simulazione rifà il piano con le stesse regole cambiando solo la quota: non modifica profilo né modello.
 `fa_storia_lunga.json` contiene i risultati dello studio dal 1993, che non si ricalcola a ogni ciclo.
 
+Per applicare una quota diversa da quella dell'obiettivo si scrive `allocazione_obiettivo` in `config/profilo.json`: la
+seguono consulente, confronto con il passivo, taratura e verifica (per il livello di rischio del profilo). La banda di
+tolleranza può però lasciare ferma la base azionaria: `riallinea_base_fino_al` (data) la sospende per la sola base fino a quel giorno.
+
 ### Educazione finanziaria
 `fa_educazione.py` legge una volta a settimana i feed di `studi/fonti_educazione.json` (tutti gli episodi di The Bull
 e di Educati e Finanziati, gli ultimi e quelli sui temi del motore per gli altri) e scrive

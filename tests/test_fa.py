@@ -331,6 +331,32 @@ class Advisor(unittest.TestCase):
         self.assertLess(out["giorni"], 0)
         self.assertIn("dati mancanti", out["simulazione_errore"])   # data e domande restano visibili
 
+    def test_riallineo_base_a_scadenza(self):
+        from datetime import date
+        port = dict(totale=20000, liquidita=0, posizioni=[dict(t="CORE1", nome="CORE1", valore=14500, costo=12000, peso=0.72, macro="Azioni", settore="")])
+        par = dict(satelliti=0.2, n=4, ingresso=60, uscita=None, trend=True, ribilancia=63, tattica=0, obbligazioni=[1, "forza"], banda=0.5)
+        al = {"Azioni": 70, "Obbligazioni": 20, "Liquidità e monetario": 5, "Materie prime e oro": 5}
+
+        def base(oggi, **k):
+            prof = dict(self.adv.DEFAULT_PROFILE, capitale_eur=20000, parametri_attivi=par, allocazione_obiettivo=al, **k)
+            out = self.adv.build(self.results, self.series, self.meta, prof, self.adv.target_allocation(prof), dict(etichetta="Neutrale"), port, oggi)
+            return next(p for p in out["portafoglio"] if p["t"] == "CORE1"), out
+        self.assertEqual(base(date(2027, 1, 10))[0]["azione"], "Mantenere")   # dentro la banda
+        p, out = base(date(2027, 1, 10), riallinea_base_fino_al="2027-04-30")
+        self.assertEqual(p["azione"], "Ridurre")
+        self.assertTrue(any(o["t"] == "CORE1" and o["tipo"] == "vendita" for f in out["piano"]["fasi"] for o in f["ordini"]))
+        self.assertEqual(base(date(2027, 5, 1), riallinea_base_fino_al="2027-04-30")[0]["azione"], "Mantenere")   # scaduto
+        self.assertFalse(self.adv.riallineo_attivo(dict(riallinea_base_fino_al="presto"), date(2027, 1, 1)))
+
+    def test_backtest_usa_allocazione_del_profilo(self):
+        try:
+            import fa_backtest as B
+        except ImportError:
+            self.skipTest("numpy non disponibile")
+        al = {"Azioni": 70, "Obbligazioni": 20, "Liquidità e monetario": 5, "Materie prime e oro": 5}
+        self.assertEqual(B.target("medio", "crescita", al), dict(az=0.7, ob=0.2, mm=0.05, oro=0.05))
+        self.assertEqual(B.target("medio", "crescita")["az"], 0.8)
+
     def test_small_capital_means_fewer_instruments(self):
         small = self.build(capitale_eur=4000)
         big = self.build(capitale_eur=60000)

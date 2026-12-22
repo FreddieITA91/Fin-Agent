@@ -74,6 +74,16 @@ def tuned_params(profile, path=None):
 
 
 
+def riallineo_attivo(profile, today) -> bool:
+    """Passaggio a una nuova allocazione: fino alla data «riallinea_base_fino_al» del profilo la base azionaria va portata
+    al suo peso anche se è dentro la banda di tolleranza. Dopo la data (o senza) vale la regola normale."""
+    from datetime import date
+    try:
+        return (today or date.today()) <= date.fromisoformat(str(profile.get("riallinea_base_fino_al")))
+    except ValueError:
+        return False
+
+
 def target_allocation(profile):
     if profile.get("allocazione_obiettivo"):
         a = {k: float(v) for k, v in profile["allocazione_obiettivo"].items()}
@@ -821,7 +831,8 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         p["attuale"] = round(cur, 2)
         diff = p["importo"] - cur
         p["differenza"] = round(diff, 2)
-        if abs(diff) < max(min_amt * 0.25, 0.02 * p["importo"]) or (cur and abs(diff) <= par.get("banda", 0) * p["importo"]):
+        banda = 0 if p["ruolo"] == "Base azionaria" and riallineo_attivo(profile, today) else par.get("banda", 0)
+        if abs(diff) < max(min_amt * 0.25, 0.02 * p["importo"]) or (cur and abs(diff) <= banda * p["importo"]):
             p["azione"] = "Mantenere"
         elif diff > 0:
             f = p["fascia"]

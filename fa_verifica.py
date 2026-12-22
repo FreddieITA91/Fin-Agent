@@ -127,13 +127,14 @@ def quattro_prove(mk, pp, pp_etf, P, tgt, m_test, costo=COSTO_BASE, blocchi=(BLO
 
 def run(cache: Path, profile: Path | None, out: Path):
     t0 = time.time()
-    obiettivo, attivi = "crescita", None
+    obiettivo, attivi, propria = "crescita", None, None
     if profile and profile.exists():
         prof = json.loads(profile.read_text(encoding="utf-8"))
         obiettivo = prof.get("obiettivo") or obiettivo
         attivi = prof.get("parametri_attivi")
+        propria = prof.get("allocazione_obiettivo")
     data, mk, pp, pp_etf = prepara(cache)
-    tgt = B.target("medio", obiettivo)
+    tgt = B.target("medio", obiettivo, propria)
     base = dict(B.PASSIVE, satelliti=0.2, n=8, ingresso=60, uscita=None, trend=True, ribilancia=63, tattica=0,
                 obbligazioni=(2, "forza"), banda=0.5, relativo=False)
     if attivi:

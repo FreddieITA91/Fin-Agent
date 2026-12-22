@@ -720,6 +720,37 @@ proposte:
         self.assertAlmostEqual(s["compensazione"]["risparmio_potenziale"], 150 * 0.26)
         self.assertAlmostEqual(s["totali"]["imposta_latente"], (200 + 500) * 0.26)
 
+    def test_posizioni_dal_csv(self):
+        import csv, fa_movimenti as M, tempfile
+        campi = ["date", "category", "type", "asset_class", "name", "symbol", "shares", "price", "amount", "fee", "tax"]
+        R = lambda *v: dict(zip(campi, v))
+        storia = [R("2026-01-05", "CASH", "CUSTOMER_INBOUND", "", "", "", "", "", "1000", "", ""),
+                  R("2026-01-06", "TRADING", "BUY", "STOCK", "Alfa", "IT0000000001", "10", "50", "-500", "-1", ""),
+                  R("2026-03-10", "TRADING", "SELL", "STOCK", "Alfa", "IT0000000001", "-4", "60", "240", "-1", "")]
+        nuovo = storia + [R("2026-03-12", "TRADING", "BUY", "STOCK", "Beta", "IT0000000002", "3", "100", "-300", "-1", "")]
+        with tempfile.TemporaryDirectory() as tmp:
+            st = Path(tmp)
+            (st / "config").mkdir(); (st / "estratti").mkdir()
+            cfg = st / "config" / "portafoglio.json"
+            cfg.write_text(json.dumps(dict(aggiornato="2026-03-10", liquidita_eur=738, posizioni=[
+                dict(ticker="ALFA.MI", isin="IT0000000001", quantita=6.0, nota="mia")])))
+            def carica(rows):
+                with open(st / "estratti" / "x.csv", "w", newline="") as f:
+                    w = csv.DictWriter(f, campi); w.writeheader(); w.writerows(rows)
+                return M.run(st, resolver=lambda isin, nome: "BETA.MI")
+            self.assertFalse(carica(storia)["posizioni_aggiornate"])     # prima volta: nessuna storia con cui confrontare
+            prima = cfg.read_text()
+            with self.assertRaisesRegex(ValueError, "completo"):         # esportazione di un solo periodo: rifiutata
+                carica(nuovo[2:])
+            self.assertEqual(cfg.read_text(), prima)
+            self.assertTrue(carica(nuovo)["posizioni_aggiornate"])
+            p = json.loads(cfg.read_text())
+            self.assertEqual({x["ticker"]: x["quantita"] for x in p["posizioni"]}, {"ALFA.MI": 6.0, "BETA.MI": 3.0})
+            self.assertEqual((p["liquidita_eur"], p["posizioni"][0]["nota"], p["aggiornato"]), (437.0, "mia", "2026-03-12"))
+            with self.assertRaisesRegex(ValueError, "esportane uno nuovo"):
+                carica(storia)
+            self.assertEqual(list((st / "estratti").iterdir()), [])      # i file si cancellano sempre
+
     def test_movimenti_realizzato(self):
         import fa_movimenti as M
         rows = [dict(date="2025-01-02", category="TRADING", type="BUY", symbol="X", shares="10", amount="-1000", fee="-1"),

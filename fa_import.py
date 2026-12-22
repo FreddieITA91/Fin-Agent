@@ -130,7 +130,7 @@ def resolve(isin: str, name: str = "", client=None) -> str | None:
     return sorted(ok)[0][1] if ok else (found[0] if found else None)
 
 
-def merge(parsed: dict, previous: dict, universe: list, resolver=resolve) -> dict:
+def merge(parsed: dict, previous: dict, universe: list, resolver=resolve, fonte: str | None = None) -> dict:
     by_isin_prev = {p.get("isin"): p for p in previous.get("posizioni", []) if p.get("isin")}
     by_isin_uni = {}
     for s in universe:
@@ -163,7 +163,7 @@ def merge(parsed: dict, previous: dict, universe: list, resolver=resolve) -> dic
                                 dopo=0.0, tipo="chiusa"))
     cash_before = previous.get("liquidita_eur")
     res = {k: v for k, v in previous.items() if k not in ("posizioni", "liquidita_eur", "variazioni", "da_verificare")}
-    res.update(aggiornato=parsed["data"], fonte=f"estratto del patrimonio netto Trade Republic del {parsed['data']}",
+    res.update(aggiornato=parsed["data"], fonte=fonte or f"estratto del patrimonio netto Trade Republic del {parsed['data']}",
                liquidita_eur=parsed["liquidita"], posizioni=out, variazioni=dict(dal=previous.get("aggiornato"), al=parsed["data"],
                movimenti=changes, liquidita_prima=cash_before, liquidita_dopo=parsed["liquidita"]),
                da_verificare=check)

@@ -39,6 +39,8 @@ def decrypt(blob: dict, passphrase: str) -> bytes:
 def publish(data: dict, site: Path, plain: bool = False):
     site.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "fa_dashboard.html", site / "index.html")
+    for f in (ROOT / "web").glob("*"):  # installazione sul telefono e «Condividi» (manifest, service worker, icone)
+        shutil.copyfile(f, site / f.name)
     (site / ".nojekyll").write_text("", encoding="utf-8")
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8")
     key = os.environ.get("FA_PAGE_KEY", "")

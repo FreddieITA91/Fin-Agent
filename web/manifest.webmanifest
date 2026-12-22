@@ -1,0 +1,26 @@
+{
+  "name": "FinAgent",
+  "short_name": "FinAgent",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#1f6feb",
+  "icons": [
+    {"src": "icona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "share_target": {
+    "action": "./condividi",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {"name": "file", "accept": ["text/csv", "text/comma-separated-values", "application/csv", "application/vnd.ms-excel", "application/octet-stream", "text/plain", ".csv"]}
+      ]
+    }
+  }
+}

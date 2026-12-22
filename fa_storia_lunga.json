@@ -1,0 +1,67 @@
+{
+ "dal": "1993-02-01",
+ "al": "2026-12-21",
+ "quote": [
+  {
+   "azioni": 80,
+   "rendimento": 0.0833,
+   "ribasso": -0.472,
+   "anni_recupero": 11.8,
+   "p1": 0.22,
+   "min1": -0.31,
+   "p3": 0.175,
+   "min3": -0.401,
+   "p5": 0.115,
+   "min5": -0.266
+  },
+  {
+   "azioni": 70,
+   "rendimento": 0.0792,
+   "ribasso": -0.414,
+   "anni_recupero": 10.3,
+   "p1": 0.22,
+   "min1": -0.299,
+   "p3": 0.167,
+   "min3": -0.344,
+   "p5": 0.086,
+   "min5": -0.203
+  },
+  {
+   "azioni": 60,
+   "rendimento": 0.0747,
+   "ribasso": -0.35,
+   "anni_recupero": 6.3,
+   "p1": 0.21,
+   "min1": -0.259,
+   "p3": 0.164,
+   "min3": -0.281,
+   "p5": 0.046,
+   "min5": -0.137
+  },
+  {
+   "azioni": 50,
+   "rendimento": 0.0704,
+   "ribasso": -0.273,
+   "anni_recupero": 5.0,
+   "p1": 0.205,
+   "min1": -0.218,
+   "p3": 0.129,
+   "min3": -0.205,
+   "p5": 0.02,
+   "min5": -0.054
+  },
+  {
+   "azioni": 40,
+   "rendimento": 0.0659,
+   "ribasso": -0.213,
+   "anni_recupero": 4.7,
+   "p1": 0.192,
+   "min1": -0.177,
+   "p3": 0.089,
+   "min3": -0.148,
+   "p5": 0.003,
+   "min5": -0.009
+  }
+ ],
+ "nota": "Regole del motore su serie ricostruite (fondi e indici reali, in euro), costi e tasse sulle vendite inclusi, inflazione esclusa. Le grandi crisi sono solo due: valori indicativi, non probabilità."
+}

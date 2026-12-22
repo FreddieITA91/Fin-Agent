@@ -240,6 +240,7 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
   <div class="top"><h1>💹 FinAgent</h1><span id="regchip"></span><span class="upd" id="upd"></span><a class="runlink" href="https://github.com/FreddieITA91/Fin-Agent/actions/workflows/finagent.yml" target="_blank" rel="noopener" title="Apre la pagina GitHub da cui avviare il ciclo a mano (pulsante Run workflow)">↻ Avvia ciclo</a></div>
   <nav id="nav">
     <button data-s="portafoglio" class="on">Portafoglio</button>
+    <button data-s="checkpoint" id="nav-ck" hidden>Checkpoint</button>
     <button data-s="mercati">Mercati</button>
     <button data-s="confronto">Confronto</button>
     <button data-s="verifica">Verifica e metodo</button>
@@ -250,6 +251,7 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
 </div></header>
 <main class="wrap">
   <section id="portafoglio" class="on"></section>
+  <section id="checkpoint"></section>
   <section id="mercati"></section>
   <section id="confronto"></section>
   <section id="verifica"></section>
@@ -319,17 +321,18 @@ function start(data){
   $("#upd").textContent = "Aggiornato " + dt(D.generato);
   const rg = D.regime.etichetta;
   $("#regchip").innerHTML = `<span class="dec" style="background:${rg.startsWith("Propenso")?"#1a7f37":rg.startsWith("Avverso")?"#cf222e":"#6e7781"}">${esc(rg)}</span>`;
+  $("#nav-ck").hidden = !D.checkpoint;
   document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.s));
   const alias = k => ({oggi:"portafoglio", consulente:"portafoglio", scanner:"mercati", strumenti:"mercati", metodo:"verifica", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione", sbobinatore:"educazione"})[k] || k;
   window.addEventListener("hashchange", () => { const k = alias(location.hash.slice(1)); if (k && document.getElementById(k)) show(k); });
-  const h = alias(location.hash.slice(1)); show(["portafoglio","mercati","confronto","verifica","fisco","educazione","consiglio"].includes(h) ? h : "portafoglio");
+  const h = alias(location.hash.slice(1)); show(["portafoglio",...(D.checkpoint?["checkpoint"]:[]),"mercati","confronto","verifica","fisco","educazione","consiglio"].includes(h) ? h : "portafoglio");
 }
 const rendered = {};
 function show(id){
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.s===id));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id===id));
   history.replaceState(null, "", "#"+id);
-  if (!rendered[id]) { ({portafoglio:principale, mercati, confronto, verifica:verificaMetodo, fisco, educazione, consiglio})[id]($("#"+id)); rendered[id] = true; }
+  if (!rendered[id]) { ({portafoglio:principale, checkpoint, mercati, confronto, verifica:verificaMetodo, fisco, educazione, consiglio})[id]($("#"+id)); rendered[id] = true; }
 }
 
 
@@ -1117,6 +1120,39 @@ function portafoglioHTML(P){
 function mercati(el){
   el.innerHTML = `<div id="scanner"></div><h2 id="tutti" style="margin-top:28px">Tutti gli strumenti</h2><div id="strumenti"></div>`;
   scanner($("#scanner")); strumenti($("#strumenti"));
+}
+// checkpoint: revisione periodica e simulazione di una quota di azioni diversa
+function checkpoint(el){
+  const K = D.checkpoint; if (!K) { el.innerHTML = '<p class="empty">Nessun checkpoint impostato.</p>'; return; }
+  if (K.errori) { el.innerHTML = `<h2>Checkpoint</h2><div class="card note"><b>config/checkpoint.json da correggere</b><ul class="small">${K.errori.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>`; return; }
+  const S = K.simulazione, T = K.storia, q0 = x => x==null ? "–" : pct(x,0,false), late = K.giorni < 0, near = K.giorni <= 30;
+  const kpi = (l, v, s="") => `<div class="kpi"><span>${l}</span><b>${v}</b>${s?`<span>${s}</span>`:""}</div>`;
+  let h = `<h2>Checkpoint ${ii("Il momento fissato per rivedere obiettivo, bisogno dei soldi e perdita sopportabile. Il movimento dei mercati da solo non fa cambiare la quota di azioni.")}</h2>
+    <div class="kpis">${kpi("Prossimo checkpoint", dday(K.prossimo), late?`<span class="neg">scaduto da ${-K.giorni} giorni</span>`:near?`<span class="wt">tra ${K.giorni} giorni</span>`:`tra ${Math.round(K.giorni/30.4)} mesi`)}${kpi("Azioni nel profilo", nf(K.azioni,0)+"%", S&&S.quote_oggi.ora!=null?`oggi in portafoglio ${q0(S.quote_oggi.ora)}`:"")}</div>
+    <div class="card"><h3 style="margin-top:0">Le tre domande</h3><ol>
+      <li><b>L'obiettivo è lo stesso?</b></li>
+      <li><b>Quando ti servono i soldi, e quanti?</b><table class="small"><tr><th>Quando servono</th><th class="n">Azioni</th></tr><tr><td>Tra più di 7 anni, o senza una data</td><td class="n">70-80%</td></tr><tr><td>Tra 4 e 7 anni</td><td class="n">50-60%</td></tr><tr><td>Tra meno di 3-4 anni</td><td class="n">quella somma esce dalle azioni</td></tr></table></li>
+      <li><b>Quale perdita accetteresti da qui al prossimo checkpoint?</b> Confrontala con la tabella «Cosa è successo dal 1993».</li></ol>
+      <p class="small expl">Le soglie in anni sono una scelta prudente, non il risultato di un collaudo. Checkpoint straordinario se cambia la tua vita: casa, lavoro, famiglia, una spesa importante. Un calo di mercato da solo non basta.</p></div>`;
+  h += `<div class="card"><h3 style="margin-top:0">Checkpoint già fatti</h3>${K.storico.length?K.storico.map(v => `<div class="sig"><b>●</b><span><b>${dday(v.data)}</b> ${[v.obiettivo&&`obiettivo: ${esc(v.obiettivo)}`, v.quando_servono&&`soldi: ${esc(v.quando_servono)}`, v.perdita_max_pct!=null&&`perdita accettata: ${nf(v.perdita_max_pct,0)}%`, v.decisione&&`<b>${esc(v.decisione)}</b>`].filter(Boolean).join(" · ")}</span></div>`).join(""):'<p class="small">Ancora nessuno.</p>'}</div>`;
+  if (S) {
+    const a = S.costi_oggi, b = S.costi_nuovo, Qo = S.quote_oggi, Qn = S.quote_nuovo, A = nf(S.azioni_da,0)+"%", B = nf(S.azioni_a,0)+"%";
+    const r = (l, x, y, f, d=true) => `<tr><td>${l}</td><td class="n">${f(x)}</td><td class="n">${f(y)}</td><td class="n">${d&&x!=null&&y!=null?f(y-x):""}</td></tr>`;
+    const e = x => eur(x), pp = x => pct(x,1,false), so = S.statistiche_oggi, sn = S.statistiche_nuovo;
+    h += `<h2>Simulazione: azioni dal ${A} al ${B}</h2><div class="card note"><b>Non è applicata.</b> Stesse regole e stessi dati di oggi; cambia solo la quota: ${nf(S.azioni_da-S.azioni_a,0)} punti dalle azioni alle obbligazioni.</div>
+      <div class="card"><div class="tbl"><table class="small"><tr><th></th><th class="n">Piano al ${A}</th><th class="n">Piano al ${B}</th><th class="n">Differenza</th></tr>
+      ${r("Azioni oggi", Qo.ora, Qn.ora, pp, false)}${r("Azioni dopo gli ordini", Qo.dopo, Qn.dopo, pp)}${r("Azioni, obiettivo", Qo.obiettivo, Qn.obiettivo, pp)}
+      ${r("Ordini", a.ordini, b.ordini, x => nf(x,0))}${r("Vendite", a.vendite, b.vendite, e)}${r("Acquisti", a.acquisti, b.acquisti, e)}
+      ${r("Commissioni", a.commissioni, b.commissioni, e)}${r("Imposte stimate", a.imposte, b.imposte, e)}
+      ${r("Volatilità del modello (3 anni)", so.volatilita, sn.volatilita, pp)}${r("Ribasso massimo del modello (3 anni)", so.dd_max, sn.dd_max, x => pct(x,1))}</table></div>
+      <p class="small expl">La colonna «Differenza» è ciò che dipende dal cambio di quota: gli altri ordini ci sarebbero comunque. ${a.imposte_complete&&b.imposte_complete?"":"Imposte incomplete: per alcune vendite manca il prezzo di carico. "}${Qn.dopo!=null&&Math.abs(Qn.dopo-Qn.obiettivo)>0.02?`Dopo gli ordini le azioni sarebbero al ${pp(Qn.dopo)}, non al ${pp(Qn.obiettivo)}: la banda di tolleranza e l'importo minimo lasciano ferme le posizioni vicine al loro obiettivo.`:""}</p></div>
+      <div class="card"><h3 style="margin-top:0">Obiettivo per strumento</h3><div class="tbl"><table class="small"><tr><th>Strumento</th><th class="n">Ora</th><th class="n">Al ${A}</th><th class="n">Al ${B}</th><th class="n">Differenza</th></tr>${S.righe.filter(x => x.ora||x.oggi||x.nuovo).map(x => `<tr><td><b>${esc(x.t)}</b> ${esc(x.nome)}</td><td class="n">${eur(x.ora)}</td><td class="n">${eur(x.oggi)}</td><td class="n">${eur(x.nuovo)}</td><td class="n">${Math.abs(x.differenza)<1?"–":eurs(x.differenza)}</td></tr>`).join("")}</table></div></div>`;
+    const Z = S.completamento;
+    if (Z) h += `<div class="card note"><b>Per arrivare davvero al ${pp(Z.azioni_finali)}</b><p class="small">Cambiare solo il profilo non basta. Servirebbe anche vendere circa <b>${eur(Z.importo)}</b> di <b>${esc(Z.t)}</b> ${esc(Z.nome||"")}${Z.imposta!=null?`: imposta stimata <b>${eur(Z.imposta)}</b>, commissione ${eur(Z.commissione)}`:" (imposta non stimabile: manca il prezzo di carico)"}. Il ricavato andrebbe alle obbligazioni e alla liquidità. Totale con gli ordini del piano: imposte <b>${b.imposte!=null&&Z.imposta!=null?eur(b.imposte+Z.imposta):"–"}</b>, commissioni <b>${eur((b.commissioni||0)+Z.commissione)}</b>.</p></div>`;
+    h += fold(`Ordini del piano al ${B}`, S.fasi.length?`<div class="grid">${S.fasi.map(f => `<div class="card"><h3 style="margin-top:0">${f.fase}. ${esc(f.quando)}</h3><table class="small">${f.ordini.map(o => `<tr><td><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b></td><td><b>${esc(o.t)}</b> ${esc(o.nome)}</td><td class="n">${eur(o.importo)}${o.imposta?`<br>imposte ${eur(o.imposta)}`:""}</td></tr>`).join("")}</table></div>`).join("")}</div>`:'<p class="small">Nessun ordine.</p>');
+  } else if (K.simulazione_errore) h += `<div class="card note"><b>Simulazione non riuscita</b><p class="small">${esc(K.simulazione_errore)}</p></div>`;
+  if (T) h += `<h2>Cosa è successo dal 1993</h2><div class="card"><div class="tbl"><table class="small"><tr><th>Azioni</th><th class="n">Rendimento annuo</th><th class="n">Calo massimo</th><th class="n">Peggiore a 1 anno</th><th class="n">Peggiore a 3 anni</th><th class="n">Peggiore a 5 anni</th><th class="n">In perdita dopo 5 anni</th></tr>${T.quote.map(x => `<tr${x.azioni===K.azioni?' style="font-weight:700"':""}><td>${x.azioni}%</td><td class="n">${pct(x.rendimento,1,false)}</td><td class="n">${pct(x.ribasso,0)}</td><td class="n">${pct(x.min1,0)}</td><td class="n">${pct(x.min3,0)}</td><td class="n">${pct(x.min5,0)}</td><td class="n">${pct(x.p5,0,false)}</td></tr>`).join("")}</table></div><p class="small expl">${esc(T.nota)} Periodo: ${dday(T.dal)} – ${dday(T.al)}.</p></div>`;
+  el.innerHTML = h;
 }
 function ipsHTML(){
   const C = D.consulente, Pr = D.profilo || {}; if (!C) return "";

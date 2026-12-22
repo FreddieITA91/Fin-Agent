@@ -285,6 +285,42 @@ class Advisor(unittest.TestCase):
         self.assertTrue(any(p["ruolo"] == "Base azionaria" for p in out["portafoglio"]))
         self.assertGreater(out["osservati"], 0)
 
+    def test_checkpoint_simula_senza_applicare(self):
+        import copy
+        import fa_checkpoint as K
+        from datetime import date
+        profile = dict(self.adv.DEFAULT_PROFILE, capitale_eur=20000, obiettivo="crescita", rischio="medio")
+        target = self.adv.target_allocation(profile)
+        port = dict(totale=20000, liquidita=2000, posizioni=[dict(t="CORE1", nome="CORE1", valore=18000, costo=12000, peso=0.9, macro="Azioni", settore="")])
+        fa = lambda al: self.adv.build(self.results, self.series, self.meta, dict(profile), al, dict(etichetta="Neutrale"), port, date(2026, 12, 22))
+        now = fa(target)
+        prima = copy.deepcopy((now, target, self.results, port))
+        cfg = dict(prossimo="2027-12-15", simula_azioni=70)
+        out = K.build(cfg, date(2026, 12, 22), target, fa, now, port)
+        self.assertEqual((now, target, self.results, port), prima, "la simulazione non modifica il ciclo")
+        s = out["simulazione"]
+        self.assertEqual((out["giorni"], s["azioni_da"], s["azioni_a"]), (358, 80, 70))
+        self.assertAlmostEqual(sum(s["allocazione"].values()), 100)
+        self.assertAlmostEqual(s["quote_nuovo"]["obiettivo"], 0.70, places=2)
+        self.assertAlmostEqual(s["quote_oggi"]["ora"], 0.90, places=3)
+        self.assertAlmostEqual(sum(r["differenza"] for r in s["righe"]), 0, delta=5)
+        # quando gli ordini non bastano, la vendita ulteriore porta alla quota voluta e stima l'imposta (26% sugli ETF)
+        z = K.completamento(dict(capitale=10000, portafoglio=[dict(t="B", ruolo="Base azionaria")], piano=None),
+                            {"B": dict(t="B", valore=8000, costo=6000, meta=dict(classe="ETF azionario"))}, 70, dict(dopo=0.8))
+        self.assertEqual((z["importo"], z["plusvalenza"], z["imposta"], z["azioni_finali"]), (1000, 250, 65, 0.7))
+        self.assertIsNone(K.completamento(dict(capitale=10000, portafoglio=[], piano=None), {}, 70, dict(dopo=0.71)))
+        # stessa quota: niente da simulare; aumento oltre le obbligazioni disponibili: niente simulazione
+        self.assertIsNone(K.build(dict(cfg, simula_azioni=80), date(2026, 12, 22), target, fa, now, port)["simulazione"])
+        self.assertIsNone(K.allocazione(target, 95))
+        self.assertIsNone(K.build(None, date(2026, 12, 22), target, fa, now, port))
+        self.assertTrue(K.build(dict(prossimo="domani"), date(2026, 12, 22), target, fa, now, port)["errori"])
+
+        def rotto(al):
+            raise ValueError("dati mancanti")
+        out = K.build(cfg, date(2028, 1, 1), target, rotto, now, port)
+        self.assertLess(out["giorni"], 0)
+        self.assertIn("dati mancanti", out["simulazione_errore"])   # data e domande restano visibili
+
     def test_small_capital_means_fewer_instruments(self):
         small = self.build(capitale_eur=4000)
         big = self.build(capitale_eur=60000)

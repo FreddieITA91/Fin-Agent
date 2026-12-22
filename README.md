@@ -132,6 +132,9 @@ riepilogo in `risultato_reale`.
 e di Educati e Finanziati, gli ultimi e quelli sui temi del motore per gli altri) e scrive
 `consiglio/educazione/catalogo.json` nello stato. Gli appunti (`consiglio/educazione/appunti.json`: lezione, fonte,
 stato per FinAgent, evidenza) li scrivono e correggono i partecipanti del consiglio. `FA_EDUCAZIONE=0` salta il catalogo.
+Gli episodi analizzati stanno in `consiglio/educazione/sbobinati.json`: una voce per episodio con riassunto, mappa
+concettuale e punti accettati, da collaudare e rifiutati; `base` dice se è stato letto il testo intero (`trascrizione`)
+o solo la descrizione. La pagina li mostra nella scheda «Sbobinatore»; le voci incomplete vengono scartate e contate.
 
 ### Consiglio delle AI (una sessione al mese)
 Il motore non usa AI. Il primo ciclo di ogni mese apre nel repository privato una sessione `consiglio/AAAA-MM-GG/`

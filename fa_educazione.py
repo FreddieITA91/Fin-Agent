@@ -6,6 +6,9 @@
   Per le fonti con «tutti» si tengono tutti gli episodi, per le altre gli ultimi e quelli sui temi del motore.
 - Appunti: consiglio/educazione/appunti.json, scritti e corretti dal consiglio delle AI (vedi consiglio/ISTRUZIONI.md):
   cosa si è imparato, da quale fonte, e se per FinAgent è confermato, smentito, da collaudare o adottato.
+- Sbobinatore: consiglio/educazione/sbobinati.json, una voce per episodio analizzato: riassunto con parole nostre, mappa
+  concettuale, punti accettati, da collaudare e rifiutati. «base» dice da cosa viene l'analisi: «trascrizione» (testo
+  integrale) oppure «descrizione» (solo titolo e note dell'episodio). Il testo integrale non si salva mai.
 """
 from __future__ import annotations
 
@@ -110,11 +113,39 @@ def update_catalog(state: Path, force=False, now=None) -> dict:
     return dict(aggiornato=True, fonti=len(out), episodi=sum(len(f["episodi"]) for f in out), errori=errori)
 
 
+def controlla_sbobinati(voci, id_appunti=None) -> list:
+    """Errori di formato in sbobinati.json (lista vuota = tutto a posto): la pagina non deve mai mostrare voci a metà."""
+    err, visti = [], set()
+    for k, v in enumerate(voci or []):
+        nome = v.get("id") or f"voce {k + 1}"
+        if nome in visti:
+            err.append(f"{nome}: id ripetuto")
+        visti.add(nome)
+        for c in ("id", "fonte", "titolo", "data", "link", "argomento", "riassunto"):
+            if not v.get(c):
+                err.append(f"{nome}: manca «{c}»")
+        if v.get("base") not in ("trascrizione", "descrizione"):
+            err.append(f"{nome}: «base» deve essere trascrizione o descrizione")
+        rami = (v.get("mappa") or {}).get("rami") or []
+        if not (v.get("mappa") or {}).get("centro") or not rami or any(not r.get("titolo") for r in rami):
+            err.append(f"{nome}: mappa concettuale incompleta")
+        for gruppo in ("accettati", "da_collaudare", "rifiutati"):
+            for p in v.get(gruppo) or []:
+                if not p.get("punto") or not p.get("motivo"):
+                    err.append(f"{nome}: in «{gruppo}» servono punto e motivo")
+                if id_appunti is not None and p.get("appunto") and p["appunto"] not in id_appunti:
+                    err.append(f"{nome}: appunto «{p['appunto']}» inesistente")
+    return err
+
+
 def load(state: Path):
     """Catalogo e appunti per la pagina e il fascicolo."""
     d = state / "consiglio" / "educazione"
     read = lambda n: json.loads((d / n).read_text(encoding="utf-8")) if (d / n).exists() else None
-    cat, app = read("catalogo.json"), read("appunti.json")
-    if not cat and not app:
+    cat, app, sbo = read("catalogo.json"), read("appunti.json"), read("sbobinati.json")
+    if not cat and not app and not sbo:
         return None
-    return dict(catalogo=cat, appunti=(app or {}).get("appunti", []), appunti_aggiornati=(app or {}).get("aggiornato"))
+    guasti = {e.split(":")[0] for e in controlla_sbobinati((sbo or {}).get("episodi"))}
+    buoni = [v for v in (sbo or {}).get("episodi", []) if v.get("id") not in guasti and v.get("id")]
+    return dict(catalogo=cat, appunti=(app or {}).get("appunti", []), appunti_aggiornati=(app or {}).get("aggiornato"),
+                sbobinati=buoni, sbobinati_aggiornati=(sbo or {}).get("aggiornato"), sbobinati_scartati=len((sbo or {}).get("episodi", [])) - len(buoni))

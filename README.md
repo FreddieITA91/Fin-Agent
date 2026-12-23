@@ -76,6 +76,15 @@ La versione precedente del cruscotto è in `legacy/`.
 
 ## Aggiornare il portafoglio dopo operazioni manuali
 
+**Dal telefono, con il solo CSV.** Dalla scheda *Invia le operazioni* (`#invio`) si manda l'esportazione delle operazioni di
+Trade Republic all'archivio privato. Su Android, installando la pagina da Chrome (*Aggiungi a schermata Home → Installa*),
+FinAgent compare tra le voci di «Condividi» (`web/manifest.webmanifest`, `web/sw.js`). Prima dell'invio il telefono toglie
+nomi, IBAN, causali, negozi e codici delle operazioni. Serve una chiave GitHub a grana fine limitata all'archivio privato
+(solo *Contents: read and write*), che resta nel browser. `fa_movimenti.py` aggiorna posizioni e liquidità solo se il CSV
+contiene tutta la storia del conto (la confronta con quella già nota); altrimenti lo rifiuta e non cambia nulla.
+
+In alternativa, con il PDF:
+
 1. Scarica dall'app Trade Republic il PDF *Estratto del patrimonio netto*.
 2. Caricalo in `estratti/` nel repository privato dello stato (GitHub: *Add file → Upload files → Commit changes*).
 3. Entro 15-20 minuti il workflow `sorveglia-stato.yml` se ne accorge e avvia il ciclo: importa, ricalcola consulente e piano, cancella il PDF. Lo stesso vale per ogni modifica in `config/` (profilo, prezzi medi, liquidità). Esito ed eventuali errori dell'importazione sono in `storico/importazione.json` e nella pagina.

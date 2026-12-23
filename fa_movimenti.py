@@ -5,6 +5,8 @@ medio ponderato in euro (commissioni incluse, come per il fisco italiano), e scr
 soli dati aggregati per ISIN: prezzo medio, data del primo acquisto della posizione aperta, dividendi incassati,
 risultati realizzati e la composizione del portafoglio (quantità e costo per ISIN) dopo ogni giorno con operazioni,
 che serve al grafico dell'andamento.
+Dallo stesso CSV si aggiornano anche posizioni e liquidità (config/portafoglio.json), senza bisogno del PDF, ma solo se
+il file contiene tutta la storia del conto: vedi `controlla_completezza`.
 Il prezzo medio si usa solo se la quantità ricostruita coincide con quella dell'ultimo estratto PDF
 (config/portafoglio.json): così un movimento mancante non produce un prezzo sbagliato.
 Il CSV contiene dati personali (bonifici, carta, IBAN): dopo l'importazione viene cancellato.
@@ -16,8 +18,10 @@ import csv
 import io
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
 
 # versamenti e prelievi: entrano ed escono dal conto, non sono guadagni o perdite
 EXTERNAL = {"CUSTOMER_INBOUND", "CUSTOMER_INPAYMENT", "TRANSFER_INSTANT_INBOUND", "TRANSFER_INBOUND", "MANUAL",
@@ -152,7 +156,50 @@ def apply(pos, portfolio, tol=0.002):
     return out, mism
 
 
-def run(state: Path, keep=False) -> dict:
+def controlla_completezza(pos: dict, storia: list, conto: dict, prima: dict) -> list:
+    """Motivi per NON aggiornare le posizioni dal CSV (lista vuota = si può). Un'esportazione di un solo periodo darebbe
+    quantità sbagliate: la composizione ricostruita deve coincidere con quella già nota (`prima` = carico.json precedente)
+    un mese prima della fine dell'importazione precedente (le operazioni societarie arrivano anche giorni dopo la data in
+    cui valgono, quindi le ultime settimane possono cambiare senza che manchi nulla)."""
+    err = []
+    if conto["liquidita"] < -0.01:
+        err.append(f"liquidità ricostruita negativa ({conto['liquidita']:.2f} €)")
+    fine = prima.get("movimenti_fino_al") or ""
+    limite = (date.fromisoformat(fine) - timedelta(days=30)).isoformat() if fine else ""
+    note = [g for g in prima.get("storia") or [] if g[0] < limite]
+    if not note:
+        return err + ["nessuna importazione precedente con cui confrontare la storia: la prima volta serve anche il PDF"]
+    giorno, attesa = note[-1]
+    trovata = next((c for d, c in reversed(storia) if d <= giorno), {})
+    diversi = [i for i in set(attesa) | set(trovata)
+               if abs((attesa.get(i) or [0])[0] - (trovata.get(i) or [0])[0]) > max(0.002 * (attesa.get(i) or [0])[0], 1e-4)]
+    saldo = lambda c: next((g[2] for g in reversed((c or {}).get("giorni") or []) if g[0] <= giorno), None)
+    s0, s1 = saldo(prima.get("conto")), saldo(conto)
+    if s0 is not None and (s1 is None or abs(s0 - s1) > 1):
+        err.append(f"al {giorno} la liquidità non coincide con la storia già nota: il CSV non sembra completo")
+    if diversi:
+        err.append(f"al {giorno} {len(diversi)} posizioni non coincidono con la storia già nota: il CSV non sembra completo")
+    return err
+
+
+def aggiorna_portafoglio(pos: dict, prezzi: dict, conto: dict, last: str, portfolio: dict, universe: list, resolver=None) -> dict | None:
+    """Nuovo portafoglio.json dalle quantità ricostruite. None se il portafoglio attuale è più recente o già uguale."""
+    import fa_import as I
+    prev = {p.get("isin"): p for p in portfolio.get("posizioni", [])}
+    if str(portfolio.get("aggiornato") or "") > last:
+        return None
+    ora = {i: p for i, p in pos.items() if p["quantita"] > 1e-5}
+    uguali = set(ora) == set(prev) and all(abs(p["quantita"] - float(prev[i].get("quantita") or 0)) <= 1e-4 for i, p in ora.items())
+    if uguali and abs(float(portfolio.get("liquidita_eur") or 0) - conto["liquidita"]) < 0.01:
+        return None
+    parsed = dict(data=last, liquidita=conto["liquidita"], posizioni=[
+        dict(isin=i, nome_estratto=p["nome"], descrizione="", quantita=round(p["quantita"], 6),
+             prezzo_estratto=(prezzi.get(i) or [[None, (prev.get(i) or {}).get("prezzo_estratto")]])[-1][1]) for i, p in ora.items()])
+    return I.merge(parsed, portfolio, universe, **({"resolver": resolver} if resolver else {}),
+                   fonte=f"operazioni di Trade Republic (CSV) fino al {last}")
+
+
+def run(state: Path, keep=False, resolver=None) -> dict:
     folder = state / "estratti"
     files = sorted(list(folder.glob("*.csv")) + list(folder.glob("*.CSV")), key=lambda p: p.stat().st_mtime) if folder.exists() else []
     if not files:
@@ -169,13 +216,30 @@ def run(state: Path, keep=False) -> dict:
         realizzato = pos.pop("_realizzato", {})
         storia = pos.pop("_storia", [])
         extra = {k: pos.pop("_" + k) for k in ("vendite", "prezzi", "frazionamenti", "conto")}
-        data, mism = apply(pos, portfolio)
         last = max((r.get("date") or "") for r in rows)
+        vecchio = state / "config" / "carico.json"
+        prima = json.loads(vecchio.read_text(encoding="utf-8")) if vecchio.exists() else {}
+        if last < (prima.get("movimenti_fino_al") or ""):
+            raise ValueError(f"il CSV arriva al {last}, quello già importato al {prima['movimenti_fino_al']}: esportane uno nuovo")
+        appena = (portfolio.get("estratto") or {}).get("importato_il")  # PDF letto in questo stesso ciclo: fa fede quello
+        recente = bool(appena) and (datetime.now(timezone.utc) - datetime.fromisoformat(appena)).total_seconds() < 900
+        motivi, nuovo = controlla_completezza(pos, storia, extra["conto"], prima), None
+        if not motivi and not recente:
+            universe = json.loads((ROOT / "fa_universe.json").read_text(encoding="utf-8"))["strumenti"]
+            nuovo = aggiorna_portafoglio(pos, extra["prezzi"], extra["conto"], last, portfolio, universe, resolver)
+        if any("non sembra completo" in m for m in motivi) and not recente:
+            raise ValueError("; ".join(motivi) + ". Esporta tutte le operazioni dall'inizio, oppure carica anche il PDF del patrimonio netto")
+        if nuovo:
+            cfg.parent.mkdir(parents=True, exist_ok=True)
+            cfg.write_text(json.dumps(nuovo, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            portfolio = nuovo
+        data, mism = apply(pos, portfolio)
         out = dict(generato=datetime.now(timezone.utc).isoformat(timespec="seconds"), movimenti_fino_al=last,
                    posizioni=data, non_coincidenti=mism, realizzato=realizzato, storia=storia, **extra)
         (state / "config").mkdir(parents=True, exist_ok=True)
         (state / "config" / "carico.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        return dict(importato=True, movimenti=len(rows), fino_al=last,
+        return dict(importato=True, movimenti=len(rows), fino_al=last, posizioni_aggiornate=bool(nuovo),
+                    posizioni_non_aggiornate_perche="; ".join(motivi) or None,
                     prezzi=sum(1 for v in data.values() if "prezzo_medio_eur" in v), non_coincidenti=len(mism))
     finally:
         if not keep:

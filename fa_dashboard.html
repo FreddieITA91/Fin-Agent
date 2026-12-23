@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>FinAgent – cruscotto decisioni</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icona-192.png"><link rel="apple-touch-icon" href="icona-192.png"><meta name="theme-color" content="#1f6feb">
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--ink:#16202c;--mute:#5d6b7a;--line:#e3e7ec;--acc:#1f6feb;--ok:#1a7f37;--ko:#cf222e;--warn:#9a6700;--chip:#eef2f7;--c1:#2f81f7;--c2:#d1242f;--c3:#1a7f37;--c4:#9a6700;--onacc:#fff;--buy:#0b8457;--sell:#d5303a;--hold:#5f6975}
 @media (prefers-color-scheme:dark){:root{--bg:#000;--card:#14181d;--ink:#eceff2;--mute:#929ca6;--line:#272d34;--acc:#7cc0ff;--ok:#2cc08d;--ko:#ff5c61;--warn:#d9a22e;--chip:#20262d;--onacc:#04121f;--c1:#58a6ff;--c2:#f85149;--c3:#3fb950;--c4:#d29922}}
@@ -258,6 +259,7 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
   <section id="fisco"></section>
   <section id="educazione"></section>
   <section id="consiglio"></section>
+  <section id="invio"></section>
 </main>
 </div>
 <script>
@@ -325,14 +327,14 @@ function start(data){
   document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.s));
   const alias = k => ({oggi:"portafoglio", consulente:"portafoglio", scanner:"mercati", strumenti:"mercati", metodo:"verifica", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione", sbobinatore:"educazione"})[k] || k;
   window.addEventListener("hashchange", () => { const k = alias(location.hash.slice(1)); if (k && document.getElementById(k)) show(k); });
-  const h = alias(location.hash.slice(1)); show(["portafoglio",...(D.checkpoint?["checkpoint"]:[]),"mercati","confronto","verifica","fisco","educazione","consiglio"].includes(h) ? h : "portafoglio");
+  const h = alias(location.hash.slice(1)); show(["portafoglio",...(D.checkpoint?["checkpoint"]:[]),"mercati","confronto","verifica","fisco","educazione","consiglio","invio"].includes(h) ? h : "portafoglio");
 }
 const rendered = {};
 function show(id){
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.s===id));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id===id));
   history.replaceState(null, "", "#"+id);
-  if (!rendered[id]) { ({portafoglio:principale, checkpoint, mercati, confronto, verifica:verificaMetodo, fisco, educazione, consiglio})[id]($("#"+id)); rendered[id] = true; }
+  if (!rendered[id]) { ({portafoglio:principale, checkpoint, mercati, confronto, verifica:verificaMetodo, fisco, educazione, consiglio, invio})[id]($("#"+id)); rendered[id] = true; }
 }
 
 
@@ -1062,6 +1064,80 @@ document.addEventListener("toggle", e => { const d = e.target; if (!(d.matches &
   d.querySelector(".pbody").innerHTML = h; d.dataset.done = 1; }, true);
 
 // ---------------------------------------------------------------- Aggiornamento del portafoglio
+// ---- invio del CSV delle operazioni all'archivio privato (dal telefono con «Condividi» o scegliendo il file)
+const CSV_NEED = ["date","category","type","symbol","shares","amount","fee"];
+const CSV_KEEP = ["datetime","date","category","type","asset_class","name","symbol","shares","price","amount","fee","tax","currency","description"];
+function csvLeggi(t){
+  const out = []; let row = [], f = "", q = false; t = t.replace(/^\uFEFF/, "");
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i+1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i+1] === "\n") i++; row.push(f); f = ""; if (row.length > 1 || row[0]) out.push(row); row = []; }
+    else f += c; }
+  if (q) throw new Error("file incompleto");
+  if (f || row.length) { row.push(f); out.push(row); }
+  return out;
+}
+// restano solo le colonne che servono al motore; nome e descrizione solo per i titoli e per i ricalcoli delle imposte:
+// quelli di bonifici e carta contengono nomi di persone e negozi
+function csvPulisci(t){
+  const R = csvLeggi(t), H = (R.shift()||[]).map(x => x.trim());
+  if (CSV_NEED.some(k => !H.includes(k))) throw new Error("non è l'esportazione delle operazioni di Trade Republic (CSV)");
+  if (!R.length) throw new Error("il file non contiene operazioni");
+  if (R.some(r => r.length !== H.length)) throw new Error("righe incomplete: esporta di nuovo il file");
+  const cols = CSV_KEEP.filter(k => H.includes(k)), ix = Object.fromEntries(H.map((k,i) => [k,i]));
+  const cell = v => /[",\n\r]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v;
+  const rows = R.map(r => cols.map(k => { const v = r[ix[k]];
+    if ((k === "name" || k === "description") && !r[ix.symbol] && !(k === "description" && r[ix.type] === "TAX_OPTIMIZATION")) return "";
+    return cell(v); }).join(","));
+  const dd = R.map(r => r[ix.date]).filter(Boolean).sort();
+  return {csv: cols.join(",") + "\n" + rows.join("\n") + "\n", n: R.length, dal: dd[0], al: dd[dd.length-1], tolte: H.filter(k => !cols.includes(k))};
+}
+const TOK = "fa-invio-chiave";
+async function ghApi(path, opt={}, tok=localStorage.getItem(TOK)){
+  const r = await fetch(`https://api.github.com/repos/${D.repo_stato}${path}`, {...opt, cache:"no-store", headers:{Accept:"application/vnd.github+json", Authorization:"Bearer " + tok}});
+  if (r.ok) return r.json();
+  throw new Error(r.status === 401 ? "la chiave non è valida o è scaduta: creane una nuova" : r.status === 403 || r.status === 404 ? "la chiave non ha il permesso di scrivere nell'archivio privato" : `GitHub ha risposto ${r.status}: riprova tra poco`);
+}
+async function invio(el){
+  const repo = D.repo_stato;
+  if (!repo) { el.innerHTML = '<h2>Invia le operazioni</h2><p class="empty">Archivio privato non configurato.</p>'; return; }
+  let f = null, cond = false;
+  try { const c = await caches.open("fa-condiviso"), r = await c.match("file"); if (r) { f = await r.text(); cond = true; await c.delete("file"); } } catch(e) {}
+  const draw = (msg="") => {
+    const tok = localStorage.getItem(TOK); let P = null, err = "";
+    if (f != null) try { P = csvPulisci(f); } catch(e) { err = e.message; }
+    let h = `<h2>Invia le operazioni</h2>`;
+    if (!tok) h += `<div class="card"><h3 style="margin-top:0">Collega questo telefono (una volta sola)</h3><ol class="small">
+      <li>Apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub: nuova chiave</a> e chiamala «FinAgent telefono». Scadenza: 1 anno.</li>
+      <li><b>Repository access</b>: «Only select repositories» e scegli solo <b>${esc(repo.split("/")[1])}</b>.</li>
+      <li><b>Permissions</b>: «Contents» su <b>Read and write</b>. Nient'altro.</li>
+      <li>Crea la chiave, copiala e incollala qui sotto.</li></ol>
+      <p><input id="ivTok" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%"></p><button class="btn big" id="ivSalva">Collega</button>
+      <p class="small expl">La chiave resta solo in questo browser e apre solo l'archivio privato: non dà accesso a Trade Republic. Se perdi il telefono, eliminala da GitHub.</p></div>`;
+    h += `<div class="card">${f==null ? `<p class="small">Dall'app Trade Republic esporta le operazioni (CSV), <b>tutte dall'inizio</b>, poi «Condividi» e scegli FinAgent. Oppure scegli il file qui.</p>`
+      : err ? `<p><b class="neg">File non utilizzabile</b>: ${esc(err)}.</p>`
+      : `<p><b>${P.n} operazioni</b>, dal ${dday(P.dal)} al <b>${dday(P.al)}</b>.</p><p class="small">Tolti prima dell'invio: nomi, IBAN e causali dei bonifici, negozi e codici delle operazioni.</p>`}
+      <p><label class="btn big alt" style="display:inline-block;cursor:pointer">Scegli il file<input id="ivFile" type="file" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel" hidden></label>
+      ${P?`<button class="btn big" id="ivGo"${tok?"":" disabled"}>Invia a FinAgent</button>`:""}</p><p id="ivMsg" class="small" role="status">${msg}</p></div>
+      ${tok?`<p class="small"><a href="#" id="ivVia">Scollega questo telefono</a></p>`:""}`;
+    el.innerHTML = h;
+    const say = (t, ko) => { const m = el.querySelector("#ivMsg"); m.className = "small " + (ko?"neg":""); m.textContent = t; };
+    el.querySelector("#ivFile").onchange = async e => { const x = e.target.files[0]; if (x) { f = await x.text(); draw(); } };
+    if (!tok) el.querySelector("#ivSalva").onclick = async () => { const t = el.querySelector("#ivTok").value.trim(); if (!t) return;
+      try { say("Controllo la chiave…"); const r = await ghApi("", {}, t); if (r.permissions && !r.permissions.push) throw new Error("la chiave non ha il permesso di scrivere nell'archivio privato"); localStorage.setItem(TOK, t); draw("Telefono collegato."); } catch(e) { say("Non collegato: " + e.message, true); } };
+    else el.querySelector("#ivVia").onclick = e => { e.preventDefault(); localStorage.removeItem(TOK); draw("Telefono scollegato. Per annullare del tutto la chiave, eliminala anche da GitHub."); };
+    const go = el.querySelector("#ivGo");
+    if (go) go.onclick = async () => { go.disabled = true; say("Invio…");
+      try { const by = new TextEncoder().encode(P.csv); let b = ""; for (let i = 0; i < by.length; i += 8192) b += String.fromCharCode(...by.subarray(i, i + 8192));
+        await ghApi(`/contents/estratti/operazioni-${new Date().toISOString().replace(/[:.]/g,"-")}.csv`, {method:"PUT", body: JSON.stringify({message:"Operazioni inviate dal telefono", content: btoa(b)})});
+        f = null; draw("<b class='pos'>Inviato.</b> La pagina si aggiorna da sola, di solito entro mezz'ora."); }
+      catch(e) { go.disabled = false; say("Non inviato: " + (e instanceof TypeError ? "nessuna connessione" : e.message), true); } };
+  };
+  draw();
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 function updateHTML(){
   const P = D.portafoglio, repo = D.repo_stato, gh = repo ? `https://github.com/${repo}` : null;
   const A = (P||{}).aggiornamento || {}, V = A.variazioni, I = A.importazione, M = A.movimenti, L = A.rettifica;
@@ -1070,15 +1146,16 @@ function updateHTML(){
   const st = (ok, lab, txt) => `<div class="st ${ok?"ok":"ko"}"><b>${ok?"✓":"!"}</b><span><b>${lab}</b><br>${txt}</span></div>`;
   let h = `<div class="card upd"><h3 style="margin-top:0">Aggiorna i dati</h3>
     <div class="sts">
-      ${st(!!P && !(I && I.errore), "Posizioni e liquidità", P ? `estratto PDF del ${dday((A.aggiornato||"").slice(0,10))}${I&&I.errore?` · ultimo PDF non importato: ${esc(I.errore)}`:""}` : "nessun estratto caricato")}
+      ${st(!!P && !(I && I.errore), "Posizioni e liquidità", P ? `${(A.fonte||"").startsWith("operazioni")?"operazioni CSV fino al":"estratto PDF del"} ${dday((A.aggiornato||"").slice(0,10))}${I&&I.errore?` · ultimo PDF non importato: ${esc(I.errore)}`:""}` : "nessun estratto caricato")}
       ${st(pos.length && withCost === pos.length, "Prezzi medi di carico", pos.length ? `${withCost} su ${pos.length}${M&&!M.errore?` · operazioni CSV fino al ${dday(M.fino_al)}`:""}${M&&M.errore?` · ultimo CSV non importato: ${esc(M.errore)}`:""}` : "–")}
       ${L&&L.applicata?st(true, "Liquidità", `inserita a mano: ${eur(L.liquidita_eur,2)} il ${dday(L.data)}`):""}
     </div>
-    <div class="steps">
-      <div class="step"><span class="n">1</span><div><b>Scarica dall'app Trade Republic</b><br><span class="small">• <b>Estratto del patrimonio netto</b> (PDF): posizioni e liquidità<br>• <b>Esportazione delle operazioni</b> (CSV): prezzi medi, date, dividendi<br>Uno o tutti e due: dopo ogni compravendita bastano entrambi.</span></div></div>
+    <p><a class="btn big" href="#invio">⬆ Invia il CSV delle operazioni</a></p><p class="small expl">Basta questo file, con tutte le operazioni dall'inizio: posizioni, liquidità, prezzi medi e date. Serve dopo un acquisto, una vendita o un versamento. Dal telefono: esporta da Trade Republic, «Condividi», FinAgent.</p>
+    <details class="small"><summary>Altro modo: carica i file da GitHub</summary><div class="steps">
+      <div class="step"><span class="n">1</span><div><b>Scarica dall'app Trade Republic</b><br><span class="small">• <b>Estratto del patrimonio netto</b> (PDF): posizioni e liquidità<br>• <b>Esportazione delle operazioni</b> (CSV): prezzi medi, date, dividendi<br>Di solito basta il CSV; il PDF serve se il CSV non viene accettato.</span></div></div>
       <div class="step"><span class="n">2</span><div><b>Caricali qui</b><br><span class="small">Si apre GitHub: trascina o scegli i file (anche insieme), poi <b>Commit changes</b>.</span><br>${gh?`<a class="btn big" href="${gh}/upload/main/estratti" target="_blank" rel="noopener">⬆ Carica PDF e/o CSV</a>`:'<span class="small">configura FA_STATE_REPOSITORY</span>'}</div></div>
       <div class="step"><span class="n">3</span><div><b>Attendi o avvia subito</b><br><span class="small">Il ciclo parte da solo entro 15-20 minuti; per averlo in circa 3 minuti avvialo a mano (<b>Run workflow</b>). I file vengono cancellati dopo l'importazione.</span><br><a class="btn big alt" href="${run}" target="_blank" rel="noopener">↻ Avvia l'aggiornamento</a></div></div>
-    </div></div>`;
+    </div></details></div>`;
   if (A.da_verificare && A.da_verificare.length) h += `<div class="card note"><b>Da verificare dopo l'importazione</b>: ${A.da_verificare.map(d => `${esc(d.nome)} ${isinTag(d.isin)} → <b>${esc(d.ticker||"?")}</b> (${esc(d.nota)})`).join("; ")}.</div>`;
   let body = "";
   if (V && V.movimenti && V.movimenti.length) body += `<div class="card"><h3 style="margin-top:0">Variazioni rilevate dal ${dday(V.dal)} al ${dday(V.al)}</h3><table class="small">${V.movimenti.map(m => `<tr><td><b class="${m.tipo==="nuova"||m.tipo==="aumentata"?"pos":"neg"}">${esc(m.tipo)}</b></td><td>${instr(m.t, m.nome, m.isin)}</td><td class="n">${nf(m.prima,m.prima%1?3:0)} → ${nf(m.dopo,m.dopo%1?3:0)}</td></tr>`).join("")}</table>${V.liquidita_prima!=null?`<p class="small">Liquidità: ${eur(V.liquidita_prima,2)} → ${eur(V.liquidita_dopo,2)}</p>`:""}</div>`;

@@ -342,13 +342,14 @@ def tax_rate(mk, t):
     return TAX_GOV if m.get("gruppo") == "Obbligazioni governative" else TAX
 
 
-def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, taxes=True, ritardo=0):
+def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, taxes=True, ritardo=0, ordine=0.0):
     """Valore giornaliero del portafoglio in euro, ribilanciato ogni P['ribilancia'] sedute.
     Con taxes=True ogni vendita in guadagno paga l'imposta italiana alla data (costo medio di carico);
     le minusvalenze sulle azioni compensano le plusvalenze azionarie della stessa operazione, quelle sugli
     ETF no (redditi di capitale contro redditi diversi). Le plusvalenze non realizzate restano differite.
     Con ritardo=k il segnale è calcolato con i dati della data di ribilancio ma l'ordine è eseguito k sedute dopo:
-    nel frattempo il portafoglio resta con i vecchi pesi (nessun dato futuro entra nella decisione)."""
+    nel frattempo il portafoglio resta con i vecchi pesi (nessun dato futuro entra nella decisione).
+    ordine = commissione fissa per ordine come quota del capitale (1 € su 10.000 € = 0,0001)."""
     mk = pp.mk
     step = P["ribilancia"] // 21
     monthly = [d for d in pp.dates if (start is None or d >= start) and (end is None or d < end)]
@@ -425,6 +426,8 @@ def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, 
                     basis[t] *= 1 - tax / value
                 value -= tax
         value *= 1 - cost * trade
+        if ordine:
+            value *= 1 - ordine * sum(abs(w.get(t, 0) - cur_w.get(t, 0)) > 0.002 for t in set(w) | set(cur_w))
         ts = list(w)
         cols = [mk.col[t] for t in ts]
         px = mk.eur[a:b + 1, cols]
@@ -445,7 +448,8 @@ def simulate(pp: Prepared, P, tgt, start=None, end=None, cost=0.001, log=False, 
         if log:
             history.append(dict(data=mk.days[a], regime=reg, satelliti=list(held), pesi={t: round(v, 4) for t, v in w.items()}))
     years = (len(vals) - 1) / 252
-    return dict(v=np.array(vals), i=np.array(days), turnover=turnover / years if years else 0, storia=history,
+    latenti = sum(max(0.0, value * x - basis.get(t, value * x)) * tax_rate(mk, t) for t, x in cur_w.items()) / value if taxes else 0.0
+    return dict(latenti=latenti, v=np.array(vals), i=np.array(days), turnover=turnover / years if years else 0, storia=history,
                 tasse=tax_paid / years if years else 0)
 
 

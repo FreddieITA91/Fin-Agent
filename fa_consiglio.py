@@ -85,6 +85,7 @@ def fascicolo(data):
         allerte=data.get("allerte"), novita=data.get("novita"),
         studio_impostazioni=data.get("studio_attivo"),
         taratura=_trim({k: v for k, v in tar.items() if k not in ("combinazioni",)}, 40),
+        scelta_automatica=(((data.get("consulente") or {}).get("parametri")) or {}).get("scelta"),
         verifica_giudizi=data.get("verifica"), collaudo_forza_relativa=data.get("collaudo"),
         strumenti=[_compact_instrument(x) for x in data.get("strumenti") or []],
         scanner=_trim(data.get("scanner"), 20),

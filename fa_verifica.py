@@ -132,6 +132,11 @@ def run(cache: Path, profile: Path | None, out: Path):
         prof = json.loads(profile.read_text(encoding="utf-8"))
         obiettivo = prof.get("obiettivo") or obiettivo
         attivi = prof.get("parametri_attivi")
+        if attivi and prof.get("scelta_automatica"):
+            try:
+                attivi = dict(attivi, **json.loads((profile.parent.parent / "taratura" / "scelta.json").read_text(encoding="utf-8"))["in_uso"])
+            except (OSError, KeyError, ValueError):
+                pass
         propria = prof.get("allocazione_obiettivo")
     data, mk, pp, pp_etf = prepara(cache)
     tgt = B.target("medio", obiettivo, propria)

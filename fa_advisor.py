@@ -61,6 +61,19 @@ def tuned_params(profile, path=None):
         out["fonte"] = ("impostazione attiva scelta nel profilo (studio delle impostazioni)"
                         + (f"; la taratura del {tun.get('generato', '?')} preferirebbe il passivo: margine stretto, da sorvegliare" if passive_pref else f"; taratura del {tun.get('generato', '?')}"))
         out["scelta_profilo"] = True
+        if profile.get("scelta_automatica"):  # impostazione scelta ogni mese da fa_scelta (taratura/scelta.json)
+            try:
+                sc = json.loads((Path(path).parent / "scelta.json").read_text(encoding="utf-8"))
+                uso = {k: sc["in_uso"][k] for k in ("satelliti", "n", "ribilancia")}
+                if not (0 <= uso["satelliti"] <= 0.4 and 1 <= uso["n"] <= 10 and 21 <= uso["ribilancia"] <= 504):
+                    raise ValueError("impostazione fuori dai limiti")
+                out.update(uso)
+                out["fonte"] = f"scelta automatica del {sc['generato']} tra {len(sc['classifica'])} impostazioni"
+                q = lambda P: next((x["punteggio"] for x in sc["classifica"] if x["parametri"] == P), None)
+                out["scelta"] = dict(generato=sc["generato"], punteggio=q(sc["in_uso"]), candidato=sc.get("candidato"), conferme=sc.get("conferme"),
+                                     conferme_richieste=sc.get("conferme_richieste"), provate=len(sc["classifica"]), cambi=len(sc.get("storia") or []))
+            except (OSError, KeyError, TypeError, ValueError):
+                pass  # file assente o rovinato: valgono i parametri scritti nel profilo
         out["taratura_preferisce_passivo"] = passive_pref
         return out
     over = dict(satelliti=profile.get("quota_satellite"), tattica=profile.get("tattica_punti"), n=profile.get("numero_satelliti"),

@@ -647,7 +647,7 @@ function temi(el){
   el.onclick = e => {
     const a = e.target.closest("[data-theme-open]"); if (!a) return;
     e.preventDefault(); const d = el.querySelector(`details[data-theme="${a.dataset.themeOpen}"]`), f = d.closest("details.fold");
-    if (f) f.open = true; d.open = true; d.scrollIntoView({behavior:"smooth", block:"start"});
+    if (f) f.open = true; d.open = true; vaiA(d, "start");
   };
 }
 function eventi(el){

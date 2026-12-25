@@ -231,6 +231,14 @@ def crisis_replay(rets, weights):
 CLOSED = {"01-01", "05-01", "08-15", "12-24", "12-25", "12-26", "12-31"}  # chiusure fisse di Borsa Italiana
 
 
+def prossima_revisione(dal: str, ribilancia) -> str:
+    """Data della revisione dei satelliti dopo quella fatta il giorno `dal`: una ogni `ribilancia` sedute (21 = un mese)."""
+    from datetime import date
+    d = date.fromisoformat(dal)
+    m = d.month - 1 + max(1, round(float(ribilancia or 21) / 21))
+    return date(d.year + m // 12, m % 12 + 1, min(d.day, 28)).isoformat()
+
+
 def next_quarter(day, min_days=42):
     """Primo giorno di borsa del prossimo trimestre (gennaio, aprile, luglio, ottobre) ad almeno min_days di distanza,
     così la fase 3 viene sempre dopo la fase 2."""
@@ -510,7 +518,7 @@ def risk_check(stats, port, limits, passivo=None):
     return out
 
 
-def build(results, series, meta, profile, target, regime, port=None, today=None, uscenti=()):
+def build(results, series, meta, profile, target, regime, port=None, today=None, uscenti=(), revisione=None):
     """Portafoglio modello: pochi strumenti, ciascuno con un ruolo, pesi coerenti con l'allocazione del profilo.
 
     Regole (dichiarate anche nella pagina):
@@ -526,7 +534,10 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
     5. ciò che il broker non offre (config/non_disponibili.json) non si compra: al suo posto va un ETF sullo stesso
        indice, meglio se già in portafoglio, altrimenti il migliore disponibile per quel ruolo;
     6. un ETF in portafoglio con giudizio non negativo non si cambia con un altro sullo stesso indice;
-    7. tutto il resto rimane in osservazione: serve per ricerca, confronto e verifica storica.
+    7. satelliti e loro pesi si scelgono solo alla revisione (ogni `ribilancia` sedute) e restano fermi fino alla successiva,
+       come nello stress test; prima esce solo chi ha un giudizio negativo, e la sua quota va alla base. `revisione` è quella
+       salvata dal ciclo precedente: dict(data, quota, n, satelliti={ticker: parte della quota}, tenuti=[ticker]);
+    8. tutto il resto rimane in osservazione: serve per ricerca, confronto e verifica storica.
     """
     held = {p["t"]: p for p in (port or {}).get("posizioni", [])}
     capital = profile.get("capitale_eur") or (port or {}).get("totale") or 10000.0
@@ -694,6 +705,11 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
     sats = []
     sat_vs = []
     frozen = []
+    from datetime import date as _date
+    oggi = (today or _date.today()).isoformat()
+    negativo = ("Vendi", "Evita", "Non adatto")
+    rev = revisione if (revisione and revisione.get("data") and revisione.get("quota") == sat_share and revisione.get("n") == par["n"]
+                        and oggi < prossima_revisione(revisione["data"], par.get("ribilancia"))) else None
     if any(comprabile(x) or x["t"] in held for x in core_c) and eq_w > 0:
         best = max(x["punteggio"] for x in core_c)
         cost = lambda x: ((x["fondamentali"] or {}).get("costo_annuo") or 0.5, -((x["fondamentali"] or {}).get("patrimonio") or 0))
@@ -737,6 +753,8 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         for x in eq:  # per le posizioni attuali escluse, il motivo esplicito
             if x["t"] not in held or x in sat_pool or x in core_c:
                 continue
+            if rev and x["giudizio"] not in negativo and (x["t"] in rev["satelliti"] or x["t"] in rev.get("tenuti", [])):
+                continue
             fr = x.get("forza_relativa") or 0
             if not trend_ok(x):
                 why = "prezzo sotto la media a 200 sedute: il modello tiene satelliti solo in tendenza positiva"
@@ -753,7 +771,14 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         per_sec = int(par.get("per_settore") or profile.get("satelliti_per_settore") or 2)
         max_sec = float(par.get("max_settore") or profile.get("max_peso_settore") or 0.10)
         sectors = {}
-        for x in sat_pool:
+        if rev:  # tra una revisione e l'altra: stessi satelliti, tranne chi ha un giudizio negativo
+            sats = [x for t in rev["satelliti"] for x in eq if x["t"] == t and x["giudizio"] not in negativo]
+            n_sat = 0
+            for x in sat_pool:
+                if x not in sats and x["t"] not in rev.get("tenuti", []):
+                    discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"],
+                                          motivo=f"i satelliti si scelgono alla revisione del {prossima_revisione(rev['data'], par.get('ribilancia'))}"))
+        for x in ([] if rev else sat_pool):
             if len(sats) >= n_sat:
                 discarded.append(dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=f"posti satellite esauriti: {', '.join(y['t'] for y in sats)} " + ("sono già nel modello o hanno merito maggiore" if any(y['t'] in uscenti for y in sats) else "hanno merito maggiore")))
                 continue
@@ -774,7 +799,9 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
             if x["settore"]:
                 sectors[x["settore"]] = sectors.get(x["settore"], 0) + 1
         sat_w = {}
-        if sats:
+        if rev:
+            sat_w = {x["t"]: sleeve * rev["satelliti"][x["t"]] for x in sats}
+        elif sats:
             raw = {x["t"]: max(1.0, x["punteggio"] - 50) for x in sats}
             tot = sum(raw.values())
             for x in sats:
@@ -790,7 +817,13 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         # (posti esauriti, settore pieno, correlazione): si tengono senza aumentarle, fuori quota. Venderle per fare
         # spazio costerebbe imposte e commissioni senza che il loro giudizio sia peggiorato. Il loro peso si toglie
         # alla base azionaria, così gli obiettivi del modello restano coerenti con il capitale.
-        frozen = [x for x in sat_pool if x["t"] in held and x not in sats and x["giudizio"] != "Alleggerisci"]
+        # Anche questo elenco si decide alla revisione: prima di allora esce solo chi ha un giudizio negativo.
+        if rev:
+            frozen = [x for x in eq if x["t"] in held and x["t"] in rev.get("tenuti", []) and x not in sats and x["giudizio"] not in negativo]
+        else:
+            frozen = [x for x in sat_pool if x["t"] in held and x not in sats and x["giudizio"] != "Alleggerisci"]
+        rev = rev or (dict(data=oggi, quota=sat_share, n=par["n"], satelliti={t: round(w / sleeve, 6) for t, w in sat_w.items()},
+                           tenuti=[x["t"] for x in frozen]) if sleeve > 0 else None)
         frozen_w = sum((held[x["t"]].get("valore") or 0) / capital for x in frozen) if capital else 0
         core_w = max(eq_w * 0.3, eq_w - sum(sat_w.values()) - frozen_w)
         split_min = float(profile.get("soglia_due_basi_eur") or 0)
@@ -866,7 +899,8 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
             act = "Vendere"
         elif t in frozen_ts:
             act = "Tenere senza aumentare"
-            why = (why + "; " if why else "") + ("passa ancora le soglie da satellite (giudizio, forza, punteggio, tendenza): "
+            why = (why + "; " if why else "") + (("scelta alla revisione, resta fino alla prossima: " if revisione and rev is revisione else
+                                                  "passa ancora le soglie da satellite (giudizio, forza, punteggio, tendenza): ") +
                                                  "si tiene fuori quota senza aumentarla e si vende solo quando peggiora")
         elif x is None:
             act = "Tenere senza aumentare"
@@ -937,6 +971,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
     for p in picks:
         areas[p["area"] or "n.d."] = round(areas.get(p["area"] or "n.d.", 0) + p["peso"], 4)
     return dict(capitale=round(capital, 2), fonte_capitale=source, numero_max=n_max, importo_minimo=min_amt,
+                revisione=dict(rev, prossima=prossima_revisione(rev["data"], par.get("ribilancia"))) if rev else None,
                 quota_satellite=round(sat_share, 3), parametri={k: v for k, v in par.items()}, allocazione_strategica=target, allocazione_tattica={k: round(v, 1) for k, v in tgt.items()},
                 tattica=tattica, liquidita_conto=round(cash_left / total_w * capital, 2) if total_w else 0,
                 portafoglio=sorted(picks, key=lambda p: (ROLES.index(p["ruolo"]), -p["peso"])), fuori_modello=out_model,

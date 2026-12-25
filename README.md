@@ -108,6 +108,24 @@ Il traguardo è battere il **passivo** (stessa allocazione del profilo, tutto l'
 Regole provate e scartate dai dati 2011-2026: uscita dall'azionario con prezzo sotto la media a 200 sedute, rendimento a 12 mesi negativo, ribasso oltre il 10% o volatilità alta (costano 1,5-3,5 punti l'anno per 1-3 punti di ribasso: il ribasso massimo viene dal crollo di febbraio-marzo 2020, più rapido di qualunque controllo mensile); satellite solo se batte la base a 12 mesi (nessun miglioramento). Restano nella griglia `relativo` e `difesa` (punti di azioni in meno rispetto al passivo), così la taratura mensile può adottarle se i dati cambiano.
 
 ### Impostazione attiva scelta (dicembre 2026)
+**Revisione dei satelliti.** Satelliti e pesi si scelgono una volta ogni `ribilancia` sedute (252 = un anno) e restano fermi
+fino alla revisione successiva (`storico/ultimo_ciclo.json` → `revisione`); prima esce solo chi ha un giudizio negativo.
+Collaudo 2011-2026 con allocazione 70/20/5/5, 12 mesi di partenza diversi, imposte (anche finali), 0,1% di scarto e 1 € per
+ordine su 14.000 €; differenza annua dal passivo ribilanciato una volta l'anno, satelliti 20% dell'azionario, 4 posti:
+
+| Revisione | Solo ETF | Solo ETF fino al 2018 | Solo ETF dal 2019 | Con azioni singole |
+|---|---|---|---|---|
+| 3 mesi | -0,33 | -0,51 | +0,08 | +1,35 |
+| 6 mesi | +0,28 | -0,29 | +0,52 | +1,31 |
+| 12 mesi | +0,34 | -0,29 | +0,53 | +1,63 |
+| 18 mesi | +0,53 | -0,12 | +0,35 | +1,89 |
+
+La revisione a 12 mesi rende più di quella a 3 mesi in ogni colonna, soprattutto per le imposte rinviate. Il vantaggio dei
+satelliti sul passivo **non** è invece dimostrato: con soli ETF è negativo fino al 2018, il ribasso massimo è circa 2 punti
+peggiore, e la colonna con le azioni singole è gonfiata dalle società sopravvissute.
+
+**Mix del profilo.** Il confronto usa i pesi in vigore in ogni periodo (`storico/allocazioni.jsonl`), non quelli di oggi.
+
 `fa_studio_attivo.json` confronta 32 impostazioni (quota satelliti 10-40%, fino a 5 o 8 satelliti, ribilanciamento mensile o trimestrale, filtro sulla base) sull'intero periodo e dal 2019, con e senza azioni singole. Scelta: satelliti 20% dell'azionario, fino a 8, ribilanciamento trimestrale, importo minimo 500 € (impostati nel profilo). Batte il passivo in tutte e quattro le prove; il ribilanciamento mensile rende meno in ogni impostazione per tasse e commissioni. Le motivazioni sono nella pagina, sezione «Il motore contro il passivo».
 
 ### Scheda fiscale

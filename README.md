@@ -76,7 +76,7 @@ La versione precedente del cruscotto è in `legacy/`.
 
 ## Aggiornare il portafoglio dopo operazioni manuali
 
-**Dal telefono, con il solo CSV.** Dalla scheda *Invia le operazioni* (`#invio`) si manda l'esportazione delle operazioni di
+**Dal telefono, con il solo CSV.** Da *Oggi → Dati* (`#invio`) si manda l'esportazione delle operazioni di
 Trade Republic all'archivio privato. Su Android, installando la pagina da Chrome (*Aggiungi a schermata Home → Installa*),
 FinAgent compare tra le voci di «Condividi» (`web/manifest.webmanifest`, `web/sw.js`). Prima dell'invio il telefono toglie
 nomi, IBAN, causali, negozi e codici delle operazioni. Serve una chiave GitHub a grana fine limitata all'archivio privato
@@ -99,7 +99,7 @@ Prezzi medi e date di acquisto si ricavano in automatico dall'esportazione delle
 
 **Una sola decisione per strumento.** Per ciò che è posseduto o nel modello vale solo il campo `decisione` del consulente (Compra, Aumenta, Tieni, Riduci, Vendi tutto, con la fase del piano): lo usano tabella, dettaglio, novità, allerte, «Mercati» e «Confronto». Il giudizio di `fa_decision.py` guarda lo strumento da solo: resta nel registro e nella verifica, e nella pagina compare come voto (forte, neutra, debole) senza verbi operativi.
 
-Ogni ciclo salva in `storico/ultimo_ciclo.json` modello, decisioni, giudizi rilevanti e ordini: la scheda «Portafoglio» mostra le novità rispetto al ciclo del giorno precedente, una riga per strumento. Un giudizio che cambia senza cambiare la decisione non è una novità. Il piano confronta anche, sugli ultimi anni, passaggio al modello subito, in fasi o nessun cambiamento.
+Ogni ciclo salva in `storico/ultimo_ciclo.json` modello, decisioni, giudizi rilevanti e ordini: la scheda «Oggi» mostra le novità rispetto al ciclo del giorno precedente, una riga per strumento. Un giudizio che cambia senza cambiare la decisione non è una novità. Il piano confronta anche, sugli ultimi anni, passaggio al modello subito, in fasi o nessun cambiamento.
 
 ## Obiettivo del motore e come è misurato
 
@@ -123,6 +123,10 @@ ordine su 14.000 €; differenza annua dal passivo ribilanciato una volta l'anno
 La revisione a 12 mesi rende più di quella a 3 mesi in ogni colonna, soprattutto per le imposte rinviate. Il vantaggio dei
 satelliti sul passivo **non** è invece dimostrato: con soli ETF è negativo fino al 2018, il ribasso massimo è circa 2 punti
 peggiore, e la colonna con le azioni singole è gonfiata dalle società sopravvissute.
+
+**Pagina.** Cinque voci con sottoschede: *Oggi* (cosa fare, piano, dati), *Portafoglio* (posizioni, andamento, rischio, tasse),
+*Mercati*, *Strategia* (regole, rendimento, checkpoint, esiti, metodo), *Studio* (consiglio AI, sbobinatore). Le schede sono
+elencate in `MENU` dentro `fa_dashboard.html`; i vecchi indirizzi (`#portafoglio`, `#verifica`…) restano validi.
 
 **Scelta automatica.** Con `"scelta_automatica": true` nel profilo, ogni mese `fa_scelta.py` confronta 21 impostazioni (quota e
 numero dei satelliti, frequenza di revisione, passivo) a parità di allocazione, al netto di imposte, scarto e commissioni, nelle
@@ -160,7 +164,7 @@ versato, rendimento annuo ponderato per i versamenti e costi pagati. Il fascicol
 riepilogo in `risultato_reale`.
 
 ### Checkpoint
-`fa_checkpoint.py` alimenta la scheda «Checkpoint»: data della prossima revisione, tre domande (obiettivo, quando servono i
+`fa_checkpoint.py` alimenta la scheda «Strategia → Checkpoint»: data della prossima revisione, tre domande (obiettivo, quando servono i
 soldi, perdita sopportabile), checkpoint già fatti e simulazione di una quota di azioni diversa. Si configura in
 `config/checkpoint.json` nello stato (`prossimo`, `frequenza_mesi`, `simula_azioni`, `simula_profilo`, `simula_nota`, `storico`); senza file la scheda non
 compare. La simulazione rifà il piano con le stesse regole cambiando solo la quota: non modifica profilo né modello.
@@ -177,7 +181,7 @@ e di Educati e Finanziati, gli ultimi e quelli sui temi del motore per gli altri
 stato per FinAgent, evidenza) li scrivono e correggono i partecipanti del consiglio. `FA_EDUCAZIONE=0` salta il catalogo.
 Gli episodi analizzati stanno in `consiglio/educazione/sbobinati.json`: una voce per episodio con riassunto, mappa
 concettuale e punti accettati, da collaudare e rifiutati; `base` dice se è stato letto il testo intero (`trascrizione`)
-o solo la descrizione. La pagina li mostra nella scheda «Sbobinatore»; le voci incomplete vengono scartate e contate.
+o solo la descrizione. La pagina li mostra in «Studio → Sbobinatore»; le voci incomplete vengono scartate e contate.
 
 ### Consiglio delle AI (una sessione al mese)
 Il motore non usa AI. Il primo ciclo di ogni mese apre nel repository privato una sessione `consiglio/AAAA-MM-GG/`

@@ -471,6 +471,49 @@ class Advisor(unittest.TestCase):
         tech["TECH1"]["giudizio"] = "Osserva"                                           # soglie non più superate: esce
         self.assertEqual(sats(80.0, 80.1, {"TECH1"}), {"TECH2"})
 
+    def test_satelliti_fermi_tra_le_revisioni(self):
+        prof = dict(self.adv.DEFAULT_PROFILE, quota_satellite=0.3, capitale_eur=60000,
+                    parametri_attivi=dict(satelliti=0.3, n=1, ingresso=60, uscita=None, trend=False, ribilancia=252, tattica=0, relativo=False))
+        tech = {x["t"]: x for x in self.results if x["settore"] == "Tecnologia"}
+
+        def ciclo(a, b, giorno, rev=None):
+            tech["TECH1"].update(punteggio=a, forza_relativa=a)
+            tech["TECH2"].update(punteggio=b, forza_relativa=b)
+            out = self.adv.build(self.results, self.series, self.meta, prof, self.adv.target_allocation(prof), dict(etichetta="Neutrale"),
+                                 today=giorno, revisione=rev)
+            return {p["t"]: p["peso"] for p in out["portafoglio"] if p["ruolo"] == "Satellite"}, out["revisione"]
+        for x in self.results:  # solo i due titoli tecnologici in gara
+            if x["t"] not in tech and not x["diversificato"]:
+                x["forza_relativa"] = 0
+        s1, r1 = ciclo(95, 80, date(2026, 12, 28))
+        self.assertEqual((set(s1), r1["data"], r1["prossima"]), ({"TECH1"}, "2026-12-28", "2027-12-28"))
+        s2, r2 = ciclo(40, 95, date(2027, 6, 1), r1)            # il primo si indebolisce, l'altro lo supera: nulla cambia
+        self.assertEqual((s2, r2["data"]), (s1, "2026-12-28"))
+        s3, r3 = ciclo(40, 95, date(2027, 12, 28), r2)          # alla revisione si sceglie di nuovo
+        self.assertEqual((set(s3), r3["data"]), ({"TECH2"}, "2027-12-28"))
+        tech["TECH1"]["giudizio"] = "Vendi"                     # giudizio negativo: esce prima, senza sostituti
+        self.assertEqual(ciclo(40, 95, date(2027, 6, 1), r1)[0], {})
+        self.assertEqual(self.adv.prossima_revisione("2026-08-31", 126), "2027-02-28")
+
+    def test_mix_con_storia_del_profilo(self):
+        import fa_andamento as A, tempfile
+        px = {"SWDA.MI": {"2026-01-02": 10.0, "2026-01-05": 11.0, "2026-01-06": 11.0, "2026-01-07": 12.1},
+              "SEGA.MI": {d: 5.0 for d in ("2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07")}}
+        with tempfile.TemporaryDirectory() as tmp:
+            A.registra_allocazione(Path(tmp), "2026-01-03", {"Azioni": 100.0})
+            A.registra_allocazione(Path(tmp), "2026-01-05", {"Azioni": 100.0})             # invariata: nessuna riga in più
+            st = A.registra_allocazione(Path(tmp), "2026-01-06", {"Azioni": 50.0, "Obbligazioni": 50.0})
+        self.assertEqual([r["d"] for r in st], ["2026-01-03", "2026-01-06"])
+        nome, v = A.mix_index({"Azioni": 50.0, "Obbligazioni": 50.0}, px, storia=st)
+        self.assertEqual((v["2026-01-06"], v["2026-01-07"]), (110.0, 115.5))               # il passato non cambia col profilo
+        self.assertIn("fino al 06/01/2026 100% azioni mondo", nome)
+        car = dict(storia=[["2026-01-02", {"X": [10.0, 100.0]}]], prezzi={"X": [["2026-01-02", 10.0]]},
+                   conto=dict(giorni=[["2026-01-02", 100.0, 0.0]], flussi=[["2026-01-02", 100.0]], versamenti_netti=100.0))
+        out = A.serie(car, {"X": "X.MI"}, {"X.MI": {"2026-01-02": 10.0, "2026-01-06": 10.0, "2026-01-07": 11.0}}, [], min_conto=0,
+                      bench=("MIX", nome, v), dal_profilo="2026-01-07")
+        self.assertEqual(out["conto"]["passivo_stessi_versamenti"], 115.5)
+        self.assertEqual((out["da_profilo"]["conto"], out["da_profilo"]["confronto"]), (0.1, 0.05))
+
     def test_held_satellite_without_slot_is_kept(self):
         # due posti satellite (capitale piccolo): FIN, già in portafoglio e ancora sopra le soglie, resta senza posto
         held = [dict(t="FIN", nome="FIN", macro="Azioni", settore="Finanza", valore=1500.0, peso=0.15, costo=1200.0)]

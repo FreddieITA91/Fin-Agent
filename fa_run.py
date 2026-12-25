@@ -191,7 +191,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     Adv.TUNING_PATH = tuning_path(state)
     last = (load_json(state / "storico" / "ultimo_ciclo.json", None) or {}).get("attuale") or {}
     uscenti = {t for t, p in (last.get("modello") or {}).items() if p.get("ruolo") in ("Satellite", "Base azionaria")}
-    advice = Adv.build(results, series, meta, profile, target, reg, port, now.date(), uscenti=uscenti)
+    advice = Adv.build(results, series, meta, profile, target, reg, port, now.date(), uscenti=uscenti, revisione=last.get("revisione"))
     roles = {p["t"]: p["ruolo"] for p in advice["portafoglio"]}
     final = {o["t"]: o["decisione"] for o in advice["portafoglio"] + advice["fuori_modello"]}
     for x in results:
@@ -209,7 +209,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         prova = profile if not cfg_ck or fa_checkpoint.controlla(cfg_ck) else fa_checkpoint.profilo_di_prova(profile, cfg_ck.get("simula_profilo"))
         checkpoint = fa_checkpoint.build(
             cfg_ck, now.date(), target,
-            lambda al: Adv.build(results, series, meta, dict(prova), al, reg, port, now.date(), uscenti=uscenti), advice, port, meta)
+            lambda al: Adv.build(results, series, meta, dict(prova), al, reg, port, now.date(), uscenti=uscenti, revisione=advice.get("revisione")), advice, port, meta)
     except Exception as exc:  # noqa: BLE001 — anche un file scritto a mano con un errore non deve fermare il ciclo
         checkpoint = dict(errori=[f"{type(exc).__name__}: {exc}"[:200]])
     timing["consulente"] = time.time() - tc
@@ -292,7 +292,9 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         tks = {t for t in i2t.values() if t in series}
         # confronto: un portafoglio passivo con l'allocazione del profilo (stesso rischio), ribilanciato ogni mese;
         # se mancano le serie, la base azionaria del modello
-        mix = fa_andamento.mix_index(target, {t: Adv.eur_prices(series, t, 2000) for ts in fa_andamento.MIX.values() for t in ts if t in series})
+        allocazioni = fa_andamento.registra_allocazione(state, now.date().isoformat(), target)
+        mix = fa_andamento.mix_index(target, {t: Adv.eur_prices(series, t, 2000) for ts in fa_andamento.MIX.values() for t in ts if t in series},
+                                     storia=allocazioni)
         if mix:
             bench = ("MIX", mix[0], mix[1])
         else:
@@ -300,7 +302,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                       next((t for t in ("VHVE.MI", "SWDA.MI") if t in series), None))
             bench = (bt, (meta.get(bt) or {}).get("nome") or bt, Adv.eur_prices(series, bt, 2000)) if bt else None
         data["andamento"] = fa_andamento.serie(carico_all, i2t, {t: Adv.eur_prices(series, t, 2000) for t in tks},
-                                               fa_andamento.read_log(state / "storico" / "valore.jsonl"), bench=bench)
+                                               fa_andamento.read_log(state / "storico" / "valore.jsonl"), bench=bench, dal_profilo=allocazioni[0]["d"])
     except Exception as exc:  # noqa: BLE001
         gaps["andamento"] = f"{type(exc).__name__}: {exc}"[:240]
     try:  # educazione finanziaria: catalogo delle fonti (una volta a settimana) e appunti del consiglio
@@ -329,6 +331,7 @@ def novita(path, today, advice, results, reg, stamp=None):
     confronta sempre con l'ultimo giorno diverso."""
     rel = {x["t"] for x in results if x["in_portafoglio"] or x.get("consulente") or x["giudizio"] == "Compra"}
     now = dict(data=today, regime=reg["etichetta"],
+               revisione=advice.get("revisione"),
                modello={p["t"]: dict(peso=p["peso"], ruolo=p["ruolo"], nome=p["nome"]) for p in advice["portafoglio"]},
                giudizi={x["t"]: [x["giudizio"], x["nome"]] for x in results if x["t"] in rel},
                decisioni={o["t"]: dict(o["decisione"], nome=o["nome"]) for o in advice["portafoglio"] + advice["fuori_modello"]},

@@ -71,9 +71,9 @@ def xirr(flows, end: str, value: float) -> float | None:
     return round((lo + hi) / 2, 5)
 
 
-def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=600, bench=None, min_conto=1000.0) -> dict:
+def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=600, bench=None, min_conto=1000.0, dal_profilo=None) -> dict:
     """carico: config/carico.json; isin_ticker: {ISIN: ticker}; prices: {ticker: {giorno: prezzo in euro}};
-    log: righe di storico/valore.jsonl; bench: (ticker, nome, {giorno: prezzo}) dell'ETF di confronto.
+    log: righe di storico/valore.jsonl; bench: (ticker, nome, {giorno: prezzo}) dell'ETF di confronto; dal_profilo: giorno da cui esiste il profilo.
     Restituisce dict(punti=[[giorno, valore, costo, indice, indice_confronto]], eventi=[[giorno, delta_costo]], ...)
     oppure None."""
     storia = (carico or {}).get("storia") or []
@@ -240,6 +240,15 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
         extra = p[3:]
         del p[3:]
         p += [round(idx, 3), round(100 * bv / b0, 3) if bv and b0 else None] + extra
+    riepilogo = riepilogo_conto(conto, pts) if giorni else None
+    if riepilogo and bd:  # gli stessi versamenti, negli stessi giorni, nel confronto: la differenza in euro
+        a = lambda d: bp[bd[max(0, bisect_right(bd, d) - 1)]]
+        if a(pts[-1][0]):
+            riepilogo["passivo_stessi_versamenti"] = round(sum(v / a(d) for d, v in conto.get("flussi") or []) * a(pts[-1][0]), 2)
+    da_profilo = None
+    p0 = next((p for p in reversed(pts) if dal_profilo and p[0] < dal_profilo), None)
+    if p0 and p0[4] and pts[-1][4]:
+        da_profilo = dict(dal=dal_profilo, conto=round(pts[-1][3] / p0[3] - 1, 5), confronto=round(pts[-1][4] / p0[4] - 1, 5))
     eventi = []
     for i, (d, comp) in enumerate(storia):
         c0 = sum(c for _, c in storia[i - 1][1].values()) if i else 0.0
@@ -251,7 +260,7 @@ def serie(carico: dict, isin_ticker: dict, prices: dict, log: list, max_points=6
         pts = pts[::k] + ([pts[-1]] if (len(pts) - 1) % k else [])
     return dict(punti=pts, eventi=eventi, confronto=(dict(t=bench[0], nome=bench[1]) if bench and bp else None), fonte=("operazioni importate" if storia else "registro dei cicli") + (" e registro dei cicli" if storia and last and pts[-1][0] > last else ""),
                 dal=pts[0][0], ricostruito_fino_al=last or None, esclusi=sorted(set(esclusi.values())),
-                stimati=len(stimati), metodo="conto" if giorni else "titoli", conto=riepilogo_conto(conto, pts) if giorni else None,
+                stimati=len(stimati), metodo="conto" if giorni else "titoli", conto=riepilogo, da_profilo=da_profilo,
                 liquidita=(log[-1].get("liquidita") if log else None))
 
 
@@ -271,39 +280,58 @@ MIX = {"Azioni": ["SWDA.MI", "VWCE.DE"], "Obbligazioni": ["SEGA.MI", "IEAC.MI"],
        "Materie prime e oro": ["SGLD.MI", "PHAU.MI"], "Liquidità e monetario": ["XEON.MI"]}
 
 
-def mix_index(alloc: dict, prices: dict, start: str = "") -> tuple | None:
+def registra_allocazione(state: Path, day: str, alloc: dict) -> list:
+    """Storia delle allocazioni del profilo (storico/allocazioni.jsonl): una riga per ogni cambio. Serve a confrontare il
+    conto con i pesi in vigore in ogni periodo: senza, cambiare il profilo riscriverebbe tutto il passato del confronto."""
+    path = state / "storico" / "allocazioni.jsonl"
+    rows = sorted((r for r in read_log(path) if r.get("d") and r.get("allocazione")), key=lambda r: r["d"])
+    if not rows or rows[-1]["allocazione"] != alloc:
+        rows = [r for r in rows if r["d"] != day] + [dict(d=day, allocazione=alloc)]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    return rows
+
+
+def mix_index(alloc: dict, prices: dict, start: str = "", storia=None) -> tuple | None:
     """alloc: {classe: percentuale}; prices: {ticker: {giorno: prezzo in euro}}. Indice (base 100) del portafoglio
-    passivo ribilanciato all'inizio di ogni mese. Restituisce (nome, {giorno: valore}) oppure None."""
-    legs = {}
-    for cls, w in alloc.items():
-        t = next((t for t in MIX.get(cls, []) if prices.get(t)), None)
-        if w and t:
-            legs[t] = legs.get(t, 0) + w / 100
-        elif w and cls != "Liquidità e monetario":
-            return None
-    tot = sum(legs.values())
-    if not legs or tot <= 0:
+    passivo ribilanciato all'inizio di ogni mese e a ogni cambio di profilo. `storia`: righe di registra_allocazione;
+    prima della prima riga valgono i pesi della prima. Restituisce (nome, {giorno: valore}) oppure None."""
+    def pesi(al):
+        legs = {}
+        for cls, w in al.items():
+            t = next((t for t in MIX.get(cls, []) if prices.get(t)), None)
+            if w and t:
+                legs[t] = legs.get(t, 0) + w / 100
+            elif w and cls != "Liquidità e monetario":
+                return None
+        tot = sum(legs.values())
+        return {t: w / tot for t, w in legs.items()} if tot > 0 else None
+    storia = storia or [dict(d="", allocazione=alloc)]
+    fasi = [(r["d"], pesi(r["allocazione"])) for r in storia]
+    if any(not l for _, l in fasi):
         return None
-    legs = {t: w / tot for t, w in legs.items()}
-    first = max(min(prices[t]) for t in legs)
-    days = sorted({d for t in legs for d in prices[t] if d >= max(first, start)})
+    tutti = {t for _, l in fasi for t in l}
+    first = max(min(prices[t]) for t in tutti)
+    days = sorted({d for t in tutti for d in prices[t] if d >= max(first, start)})
     last = {}
-    for t in legs:  # ultimo prezzo noto fino al primo giorno
+    for t in tutti:  # ultimo prezzo noto fino al primo giorno
         ds = [d for d in prices[t] if d <= days[0]] if days else []
         last[t] = prices[t][max(ds)] if ds else None
-    out, val, units, month = {}, 100.0, {}, None
+    out, val, units, stato = {}, 100.0, {}, None
     for d in days:
-        for t in legs:
+        for t in tutti:
             if d in prices[t]:
                 last[t] = prices[t][d]
         if any(v is None for v in last.values()):
             continue
         if units:
-            val = sum(units[t] * last[t] for t in legs)
-        if d[:7] != month:  # ribilanciamento mensile
-            units = {t: val * w / last[t] for t, w in legs.items()}
-            month = d[:7]
+            val = sum(u * last[t] for t, u in units.items())
+        k = max((j for j, (g, _) in enumerate(fasi) if g <= d), default=0)
+        if (d[:7], k) != stato:  # ribilanciamento mensile o nuovo profilo
+            units = {t: val * w / last[t] for t, w in fasi[k][1].items()}
+            stato = (d[:7], k)
         out[d] = round(val, 4)
     short = {"Azioni": "azioni mondo", "Obbligazioni": "obbligazioni", "Materie prime e oro": "oro", "Liquidità e monetario": "monetario"}
-    name = "Mix del profilo: " + ", ".join(f"{alloc[c]:.0f}% {short.get(c, c.lower())}" for c in alloc if alloc[c])
-    return name, out
+    nome = lambda al: ", ".join(f"{al[c]:.0f}% {short.get(c, c.lower())}" for c in al if al[c])
+    prima = "".join(f"; fino al {date.fromisoformat(b['d']).strftime('%d/%m/%Y')} {nome(a['allocazione'])}" for a, b in zip(storia, storia[1:]))
+    return "Mix del profilo: " + nome(alloc) + prima, out

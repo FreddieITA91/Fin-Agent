@@ -495,6 +495,31 @@ class Advisor(unittest.TestCase):
         self.assertEqual(ciclo(40, 95, date(2027, 6, 1), r1)[0], {})
         self.assertEqual(self.adv.prossima_revisione("2026-08-31", 126), "2027-02-28")
 
+    def test_scelta_automatica(self):
+        import fa_scelta as C, tempfile
+        a, b = dict(satelliti=0.2, n=4, ribilancia=252), dict(satelliti=0.1, n=4, ribilancia=252)
+        ris = lambda pa, pb, ok=True: {C.chiave(p): dict(parametri=p, punteggio=x, ammessa=m) for p, x, m in ((a, pa, True), (b, pb, ok))}
+        r = C.decidi(ris(0.5, 0.6), None, a, "2027-01-04")
+        self.assertEqual((r["in_uso"], r["candidato"]), (a, None))                        # sotto il margine: non si cambia
+        r = C.decidi(ris(0.5, 0.9, False), None, a, "2027-01-04")
+        self.assertIsNone(r["candidato"])                                                # troppo ribasso: escluso
+        r = C.decidi(ris(0.5, 0.9), None, a, "2027-01-04")
+        r = C.decidi(ris(0.5, 0.9), r, a, "2027-01-20")                                   # stesso mese: conta una volta
+        self.assertEqual((r["in_uso"], r["conferme"]), (a, 1))
+        r = C.decidi(ris(0.5, 0.9), r, a, "2027-02-01")
+        fermo = C.decidi(ris(0.5, 0.5), r, a, "2027-03-01")
+        self.assertEqual((fermo["in_uso"], fermo["conferme"]), (a, 0))                    # un mese senza vantaggio azzera
+        r = C.decidi(ris(0.5, 0.9), r, a, "2027-03-01")
+        self.assertEqual((r["in_uso"], len(r["storia"])), (b, 1))
+        self.assertEqual(C.norma(dict(satelliti=0, n=8, ribilancia=63))["n"], 4)
+        with tempfile.TemporaryDirectory() as tmp:
+            prof = dict(parametri_attivi=dict(a, trend=True), scelta_automatica=True)
+            t = Path(tmp) / "fa_tuning.json"
+            self.assertEqual(self.adv.tuned_params(prof, t)["satelliti"], 0.2)           # senza file valgono quelli del profilo
+            (Path(tmp) / "scelta.json").write_text(json.dumps(r))
+            self.assertEqual(self.adv.tuned_params(prof, t)["satelliti"], 0.1)
+            self.assertEqual(self.adv.tuned_params(dict(prof, scelta_automatica=False), t)["satelliti"], 0.2)
+
     def test_mix_con_storia_del_profilo(self):
         import fa_andamento as A, tempfile
         px = {"SWDA.MI": {"2026-01-02": 10.0, "2026-01-05": 11.0, "2026-01-06": 11.0, "2026-01-07": 12.1},

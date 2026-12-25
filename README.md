@@ -124,6 +124,11 @@ La revisione a 12 mesi rende più di quella a 3 mesi in ogni colonna, soprattutt
 satelliti sul passivo **non** è invece dimostrato: con soli ETF è negativo fino al 2018, il ribasso massimo è circa 2 punti
 peggiore, e la colonna con le azioni singole è gonfiata dalle società sopravvissute.
 
+**Scelta automatica.** Con `"scelta_automatica": true` nel profilo, ogni mese `fa_scelta.py` confronta 21 impostazioni (quota e
+numero dei satelliti, frequenza di revisione, passivo) a parità di allocazione, al netto di imposte, scarto e commissioni, nelle
+quattro prove e con 12 mesi di partenza. Cambia solo se la stessa impostazione batte quella in uso di almeno 0,20 punti per 3
+mesi di fila. Risultato in `taratura/scelta.json`. È una stima sul passato: nessuna impostazione supera la porta statistica.
+
 **Mix del profilo.** Il confronto usa i pesi in vigore in ogni periodo (`storico/allocazioni.jsonl`), non quelli di oggi.
 
 `fa_studio_attivo.json` confronta 32 impostazioni (quota satelliti 10-40%, fino a 5 o 8 satelliti, ribilanciamento mensile o trimestrale, filtro sulla base) sull'intero periodo e dal 2019, con e senza azioni singole. Scelta: satelliti 20% dell'azionario, fino a 8, ribilanciamento trimestrale, importo minimo 500 € (impostati nel profilo). Batte il passivo in tutte e quattro le prove; il ribilanciamento mensile rende meno in ogni impostazione per tasse e commissioni. Le motivazioni sono nella pagina, sezione «Il motore contro il passivo».

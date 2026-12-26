@@ -719,7 +719,7 @@ function rowsModel(){
   const old = (a, m) => { const [codice, etichetta] = !m ? (a.startsWith("Tenere") ? ["tieni","Tieni, non aumentare"] : ["vendi","Vendi tutto"])
     : a.startsWith("Acquistare") ? ["compra","Compra"] : a.startsWith("Aumentare") ? ["compra","Aumenta"] : a.startsWith("Ridurre") ? ["vendi","Riduci"] : ["tieni","Tieni"];
     return {codice, etichetta}; };
-  C.portafoglio.forEach(p => rows.push({decisione:p.decisione||old(p.azione,true), t:p.t, nome:p.nome, isin:p.isin, ruolo:p.ruolo, giudizio:p.giudizio, ora:(held[p.t]||{}).valore||0, obiettivo:p.importo,
+  C.portafoglio.forEach(p => rows.push({decisione:p.decisione||old(p.azione,true), t:p.t, nome:p.nome, isin:p.isin, ruolo:p.ruolo, perche:p.perche, giudizio:p.giudizio, ora:(held[p.t]||{}).valore||0, obiettivo:p.importo,
     azione:p.azione, motivo:p.motivo, fascia:p.fascia, quote:p.quote, prezzo:p.prezzo, valuta:p.valuta, pos:held[p.t], modello:true}));
   C.fuori_modello.forEach(o => rows.push({decisione:o.decisione||old(o.azione,false), sostituto:o.sostituto, t:o.t, nome:o.nome, isin:o.isin, ruolo:"fuori modello", giudizio:o.giudizio, ora:o.valore,
     obiettivo:o.obiettivo_eur!=null?o.obiettivo_eur:(o.azione.startsWith("Tenere")?o.valore:0), azione:o.azione, motivo:o.motivo,
@@ -729,7 +729,7 @@ function rowsModel(){
 
 let VIEW = "peso";
 const votoHTML = x => `<p class="small">Valutazione del titolo da solo: <b>${voto(x.punteggio)}</b>, ${nf(x.punteggio,0)}/100 (confidenza ${esc(x.confidenza)}). È una misura, non un'indicazione: vale la decisione «${esc(x.decisione.etichetta)}», che guarda il portafoglio intero.</p>`;
-const whyTxt = r => { const m = r.motivo || "", k = r.modello ? -1 : m.indexOf("nel modello: "); return k >= 0 ? m.slice(k + 13) : m; };
+const whyTxt = r => { if (r.perche) return r.perche; const m = r.motivo || "", k = r.modello ? -1 : m.indexOf("nel modello: "); return k >= 0 ? m.slice(k + 13) : m; };
 // riga del portafoglio: grafico e variazioni sui sei orizzonti, in euro (D.andamenti)
 const TFS = [["g","1g","1 giorno",1],["s","1s","1 settimana",5],["m","1m","1 mese",21],["t","3m","3 mesi",63],["x","6m","6 mesi",126],["a","1a","1 anno",252]];
 let TF = "a";
@@ -1047,7 +1047,7 @@ function oggi(el){
     const f = Q.fasi[0], G = {}, altri = Q.fasi.slice(1).reduce((n, x) => n + x.ordini.length, 0);
     f.ordini.forEach(o => { const g = G[o.tipo+o.t] = G[o.tipo+o.t] || {...o, importo:0, n:0}; g.importo += o.importo; g.n++; });
     const R = {}; rowsModel().forEach(r => R[r.t] = r);
-    h += `<div class="card"><h3 style="margin-top:0">Da fare: ${esc(f.quando.toLowerCase())}</h3>${Object.values(G).map(o => `<div class="todo"><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b><span><a href="#" data-goto="${esc(o.t)}"><b>${esc(o.t)}</b></a> ${esc(o.nome||(R[o.t]||{}).nome||"")}${o.n>1?`<small>in ${o.n} rate, a distanza di un mese</small>`:""}${o.tipo==="acquisto"&&o.fascia?`<small>prezzo tra ${px(o.fascia.da)} e ${px(o.fascia.a)}</small>`:""}</span><b>${eur(o.importo)}</b></div>`).join("")}
+    h += `<div class="card"><h3 style="margin-top:0">Da fare: ${esc(f.quando.toLowerCase())}</h3>${Object.values(G).map(o => `<div class="todo"><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b><span><a href="#" data-goto="${esc(o.t)}"><b>${esc(o.t)}</b></a> ${esc(o.nome||(R[o.t]||{}).nome||"")}${o.n>1?`<small>in ${o.n} rate, a distanza di un mese</small>`:""}${o.tipo==="acquisto"&&(R[o.t]||{}).perche?`<small><b>Perché:</b> ${esc(R[o.t].perche)}</small>`:o.tipo==="vendita"&&(R[o.t]||{}).modello?`<small><b>Perché:</b> resta nel portafoglio, ma pesa più del previsto</small>`:""}${o.tipo==="acquisto"&&o.fascia?`<small>prezzo tra ${px(o.fascia.da)} e ${px(o.fascia.a)}</small>`:""}</span><b>${eur(o.importo)}</b></div>`).join("")}
       <p class="small">Commissioni e imposte del piano: circa ${eur(Q.commissioni + (Q.imposte_stimate||0))}.${altri?` Altri ${altri} ordini più avanti.`:""}</p>${vai("piano", "Motivi, importi e tasse")}</div>`;
   } else h += `<div class="card"><h3 style="margin-top:0">Niente da fare</h3><p class="small">Il portafoglio coincide con quello consigliato.</p></div>`;
   h += X.novita || "";
@@ -1671,7 +1671,8 @@ function confronto(el){
   el.innerHTML = engine("Motore di confronto", "mette a confronto strumenti tra loro, con il gruppo e con il passato (collaudo storico).") + `<div class="card"><div class="cmp-sel">${CMP.map(t => `<span class="chip">${esc(t)}<b data-rm="${esc(t)}">✕</b></span>`).join("")}
     <input id="cmpadd" list="cmplist" placeholder="Aggiungi ticker (max 8)"><datalist id="cmplist">${D.strumenti.map(x => `<option value="${esc(x.t)}">${esc(x.nome)}</option>`).join("")}</datalist>
     ${PERIODS.map(p => `<button class="b${CMPP===p[0]?" on":""}" data-per="${p[0]}">${p[1]}</button>`).join("")}</div>
-    ${relChart(CMP, CMPP)}</div>
+    ${relChart(CMP, CMPP)}
+    ${rowsModel().filter(r => r.perche && CMP.includes(r.t)).map(r => `<p class="small"><b>${esc(r.t)}</b> · ${esc(r.ruolo.toLowerCase())}, ${esc(r.decisione.etichetta.toLowerCase())}. ${esc(r.perche)}</p>`).join("")}</div>
     ${xs.length?`<div class="tbl"><table><tr><th></th>${xs.map(x => `<th><a href="#" data-open="${esc(x.t)}">${esc(x.t)}</a><br><span class="small">${esc(x.nome)}</span></th>`).join("")}</tr>${rows.map(([l,f]) => `<tr><td class="small">${l}</td>${xs.map(x => `<td>${f(x)}</td>`).join("")}</tr>`).join("")}</table></div>`:""}
     <h2>Classifica per gruppo</h2><div class="filters"><select id="grp">${groups.map(g => `<option>${esc(g)}</option>`).join("")}</select></div><div id="grptab"></div>`;
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { CMP = CMP.filter(t => t!==b.dataset.rm); confronto(el); cmpRefresh(); });

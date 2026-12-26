@@ -703,7 +703,9 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
                 chosen.append(second)
         for x in chosen:
             pick(x, "Obbligazioni", bond_w / len(chosen),
-                 f"miglior punteggio tra le obbligazioni acquistabili ({x['gruppo'].lower()})" if x is first else
+                 (f"già in portafoglio e del tipo previsto dalle regole ({x['gruppo'].lower()})" if mode == "fisso" and x["t"] in held and x["gruppo"] in groups else
+                  f"obbligazioni ampie e stabili, come nel collaudo ({x['gruppo'].lower()})" if mode == "fisso" and x["t"] in BONDS_FIXED else
+                  f"miglior punteggio tra le obbligazioni acquistabili ({x['gruppo'].lower()})") if x is first else
                  f"seconda componente poco correlata con {first['t']} ({x['gruppo'].lower()})")
         used += len(chosen)
         for y in [y for y in bs if y not in chosen][:3]:
@@ -716,6 +718,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
     core_c = [x for x in eq if x["diversificato"] and x["area"] == "Mondo"]
     sat_share = par["satelliti"]
     sats = []
+    sat_pool = []
     sat_vs = []
     frozen = []
     from datetime import date as _date
@@ -864,6 +867,53 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
     elif eq_w > 0:
         cash_left += eq_w
 
+    # in breve: perché questo strumento e non l'alternativa più vicina (solo fatti che la scelta ha usato davvero)
+    byt = {x["t"]: x for x in results}
+    giorno = lambda d: f"{d[8:10]}/{d[5:7]}/{d[:4]}"
+
+    def contro(x, y):
+        """Motivo, in poche parole, per cui y non è al posto di x."""
+        if x.get("indice") and y.get("indice") == x["indice"]:
+            return f"{y['t']} segue lo stesso indice" + (": cambiare costerebbe commissioni e tasse senza vantaggio" if x["t"] in held else "")
+        if y["punteggio"] < x["punteggio"]:
+            return f"{y['t']} ha un punteggio più basso ({y['punteggio']:.0f} contro {x['punteggio']:.0f})"
+        if x["t"] in held:
+            return f"{y['t']} ha un punteggio simile o migliore ({y['punteggio']:.0f} contro {x['punteggio']:.0f}), ma cambiare costerebbe commissioni e tasse"
+        return ""
+
+    def perche(p):
+        x, ruolo = byt[p["t"]], p["ruolo"]
+        scelti = {q["t"] for q in picks}
+        altri = [y for y in cands if y["t"] not in scelti and comprabile(y) and y["giudizio"] not in ("Vendi", "Evita", "Non adatto")]
+        ordina = lambda ys: sorted(ys, key=lambda y: (not (x.get("indice") and y.get("indice") == x["indice"]), -y["punteggio"]))
+        if ruolo == "Base azionaria":
+            testo = "È la base: azioni mondiali in un solo ETF. Ciò che oggi corre di più sta nei satelliti, con un peso piccolo"
+            alt = ordina([y for y in altri if y in core_c])
+            if alt and rets.corr(x["t"], alt[0]["t"]) > 0.95 and x["t"] in held:
+                return f"{testo}. {alt[0]['t']} si muove quasi allo stesso modo: cambiare costerebbe commissioni e tasse senza un vantaggio chiaro."
+        elif ruolo == "Satellite":
+            testo = f"Scelto alla revisione del {giorno(rev['data'])} tra i più forti fuori dalla base" + (
+                f" (oggi forza {x['forza_relativa']:.0f} su 100)" if x.get("forza_relativa") is not None else "")
+            alt = [y for y in altri if y in sat_pool or (x.get("indice") and y.get("indice") == x["indice"])]
+            alt = ordina([y for y in alt if y["gruppo"] == x["gruppo"]] or alt)
+            y = alt[0] if alt else None
+            if y and not (x.get("indice") and y.get("indice") == x["indice"]):
+                gem = next((s["t"] for s in sats if rets.corr(s["t"], y["t"]) > 0.8), None)
+                if rets.corr(core[0]["t"], y["t"]) > 0.92:
+                    return f"{testo}. {y['t']} è troppo simile alla base {core[0]['t']}."
+                if gem:
+                    return f"{testo}. {y['t']} si muove quasi come {gem}: sarebbe un doppione."
+                if y["punteggio"] >= x["punteggio"]:
+                    return f"{testo}. {y['t']} oggi ha un punteggio più alto, ma i satelliti si cambiano solo alla revisione del {giorno(prossima_revisione(rev['data'], par.get('ribilancia')))}."
+        else:
+            testo = {"Obbligazioni": "Riduce le oscillazioni; " + p["motivo"].split(";")[0], "Oro e materie prime": "Bilancia azioni e obbligazioni nelle crisi",
+                     "Liquidità": "Rende il tasso a breve dell'euro con rischio minimo"}[ruolo]
+            alt = ordina([y for y in altri if MACRO.get(y["classe"]) == p["macro"]])
+        c = contro(x, alt[0]) if alt else ""
+        return f"{testo}. {c}." if c else f"{testo}."
+    for p in picks:
+        p["perche"] = perche(p) + (f" {sostituzioni[p['t']][0].upper()}{sostituzioni[p['t']][1:]}." if "non disponibile" in sostituzioni.get(p["t"], "") else "")
+
     # importi, quantità e azioni rispetto al portafoglio attuale
     frozen_w = sum((held[x["t"]].get("valore") or 0) / capital for x in frozen) if capital else 0
     total_w = sum(p["peso"] for p in picks) + cash_left + frozen_w  # le posizioni tenute fuori quota restano fuori dai pesi
@@ -905,7 +955,9 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
                 or next((p for p in picks if p["macro"] == h.get("macro") and p["ruolo"] != "Satellite"), None)
                 or next((p for p in picks if p["macro"] == h.get("macro")), None))
         why = next((d["motivo"] for d in discarded if d["t"] == t), None)
-        if why is None:
+        if why is None and t in frozen_ts:
+            why = ""
+        elif why is None:
             why = ("storico troppo breve per l'analisi: decidere quando avrà almeno qualche mese di quotazioni" if x is None
                    else (x.get("motivo") or "non adatto al profilo") if (not x["ue"] or x["adeguatezza"] < 35) else "escluso dal profilo")
         if g == "Vendi":

@@ -357,6 +357,30 @@ class Advisor(unittest.TestCase):
         self.assertEqual(B.target("medio", "crescita", al), dict(az=0.7, ob=0.2, mm=0.05, oro=0.05))
         self.assertEqual(B.target("medio", "crescita")["az"], 0.8)
 
+    def test_perche_questo_strumento(self):
+        from datetime import date
+        par = dict(satelliti=0.2, n=2, ingresso=60, uscita=None, trend=True, ribilancia=252, tattica=0, obbligazioni=[1, "fisso"], banda=0.5)
+        prof = dict(self.adv.DEFAULT_PROFILE, capitale_eur=20000, parametri_attivi=par)
+        for x in self.results:
+            if x["t"] == "BOND1":
+                x["gruppo"] = "Governative"
+            if x["t"] == "BOND2":
+                x.update(t="SEGA.MI", gruppo="Governative")
+        self.series["SEGA.MI"], self.meta["SEGA.MI"] = self.series["BOND2"], self.meta["BOND2"]
+        pos = [dict(t=t, nome=t, valore=v, costo=v, peso=v / 20000, macro=m, settore=s) for t, v, m, s in (
+            ("CORE1", 12000, "Azioni", ""), ("BOND1", 1000, "Obbligazioni", ""), ("HLTH", 600, "Azioni", "Salute"))]
+        out = self.adv.build(self.results, self.series, self.meta, prof, self.adv.target_allocation(prof), dict(etichetta="Neutrale"),
+                             dict(totale=20000, liquidita=6400, posizioni=pos), date(2026, 12, 26),
+                             revisione=dict(data="2026-12-25", quota=0.2, n=2, satelliti={"TECH1": 0.5, "FIN": 0.5}, tenuti=["HLTH"]))
+        P = {p["t"]: p for p in out["portafoglio"]}
+        self.assertTrue(all(p["perche"].endswith(".") and len(p["perche"]) < 330 for p in P.values()))
+        self.assertIn("è la base", P["CORE1"]["perche"].lower())
+        self.assertIn("TECH2", P["FIN"]["perche"])                                       # più forte, ma si aspetta la revisione
+        self.assertIn("revisione del 25/12/2027", P["FIN"]["perche"])
+        self.assertIn("già in portafoglio", P["BOND1"]["motivo"])                        # non «miglior punteggio»
+        tenuto = next(o for o in out["fuori_modello"] if o["t"] == "HLTH")
+        self.assertNotIn("escluso dal profilo", tenuto["motivo"].lower())
+
     def test_small_capital_means_fewer_instruments(self):
         small = self.build(capitale_eur=4000)
         big = self.build(capitale_eur=60000)

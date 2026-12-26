@@ -128,6 +128,9 @@ peggiore, e la colonna con le azioni singole è gonfiata dalle società sopravvi
 *Mercati*, *Strategia* (regole, rendimento, checkpoint, esiti, metodo), *Studio* (consiglio AI, sbobinatore). Le schede sono
 elencate in `MENU` dentro `fa_dashboard.html`; i vecchi indirizzi (`#portafoglio`, `#verifica`…) restano validi.
 
+**Perché questo e non un altro.** Ogni strumento del modello ha un campo `perche` (`fa_advisor.py`): ruolo e motivo per cui
+l'alternativa più vicina non è al suo posto. Si legge in *Oggi*, in *Posizioni* e sotto il grafico di *Confronto*.
+
 **Scelta automatica.** Con `"scelta_automatica": true` nel profilo, ogni mese `fa_scelta.py` confronta 21 impostazioni (quota e
 numero dei satelliti, frequenza di revisione, passivo) a parità di allocazione, al netto di imposte, scarto e commissioni, nelle
 quattro prove e con 12 mesi di partenza. Cambia solo se la stessa impostazione batte quella in uso di almeno 0,20 punti per 3

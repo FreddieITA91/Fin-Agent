@@ -327,7 +327,7 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         import fa_consiglio
         if os.environ.get("FA_CONSIGLIO", "1") != "0":
             fa_consiglio.maybe_open(state, data, now.date(), force=os.environ.get("FA_CONSIGLIO") == "apri")
-        data["consiglio"] = fa_consiglio.summary(state)
+        data["consiglio"] = fa_consiglio.summary(state, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
     except Exception as exc:
         gaps["consiglio"] = f"{type(exc).__name__}: {exc}"[:240]
     site.mkdir(parents=True, exist_ok=True)

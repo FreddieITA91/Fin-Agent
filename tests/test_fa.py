@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+os.environ.setdefault("FA_CONSIGLIO_PR", "0")  # nessuna chiamata a GitHub nei test
 
 import fa_advisor as Adv  # noqa: E402
 import fa_analysis as A  # noqa: E402
@@ -1221,6 +1222,25 @@ class Costi(unittest.TestCase):
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500)), 250)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=2000)), 500)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500, ordine_minimo_eur=100)), 125)
+
+class ConsiglioPR(unittest.TestCase):
+    def test_implementazioni_con_stato_delle_pull_request(self):
+        import fa_consiglio as K
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "consiglio" / "2026-01-05"
+            d.mkdir(parents=True)
+            u5, u6 = "https://github.com/o/r/pull/5", "https://github.com/o/r/pull/6"
+            (d / "STATO.json").write_text(json.dumps(dict(sessione="2026-01-05", fase="chiusa", pull_request=[u5])))
+            (d / "esiti.json").write_text(json.dumps(dict(proposte=[dict(id="claude-1-1", esito="supera", pr=u5, adottata=None)])))
+            (d / "sintesi.md").write_text(f"Lavoro suggerito poi fatto: [#6]({u6}).")
+            self.assertEqual(K.pr_della_sessione(d), [u5, u6])
+            orig = K.stato_pr
+            K.stato_pr = lambda urls, token=None: {u5: dict(numero=5, titolo="t", stato="unita", data="2026-01-07")}
+            try:
+                s = K.summary(Path(tmp), leggi_pr=True)
+            finally:
+                K.stato_pr = orig
+            self.assertEqual([x.get("stato") for x in s["implementazioni"]], ["unita", None])
 
 
 if __name__ == "__main__":

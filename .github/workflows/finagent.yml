@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read  # stato delle pull request del consiglio (unite, aperte) per la pagina
 
 concurrency:
   group: finagent-cycle
@@ -108,6 +109,7 @@ jobs:
         env:
           FA_PAGE_KEY: ${{ secrets.FA_PAGE_KEY }}
           FA_STATE_REPOSITORY: ${{ secrets.FA_STATE_REPOSITORY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 fa_run.py --state state --site site | tee run.json
           test -s site/data.enc

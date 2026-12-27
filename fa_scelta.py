@@ -9,8 +9,13 @@ quota e numero dei satelliti, frequenza di revisione, e il passivo puro. Regole 
 3. Punteggio = metà media delle quattro prove + metà prova peggiore, poi mediato con le impostazioni vicine: vince chi va
    bene ovunque, non chi ha un picco isolato.
 4. Escluso chi ha un ribasso massimo medio peggiore di quello del passivo di oltre RIBASSO punti in una prova.
-5. Si cambia solo se lo stesso candidato batte l'impostazione in uso di almeno MARGINE punti per CONFERME mesi di fila:
-   cambiare costa imposte, e un mese fortunato non è una prova.
+5. Si cambia solo se il candidato batte l'impostazione in uso di almeno MARGINE punti E supera contro di essa la stessa
+   porta statistica che fa_verifica usa contro il passivo (bootstrap a blocchi sui rendimenti giornalieri appaiati,
+   4 prove su 4, livello ALPHA corretto per il numero di alternative provate). Il margine da solo non basta: nel
+   dicembre 2026 gli intervalli all'80% della differenza tra due impostazioni vicine erano larghi da 0,3 a 4 punti
+   l'anno, molto più dei 0,2 punti del margine, e il cambio sarebbe stato deciso dal rumore.
+6. Poi CONFERME mesi di fila. Le conferme proteggono da un dato sbagliato in un mese, non sono prove indipendenti:
+   ogni mese la storia cresce di circa 21 sedute su oltre 4.000, e il risultato del mese dopo è quasi lo stesso.
 
 È una stima, non una garanzia: la porta statistica di fa_verifica resta il giudizio severo sul vantaggio dell'attivo.
 Il risultato va in taratura/scelta.json dello stato; il consulente lo usa se il profilo ha «scelta_automatica»: true.
@@ -90,17 +95,51 @@ def misura(mk, pp, pp_etf, base, tgt, capitale, extra=()):
     return out
 
 
-def decidi(ris: dict, prima: dict | None, in_uso: dict, oggi: str) -> dict:
-    """Applica le regole di cambio. `prima` = scelta.json precedente; `in_uso` = impostazione attuale se non c'è ancora."""
+def prova_cambio(mk, pp, pp_etf, base, tgt, capitale, uso, cand, q):
+    """Porta statistica del candidato contro l'impostazione in uso (non contro il passivo): stesse quattro prove di
+    fa_verifica, una partenza per prova, rendimenti giornalieri appaiati, quantile q. Passa con 4 prove su 4."""
+    fisso = 1.0 / max(1000.0, capitale)
+    rif = dict(B.PASSIVE, obbligazioni=base["obbligazioni"], ribilancia=252)
+
+    def P(c):
+        return dict(base, **c) if c["satelliti"] else dict(rif, ribilancia=c["ribilancia"])
+
+    def dd(v):
+        return float((v / np.maximum.accumulate(v) - 1).min())
+    prove = {}
+    for nome, etf, dal in V.PROVE:
+        p = pp_etf if etf else pp
+        start = next(d for d in p.dates if dal is None or mk.days[d] >= dal)
+        a, b = B.simulate(p, P(cand), tgt, start=start, ordine=fisso), B.simulate(p, P(uso), tgt, start=start, ordine=fisso)
+        prove[nome] = V.esito_prova(a, b, dict(dd=dd(a["v"])), dict(dd=dd(b["v"])), q)
+    return dict(passa=all(x["passa"] for x in prove.values()), prove=prove, quantile=q)
+
+
+def decidi(ris: dict, prima: dict | None, in_uso: dict, oggi: str, porta=None) -> dict:
+    """Applica le regole di cambio. `prima` = scelta.json precedente; `in_uso` = impostazione attuale se non c'è ancora;
+    `porta(parametri)` = porta statistica del candidato contro l'impostazione in uso (prova_cambio). Senza porta nessun
+    candidato è accettato, tranne quando l'impostazione in uso non è più ammessa (ribasso troppo ampio)."""
     prima = prima or {}
     uso = norma(prima.get("in_uso") or in_uso)
     ok = [x for x in ris.values() if x["ammessa"]]
     ora = ris[chiave(uso)]
-    best = max(ok, key=lambda x: x["punteggio"]) if ok else ora
+    sopra = sorted([x for x in ok if chiave(x["parametri"]) != chiave(uso) and x["punteggio"] - ora["punteggio"] >= MARGINE],
+                   key=lambda x: -x["punteggio"])
+    provate, best = [], None
+    for x in sopra:
+        esito = porta(x["parametri"]) if porta else dict(passa=False)
+        provate.append(dict(parametri=x["parametri"], vantaggio=round(x["punteggio"] - ora["punteggio"], 3), **esito))
+        if esito["passa"]:
+            best = x
+            break
+    passata = best is not None
+    if best is None:  # nessuna passa la porta: si riporta comunque il vantaggio della migliore
+        best = max(ok, key=lambda x: x["punteggio"]) if ok else ora
     vantaggio = round(best["punteggio"] - ora["punteggio"], 3)
+    accettato = chiave(best["parametri"]) != chiave(uso) and (passata or not ora["ammessa"])
     storia = list(prima.get("storia") or [])
     cand, conferme = None, 0
-    if chiave(best["parametri"]) != chiave(uso) and (vantaggio >= MARGINE or not ora["ammessa"]):
+    if accettato:
         cand = best["parametri"]
         stesso = prima.get("candidato") and chiave(prima["candidato"]) == chiave(cand)
         ripetuta = (prima.get("generato") or "")[:7] == oggi[:7]  # due tarature nello stesso mese contano una volta
@@ -109,7 +148,7 @@ def decidi(ris: dict, prima: dict | None, in_uso: dict, oggi: str) -> dict:
             storia.append(dict(d=oggi, da=uso, a=cand, vantaggio=vantaggio))
             uso, cand, conferme = cand, None, 0
     return dict(generato=oggi, in_uso=uso, candidato=cand, conferme=conferme, conferme_richieste=CONFERME, margine=MARGINE,
-                vantaggio=vantaggio, storia=storia,
+                vantaggio=vantaggio, storia=storia, porta_cambio=provate,
                 classifica=sorted(ris.values(), key=lambda x: (not x["ammessa"], -x["punteggio"])))
 
 
@@ -129,7 +168,11 @@ def run(cache: Path, state: Path, oggi=None) -> dict:
     _, mk, pp, pp_etf = V.prepara(cache)
     tgt = B.target(prof.get("rischio", "medio"), prof.get("obiettivo") or "crescita", prof.get("allocazione_obiettivo"))
     uso = norma((prima or {}).get("in_uso") or attivi)
-    out = decidi(misura(mk, pp, pp_etf, attivi, tgt, capitale_di(state), [uso]), prima, uso, oggi or date.today().isoformat())
+    ris = misura(mk, pp, pp_etf, attivi, tgt, capitale_di(state), [uso])
+    q = V.ALPHA / max(1, len(ris) - 1)  # correzione per il numero di alternative messe a confronto
+    cap = capitale_di(state)
+    out = decidi(ris, prima, uso, oggi or date.today().isoformat(),
+                 porta=lambda c: prova_cambio(mk, pp, pp_etf, attivi, tgt, cap, uso, c, q))
     out.update(dati_dal=mk.days[mk.start], dati_al=mk.days[-1])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

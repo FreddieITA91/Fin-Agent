@@ -524,17 +524,22 @@ class Advisor(unittest.TestCase):
         import fa_scelta as C, tempfile
         a, b = dict(satelliti=0.2, n=4, ribilancia=252), dict(satelliti=0.1, n=4, ribilancia=252)
         ris = lambda pa, pb, ok=True: {C.chiave(p): dict(parametri=p, punteggio=x, ammessa=m) for p, x, m in ((a, pa, True), (b, pb, ok))}
-        r = C.decidi(ris(0.5, 0.6), None, a, "2027-01-04")
+        r = C.decidi(ris(0.5, 0.9), None, a, "2027-01-04", porta=lambda p: dict(passa=False))
+        self.assertEqual((r["in_uso"], r["candidato"]), (a, None))                        # sopra il margine ma non passa la porta
+        self.assertEqual(r["porta_cambio"][0]["parametri"], b)
+        self.assertIsNone(C.decidi(ris(0.5, 0.9), None, a, "2027-01-04")["candidato"])   # senza porta nessun cambio
+        si = lambda p: dict(passa=True)
+        r = C.decidi(ris(0.5, 0.6), None, a, "2027-01-04", porta=si)
         self.assertEqual((r["in_uso"], r["candidato"]), (a, None))                        # sotto il margine: non si cambia
-        r = C.decidi(ris(0.5, 0.9, False), None, a, "2027-01-04")
+        r = C.decidi(ris(0.5, 0.9, False), None, a, "2027-01-04", porta=si)
         self.assertIsNone(r["candidato"])                                                # troppo ribasso: escluso
-        r = C.decidi(ris(0.5, 0.9), None, a, "2027-01-04")
-        r = C.decidi(ris(0.5, 0.9), r, a, "2027-01-20")                                   # stesso mese: conta una volta
+        r = C.decidi(ris(0.5, 0.9), None, a, "2027-01-04", porta=si)
+        r = C.decidi(ris(0.5, 0.9), r, a, "2027-01-20", porta=si)                                   # stesso mese: conta una volta
         self.assertEqual((r["in_uso"], r["conferme"]), (a, 1))
-        r = C.decidi(ris(0.5, 0.9), r, a, "2027-02-01")
-        fermo = C.decidi(ris(0.5, 0.5), r, a, "2027-03-01")
+        r = C.decidi(ris(0.5, 0.9), r, a, "2027-02-01", porta=si)
+        fermo = C.decidi(ris(0.5, 0.5), r, a, "2027-03-01", porta=si)
         self.assertEqual((fermo["in_uso"], fermo["conferme"]), (a, 0))                    # un mese senza vantaggio azzera
-        r = C.decidi(ris(0.5, 0.9), r, a, "2027-03-01")
+        r = C.decidi(ris(0.5, 0.9), r, a, "2027-03-01", porta=si)
         self.assertEqual((r["in_uso"], len(r["storia"])), (b, 1))
         self.assertEqual(C.norma(dict(satelliti=0, n=8, ribilancia=63))["n"], 4)
         with tempfile.TemporaryDirectory() as tmp:

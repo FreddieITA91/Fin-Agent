@@ -23,7 +23,7 @@ DEFAULT_PROFILE = {
     "capitale_eur": None,               # capitale da investire; se assente: valore del portafoglio o 10.000 € di esempio
     "numero_strumenti_max": None,       # se assente dipende dal capitale (da 4 a 12)
     "importo_minimo_eur": 1000,         # sotto questo importo una posizione costa più di quanto diversifica
-    "ordine_minimo_eur": 250,           # nessun ordine più piccolo: 1 € di commissione resta sotto lo 0,4% (costi 2026)
+    "ordine_minimo_eur": 250,           # nessun ordine più piccolo: 1 € di commissione resta sotto lo 0,4%
     "quota_satellite": None,            # parte dell'azionario per satelliti (titoli, settori, temi); se assente dal rischio
     "tattica_regime": True,             # sposta alcuni punti tra azioni e liquidità secondo il regime di mercato
     # Parametri tarati dallo stress test a ritroso (fa_backtest.py -> fa_tuning.json); qui si possono forzare:
@@ -403,7 +403,7 @@ def final_decision(azione, in_model, order=None):
 
 def ordine_minimo(profile) -> float:
     """Importo minimo di un ordine: il più alto tra `ordine_minimo_eur` (250 €) e un quarto dell'importo minimo di una
-    posizione. Con 1 € a ordine, 250 € tengono la commissione sotto lo 0,4%; nel 2026 76 ordini erano sotto i 150 €."""
+    posizione. Con 1 € a ordine, 250 € tengono la commissione sotto lo 0,4%."""
     return max(float(profile.get("ordine_minimo_eur") or DEFAULT_PROFILE["ordine_minimo_eur"]),
                0.25 * float(profile.get("importo_minimo_eur") or 1000))
 

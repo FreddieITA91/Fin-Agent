@@ -1228,6 +1228,24 @@ class Costi(unittest.TestCase):
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=2000)), 500)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500, ordine_minimo_eur=100)), 125)
 
+class PianoCorrente(unittest.TestCase):
+    def test_piano_e_valutazione(self):
+        import fa_consiglio as K, tempfile
+        data = dict(generato="2027-01-04T07:00", consulente=dict(capitale=1000, parametri=dict(n=4, scelta={}),
+                    portafoglio=[dict(t="AAA", nome="A", ruolo="base", peso=0.5, azione="Accumula", extra=1)],
+                    fuori_modello=[dict(t="BBB", azione="Vendi tutto", motivo="fuori quota")],
+                    scartati=[dict(t="CCC", punteggio=60, motivo="nessun posto")],
+                    piano=dict(fasi=[dict(fase=1, quando="oggi", ordini=[dict(tipo="vendi", t="BBB", importo=100)])], fisco={})))
+        P = K.piano_corrente(data)
+        self.assertEqual((P["modello"][0]["azione"], P["fuori_modello"][0]["t"], P["ordini"][0]["fase"], P["opportunita"][0]["t"]),
+                         ("Accumula", "BBB", 1, "CCC"))
+        self.assertNotIn("extra", P["modello"][0]); self.assertNotIn("scelta", P["parametri"])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "valutazione.json").write_text(json.dumps(dict(voci=[dict(t="BBB", verdetto="conferma")])))
+            self.assertEqual(K._session(Path(tmp))["valutazione"]["voci"][0]["t"], "BBB")
+            self.assertIsNone(K._session(Path(tmp) / "x")["valutazione"])
+
+
 class ConsiglioPR(unittest.TestCase):
     def test_implementazioni_con_stato_delle_pull_request(self):
         import fa_consiglio as K

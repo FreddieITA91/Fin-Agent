@@ -202,6 +202,28 @@ def proposals(text):
     return out
 
 
+def piano_corrente(data) -> dict:
+    """Le decisioni del motore di oggi, strumento per strumento, per la valutazione del consiglio
+    (storico/piano_corrente.json nello stato privato, riscritto a ogni ciclo): modello con pesi e azioni, posizioni fuori
+    modello (vendite, sostituzioni, tenute), ordini del piano in fasi e i migliori candidati scartati (opportunità)."""
+    C = data.get("consulente") or {}
+    Q = C.get("piano") or {}
+    k = lambda x, ks: {f: x.get(f) for f in ks if x.get(f) is not None}
+    return dict(
+        generato=data.get("generato"), capitale=C.get("capitale"), regime=(data.get("regime") or {}).get("etichetta"),
+        parametri={a: b for a, b in (C.get("parametri") or {}).items() if a != "scelta"},
+        revisione=C.get("revisione"),
+        modello=[k(p, ("t", "nome", "ruolo", "classe", "settore", "peso", "importo", "attuale", "differenza", "azione",
+                       "giudizio", "punteggio", "motivo", "perche")) for p in C.get("portafoglio") or []],
+        fuori_modello=[k(o, ("t", "nome", "valore", "giudizio", "punteggio", "azione", "motivo", "sostituto",
+                             "punteggio_sostituto", "r12", "r12_confronto")) for o in C.get("fuori_modello") or []],
+        ordini=[dict(fase=f.get("fase"), quando=f.get("quando"), **k(o, ("tipo", "t", "nome", "importo", "motivo", "plusvalenza", "imposta")))
+                for f in Q.get("fasi") or [] for o in f.get("ordini") or []],
+        fisco={a: (Q.get("fisco") or {}).get(a) for a in ("imposte_con_compensazione", "raccolta", "realizzo", "minusvalenze_residue")},
+        opportunita=[k(x, ("t", "nome", "punteggio", "giudizio", "motivo")) for x in (C.get("scartati") or [])[:15]],
+    )
+
+
 def _session(d: Path):
     try:
         st = json.loads((d / "STATO.json").read_text(encoding="utf-8"))
@@ -213,7 +235,11 @@ def _session(d: Path):
         txt = f.read_text(encoding="utf-8")
         contributi.setdefault(r[1], {})[who] = dict(testo=txt[:30000], proposte=proposals(txt))
     sint = d / "sintesi.md"
-    return dict(sessione=d.name, stato=st, contributi=contributi,
+    try:
+        val = json.loads((d / "valutazione.json").read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        val = None
+    return dict(sessione=d.name, stato=st, contributi=contributi, valutazione=val,
                 sintesi=sint.read_text(encoding="utf-8")[:30000] if sint.exists() else None)
 
 

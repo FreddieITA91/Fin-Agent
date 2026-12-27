@@ -1282,18 +1282,38 @@ const KWHO = {claude:["Claude","ricercatore quantitativo","Cl"], chatgpt:["ChatG
 const KROUND = {1:["Round 1 · i mercati","Analisi indipendente del quadro di mercato: dove il motore legge male regime, tendenze, macro, trimestrali e notizie."],2:["Round 2 · strumenti e regole","Critica del round 1 dell'altro e proposte su universo, settori sensibili e regole di selezione, con il piano di collaudo."],3:["Round 3 · portafoglio modello e risoluzione","Portafoglio modello contro il passivo, in aggregato: rischio, rotazione, costi, tasse. Poi accordo o disaccordo su ogni proposta e controllo di coerenza con gli appunti."]};
 const KV = {view:"conv", who:"all"};   // vista del consiglio: conversazione o appunti; filtro per partecipante
 function md(t){
-  const lines = esc(t||"").split("\n"); let h = "", list = false, pre = false;
-  const inl = x => x.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>");
+  const lines = esc(t||"").split("\n"); let h = "", list = false, pre = false, tab = null;
+  const link = (txt, u) => `<a href="${u}" target="_blank" rel="noopener">${txt}</a>`;
+  const inl = x => x.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>")
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (m, a, u) => link(a, u))
+    .replace(/(^|[\s(])(https:\/\/github\.com\/[\w.\/-]+\/pull\/(\d+))/g, (m, pre_, u, n) => pre_ + link("#" + n, u));
+  const cells = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+  const flush = () => { if (list){ h += "</ul>"; list = false; } if (tab){ h += `<div class="tbl"><table class="small">${tab.map((r, i) => `<tr>${r.map(c => i ? `<td>${inl(c)}</td>` : `<th>${inl(c)}</th>`).join("")}</tr>`).join("")}</table></div>`; tab = null; } };
   for (const l of lines){
-    if (l.startsWith("```")) { if (list){h+="</ul>";list=false;} h += pre ? "</pre>" : "<pre>"; pre = !pre; continue; }
+    if (l.startsWith("```")) { flush(); h += pre ? "</pre>" : "<pre>"; pre = !pre; continue; }
     if (pre) { h += l+"\n"; continue; }
+    if (/^\s*\|.*\|\s*$/.test(l)) {
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(l)) continue;  // riga di separazione della tabella
+      if (list){ h += "</ul>"; list = false; }
+      (tab = tab || []).push(cells(l)); continue;
+    }
+    if (tab) flush();
     const hd = l.match(/^(#{1,4})\s+(.*)/), li = l.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/);
     if (li) { if (!list){h+="<ul>";list=true;} h += `<li>${inl(li[1])}</li>`; continue; }
-    if (list){h+="</ul>";list=false;}
+    flush();
     if (hd) h += `<h${hd[1].length+1}>${inl(hd[2])}</h${hd[1].length+1}>`;
     else if (l.trim()) h += `<p>${inl(l)}</p>`;
   }
-  return h + (list?"</ul>":"") + (pre?"</pre>":"");
+  flush();
+  return h + (pre?"</pre>":"");
+}
+const PRST = {unita:["ok","unita"], aperta:["wt","da valutare"], chiusa:["ko","respinta"]};
+function kImpl(K){
+  const I = K.implementazioni || [];
+  if (!I.length) return `<p class="small">Nessuna pull request in questa sessione.</p>`;
+  const n = k => I.filter(x => x.stato===k).length, aperte = n("aperta");
+  return `<p><b>Implementazioni</b>${ii("Le pull request aperte dal passo finale e dopo, con lo stato di oggi letto da GitHub a ogni aggiornamento della pagina. «Unita» vuol dire che la modifica è già nel motore e nella pagina. Il verbale qui sotto è stato scritto al passo finale e non cambia: per lo stato vale questo elenco.")}: ${n("unita")} unite${aperte?`, <b>${aperte} da valutare</b>`:""}${n("chiusa")?`, ${n("chiusa")} respinte`:""}.</p>
+    <table class="small">${I.map(x => { const [c, l] = PRST[x.stato] || ["", "stato non letto"]; return `<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener">#${esc(x.url.split("/").pop())}</a></td><td>${esc(x.titolo||x.url.split("/").slice(-4,-2).join("/"))}</td><td><span class="kes ${c}">${l}</span>${x.data&&x.stato!=="aperta"?` <span class="small">${dday(x.data)}</span>`:""}</td></tr>`; }).join("")}</table>`;
 }
 // sezioni «## Titolo» di un contributo, senza il blocco YAML delle proposte
 function kSections(t){
@@ -1363,7 +1383,7 @@ function kRegistro(R){
       ${tappe.map(([k,l]) => `<div class="kfun ${esc(w)}"><span>${l}</span><span class="meter"><i style="width:${100*(c[k]||0)/mx}%"></i></span><b class="n">${c[k]||0}</b></div>`).join("")}</div>`; }).join("");
   const cl = e => e==="supera" ? "ok" : /non supera|non condivisa/.test(e) ? "ko" : e==="in discussione" ? "wt" : "";
   const rows = [...R.voci].reverse().filter(v => KV.who==="all" || v.autore===KV.who).map(v => `<tr><td>${dday(v.sessione)}</td><td>${kAv(v.autore,"xs")} <b>${esc(v.titolo)}</b><div class="small">${esc(v.id)} · ${esc(v.tipo||"")}${v.priorita?` · ${esc(v.priorita)}`:""}${v.nota?` · ${esc(v.nota)}`:""}</div></td>
-    <td><span class="kes ${cl(v.esito)}">${esc(v.esito)}</span></td><td>${v.adottata===true?'<span class="kes ok">adottata</span>':v.adottata===false?'<span class="kes ko">respinta</span>':"–"}</td><td>${v.pr?`<a href="${esc(v.pr)}" target="_blank" rel="noopener">PR</a>`:""}</td></tr>`).join("");
+    <td><span class="kes ${cl(v.esito)}">${esc(v.esito)}</span></td><td>${v.adottata===true?'<span class="kes ok">adottata</span>':v.adottata===false?'<span class="kes ko">respinta</span>':"–"}</td><td>${v.pr?`<a href="${esc(v.pr)}" target="_blank" rel="noopener">#${esc(v.pr.split("/").pop())}</a>${v.pr_stato?` <span class="kes ${(PRST[v.pr_stato]||[""])[0]}">${(PRST[v.pr_stato]||["",""])[1]}</span>`:""}`:""}</td></tr>`).join("");
   return `<p class="small expl">Quanto rende il consiglio: ogni proposta, da quando viene scritta a quando (forse) entra nel motore. ${R.sessioni} session${R.sessioni===1?"e":"i"}, ${decise} proposte con esito. ${decise<10?"<b>Numeri ancora indicativi</b>: servono 3-4 sessioni chiuse prima di decidere se cambiare il formato (più partecipanti, altri ruoli).":"Se poche proposte superano le prove, il limite sono i dati e non i punti di vista."}</p>
     <div class="kpis">${kpi}</div><div class="grid2">${fun}</div>
     <div class="tbl" style="margin-top:12px"><table><thead><tr><th>Sessione</th><th>Proposta</th><th>Esito</th><th>Decisione</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -1405,7 +1425,7 @@ function kSession(K, archive){
   }
   h += `<div class="kdiv">Verbale e passo finale</div>`;
   if (K.sintesi) {
-    h += `<div class="kverb"><h3>Verbale di Claude Code</h3>${(st.pull_request||[]).length?`<p><b>Pull request da valutare</b> (le approvi o respingi tu): ${st.pull_request.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.split("/").slice(-4).join("/"))}</a>`).join(" · ")}</p>`:`<p class="small">Nessuna pull request aperta in questa sessione.</p>`}
+    h += `<div class="kverb"><h3>Verbale di Claude Code</h3>${kImpl(K)}
       <div class="md">${md(K.sintesi)}</div></div>`;
   } else {
     const fin = Object.values(C[3]||{}).flatMap(c => c.proposte||[]).filter(p => /parametro|regola|dato/.test(p.tipo||""));

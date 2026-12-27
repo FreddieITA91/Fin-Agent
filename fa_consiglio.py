@@ -14,6 +14,7 @@ solo i file e legge lo stato per la pagina. Nessuna chiamata a servizi esterni.
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -216,15 +217,71 @@ def _session(d: Path):
                 sintesi=sint.read_text(encoding="utf-8")[:30000] if sint.exists() else None)
 
 
-def summary(state: Path):
-    """Ultime sessioni per la pagina (la più recente per prima): stato, contributi round per round, sintesi."""
+PR_RE = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
+
+
+def pr_della_sessione(d: Path) -> list:
+    """Pull request citate da una sessione: STATO.json, esiti.json e sintesi.md (anche quelle aperte dopo il passo finale)."""
+    testi = []
+    for f in ("STATO.json", "esiti.json", "sintesi.md"):
+        try:
+            testi.append((d / f).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+    seen = {}
+    for t in testi:
+        for repo, n in PR_RE.findall(t):
+            seen.setdefault(f"https://github.com/{repo}/pull/{n}", None)
+    return list(seen)
+
+
+def stato_pr(urls, token=None, timeout=15) -> dict:
+    """Stato attuale delle pull request dall'API di GitHub: unita (con data), aperta, chiusa senza unire.
+    Senza rete o senza permesso la voce manca: la pagina mostra allora solo il link."""
+    import urllib.request
+    out = {}
+    for u in urls:
+        m = PR_RE.match(u)
+        if not m:
+            continue
+        req = urllib.request.Request(f"https://api.github.com/repos/{m.group(1)}/pulls/{m.group(2)}",
+                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "fin-agent",
+                                              **({"Authorization": f"Bearer {token}"} if token else {})})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                p = json.loads(r.read().decode("utf-8"))
+        except Exception:  # noqa: BLE001 - repository privato, limite di richieste, rete assente
+            continue
+        stato = "unita" if p.get("merged_at") else "aperta" if p.get("state") == "open" else "chiusa"
+        out[u] = dict(numero=p.get("number"), titolo=p.get("title"), stato=stato,
+                      data=(p.get("merged_at") or p.get("closed_at") or p.get("created_at") or "")[:10])
+    return out
+
+
+def summary(state: Path, pr_token=None, leggi_pr=None):
+    """Ultime sessioni per la pagina (la più recente per prima): stato, contributi round per round, sintesi,
+    e lo stato attuale delle pull request di ogni sessione (implementazioni)."""
     root = state / "consiglio"
     sessions = sorted((p for p in root.glob("20??-??-??") if p.is_dir()), reverse=True) if root.exists() else []
     if not sessions:
         return None
+    import os
+    if leggi_pr is None:
+        leggi_pr = os.environ.get("FA_CONSIGLIO_PR", "1") != "0"
+    stati = stato_pr([u for d in sessions[:4] for u in pr_della_sessione(d)], pr_token) if leggi_pr else {}
     out = _session(sessions[0])
     out["archivio"] = [_session(d) for d in sessions[1:4]]
+    for s, d in zip([out] + out["archivio"], sessions[:4]):
+        s["implementazioni"] = [dict(url=u, **stati[u]) if u in stati else dict(url=u) for u in pr_della_sessione(d)]
     out["registro"] = registro(sessions)
+    for v in out["registro"]["voci"]:
+        st = stati.get(v.get("pr") or "")
+        if st:
+            v["pr_stato"] = st["stato"]
+            if v.get("adottata") is None and st["stato"] != "aperta":  # il titolare ha deciso: unita o respinta
+                v["adottata"] = st["stato"] == "unita"
+    for a, c in out["registro"]["conti"].items():
+        c["adottate"] = sum(1 for v in out["registro"]["voci"] if v["autore"] == a and v["adottata"] is True)
     out["firma"] = _firma(out)
     return out
 
@@ -292,7 +349,7 @@ def refresh_page(state: Path, site: Path, url: str) -> bool:
         blob = json.loads(r.read().decode("utf-8"))
     data = json.loads(gzip.decompress(fa_page.decrypt(blob, os.environ.get("FA_PAGE_KEY", ""))).decode("utf-8"))
     import fa_educazione
-    new, edu = summary(state), fa_educazione.load(state)
+    new, edu = summary(state, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")), fa_educazione.load(state)
     same_k = new is None or (data.get("consiglio") or {}).get("firma") == new["firma"]
     same_e = edu is None or json.dumps(edu, sort_keys=True) == json.dumps(data.get("educazione"), sort_keys=True)
     if same_k and same_e:

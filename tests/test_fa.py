@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+os.environ.setdefault("FA_CONSIGLIO_PR", "0")  # nessuna chiamata a GitHub nei test
 
 import fa_advisor as Adv  # noqa: E402
 import fa_analysis as A  # noqa: E402

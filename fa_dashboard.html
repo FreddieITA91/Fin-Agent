@@ -1049,7 +1049,7 @@ function oggi(el){
     const f = Q.fasi[0], G = {}, altri = Q.fasi.slice(1).reduce((n, x) => n + x.ordini.length, 0);
     f.ordini.forEach(o => { const g = G[o.tipo+o.t] = G[o.tipo+o.t] || {...o, importo:0, n:0}; g.importo += o.importo; g.n++; });
     const R = {}; rowsModel().forEach(r => R[r.t] = r);
-    h += `<div class="card"><h3 style="margin-top:0">Da fare: ${esc(f.quando.toLowerCase())}</h3>${Object.values(G).map(o => `<div class="todo"><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b><span><a href="#" data-goto="${esc(o.t)}"><b>${esc(o.t)}</b></a> ${esc(o.nome||(R[o.t]||{}).nome||"")}${o.n>1?`<small>in ${o.n} rate, a distanza di un mese</small>`:""}${o.tipo==="acquisto"&&(R[o.t]||{}).perche?`<small><b>Perché:</b> ${esc(R[o.t].perche)}</small>`:o.tipo==="vendita"&&(R[o.t]||{}).modello?`<small><b>Perché:</b> resta nel portafoglio, ma pesa più del previsto</small>`:""}${o.tipo==="acquisto"&&o.fascia?`<small>prezzo tra ${px(o.fascia.da)} e ${px(o.fascia.a)}</small>`:""}</span><b>${eur(o.importo)}</b></div>`).join("")}
+    h += `<div class="card"><h3 style="margin-top:0">Da fare: ${esc(f.quando.toLowerCase())}</h3>${Object.values(G).map(o => `<div class="todo"><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b><span><a href="#" data-goto="${esc(o.t)}"><b>${esc(o.t)}</b></a> ${esc(o.nome||(R[o.t]||{}).nome||"")}${o.n>1?`<small>in ${o.n} rate, a distanza di un mese</small>`:""}${o.tipo==="acquisto"&&(R[o.t]||{}).perche?`<small><b>Perché:</b> ${esc(R[o.t].perche)}</small>`:o.tipo==="vendita"&&(R[o.t]||{}).modello?`<small><b>Perché:</b> resta nel portafoglio, ma pesa più del previsto</small>`:""}${o.tipo==="acquisto"&&o.fascia?`<small>prezzo tra ${px(o.fascia.da)} e ${px(o.fascia.a)}</small>`:""}${kVerdetto(o.t)}</span><b>${eur(o.importo)}</b></div>`).join("")}
       <p class="small">Commissioni e imposte del piano: circa ${eur(Q.commissioni + (Q.imposte_stimate||0))}.${altri?` Altri ${altri} ordini più avanti.`:""}</p>${vai("piano", "Motivi, importi e tasse")}</div>`;
   } else h += `<div class="card"><h3 style="margin-top:0">Niente da fare</h3><p class="small">Il portafoglio coincide con quello consigliato.</p></div>`;
   const RZ = ((Q||{}).fisco||{}).realizzo || [];
@@ -1407,11 +1407,12 @@ function kSession(K, archive){
     <div class="ktrack">${track}</div>
     <div class="kseats">${seat(parts[0])}<span class="kvs">VS</span>${parts[1]?seat(parts[1]):""}</div>
     ${st.note?`<p class="small" style="margin:10px 0 0">Note: ${esc(typeof st.note==="string"?st.note:JSON.stringify(st.note))}</p>`:""}</div>`;
-  if (!archive) h += `<div class="kbar"><button data-kv="conv" class="${KV.view==="conv"?"on":""}">💬 Conversazione</button><button data-kv="notes" class="${KV.view==="notes"?"on":""}">📌 Appunti e proposte</button><button data-kv="verb" class="${KV.view==="verb"?"on":""}">📜 Verbale</button><button data-kv="reg" class="${KV.view==="reg"?"on":""}">📊 Registro</button><span class="sep"></span>
+  if (!archive) h += `<div class="kbar"><button data-kv="conv" class="${KV.view==="conv"?"on":""}">💬 Conversazione</button><button data-kv="notes" class="${KV.view==="notes"?"on":""}">📌 Appunti e proposte</button><button data-kv="verb" class="${KV.view==="verb"?"on":""}">📜 Verbale</button><button data-kv="val" class="${KV.view==="val"?"on":""}">🧭 Valutazione</button><button data-kv="reg" class="${KV.view==="reg"?"on":""}">📊 Registro</button><span class="sep"></span>
     ${["all",...parts].map(w => `<button data-kw="${w}" class="${KV.who===w?"on":""}">${w==="all"?"Tutti":esc((KWHO[w]||[w])[0])}</button>`).join("")}</div>`;
   const view = archive ? "conv" : KV.view, who = archive ? "all" : KV.who, shown = parts.filter(w => who==="all" || w===who);
   if (view === "notes") return h + kNotebook(K, parts);
   if (view === "reg") return h + kRegistro(K.registro);
+  if (view === "val") return h + kValutazione(kUltimaValutazione(K));
   if (view === "conv") {
     let any = false;
     for (const r of [1,2,3]){
@@ -1432,6 +1433,33 @@ function kSession(K, archive){
     h += `<div class="kverb"><h3>Il verbale non c'è ancora</h3><p class="small expl">${st.fase==="finale"?"Il dibattito è chiuso: alla prossima esecuzione Claude Code":"Finiti i tre round, Claude Code"} scrive la sintesi, prende al massimo tre proposte condivise (parametri, regole, dati) in ordine di priorità, le implementa in un ramo separato, le collauda con le quattro prove contro le regole in uso e il passivo, e apre una pull request per ognuna con i numeri e l'esito («supera» o «non supera»). Le proposte su pagina e processo restano come lavoro suggerito. Nulla cambia nel motore finché non approvi.</p>
       ${fin.length?`<p class="small"><b>Candidate dal round 3</b> (diventano lavoro solo se condivise da entrambi):</p><div class="knotes">${fin.map(p => kNote(p)).join("")}</div>`:""}</div>`;
   }
+  return h;
+}
+// valutazione del consiglio sulle decisioni del motore: la più recente tra la sessione aperta e le precedenti
+function kUltimaValutazione(K){
+  K = K || D.consiglio; if (!K) return null;
+  const s = [K, ...(K.archivio||[])].find(x => x.valutazione && (x.valutazione.voci||[]).length);
+  return s ? {...s.valutazione, sessione:s.sessione} : null;
+}
+const KVER = {conferma:["ok","il consiglio conferma"], contesta:["ko","il consiglio contesta"], "da verificare":["wt","da verificare"]};
+function kVerdetto(t){
+  const V = kUltimaValutazione(); if (!V) return "";
+  const v = (V.voci||[]).find(x => x.t === t); if (!v) return "";
+  const [c, l] = KVER[v.verdetto] || ["", v.verdetto||""];
+  return `<small><span class="kes ${c}">${esc(l)}</span>${v.motivo?` ${esc(v.motivo)}`:""}</small>`;
+}
+function kValutazione(V){
+  if (!V) return `<div class="kempty">La valutazione del portafoglio arriva con il passo finale della prossima sessione: per ogni posizione e ogni ordine del piano (vendite, riduzioni, sostituzioni, accumuli, acquisti) il consiglio dice se conferma o contesta la decisione del motore, e quali nuove opportunità il motore trascura.</div>`;
+  const W = w => w ? `<span class="kes ${(KVER[w]||[""])[0]}">${esc(w)}</span>` : "–";
+  const voci = V.voci || [], n = k => voci.filter(v => v.verdetto===k).length;
+  let h = `<div class="kverb"><h3>Valutazione del portafoglio · sessione del ${dday(V.sessione)} ${ii("Il motore decide con le sue regole; il consiglio controlla ogni decisione con i numeri del piano del giorno indicato. «Contesta» vuol dire che entrambe le AI, o una con prove che l'altra non smentisce, la ritengono sbagliata: il motivo dice quale regola la produce e la proposta collegata la corregge per tutti i casi simili. Finché la correzione non è unita, il motore non cambia.")}</h3>
+    ${V.sintesi?`<div class="md">${md(V.sintesi)}</div>`:""}
+    <p class="small">Piano del ${dday((V.piano_del||"").slice(0,10))}: ${n("conferma")} decisioni confermate, <b>${n("contesta")} contestate</b>${n("da verificare")?`, ${n("da verificare")} da verificare`:""}.</p>
+    <div class="tbl"><table class="small"><tr><th>Strumento</th><th>Decisione del motore</th><th>Consiglio</th><th>Claude</th><th>ChatGPT</th><th>Motivo</th></tr>
+    ${voci.map(v => `<tr><td><b>${esc(v.t)}</b> ${esc(v.nome||"")}</td><td>${esc(v.decisione_motore||"")}</td><td>${W(v.verdetto)}</td><td>${W(v.claude)}</td><td>${W(v.chatgpt)}</td><td>${esc(v.motivo||"")}${v.regola?`<div class="small">regola: <code>${esc(v.regola)}</code></div>`:""}${v.proposta?`<div class="small">proposta ${esc(v.proposta)}</div>`:""}</td></tr>`).join("")}</table></div></div>`;
+  const O = V.opportunita || [];
+  if (O.length) h += `<div class="kverb" style="margin-top:12px"><h3>Nuove opportunità ${ii("Strumenti che il motore non mette nel modello e che il consiglio ritiene da considerare, con il motivo per cui il motore li esclude. Entrano solo se una proposta di regola o di universo supera il collaudo.")}</h3>
+    <div class="tbl"><table class="small"><tr><th>Strumento</th><th>Perché interessa</th><th>Perché il motore lo esclude</th><th>Esito</th></tr>${O.map(o => `<tr><td><b>${esc(o.t)}</b> ${esc(o.nome||"")}</td><td>${esc(o.motivo||"")}</td><td>${esc(o.perche_escluso||"")}</td><td>${esc(o.verdetto||"")}${o.proposta?`<div class="small">proposta ${esc(o.proposta)}</div>`:""}</td></tr>`).join("")}</table></div></div>`;
   return h;
 }
 function consiglio(el){

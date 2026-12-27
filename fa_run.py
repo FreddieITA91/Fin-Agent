@@ -325,6 +325,9 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         gaps["educazione"] = f"{type(exc).__name__}: {exc}"[:240]
     try:  # consiglio delle AI: apre una sessione ogni due settimane (solo file, nessuna chiamata esterna)
         import fa_consiglio
+        (state / "storico").mkdir(parents=True, exist_ok=True)  # decisioni di oggi, per la valutazione del consiglio
+        (state / "storico" / "piano_corrente.json").write_text(
+            json.dumps(fa_consiglio.piano_corrente(data), ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
         if os.environ.get("FA_CONSIGLIO", "1") != "0":
             fa_consiglio.maybe_open(state, data, now.date(), force=os.environ.get("FA_CONSIGLIO") == "apri")
         data["consiglio"] = fa_consiglio.summary(state, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))

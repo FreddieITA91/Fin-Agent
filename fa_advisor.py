@@ -23,6 +23,7 @@ DEFAULT_PROFILE = {
     "capitale_eur": None,               # capitale da investire; se assente: valore del portafoglio o 10.000 € di esempio
     "numero_strumenti_max": None,       # se assente dipende dal capitale (da 4 a 12)
     "importo_minimo_eur": 1000,         # sotto questo importo una posizione costa più di quanto diversifica
+    "ordine_minimo_eur": 250,           # nessun ordine più piccolo: 1 € di commissione resta sotto lo 0,4% (costi 2026)
     "quota_satellite": None,            # parte dell'azionario per satelliti (titoli, settori, temi); se assente dal rischio
     "tattica_regime": True,             # sposta alcuni punti tra azioni e liquidità secondo il regime di mercato
     # Parametri tarati dallo stress test a ritroso (fa_backtest.py -> fa_tuning.json); qui si possono forzare:
@@ -354,6 +355,13 @@ def final_decision(azione, in_model, order=None):
     return dict(codice=code, etichetta=label, fase=order["fase"] if order else None, quando=order["quando"] if order else None)
 
 
+def ordine_minimo(profile) -> float:
+    """Importo minimo di un ordine: il più alto tra `ordine_minimo_eur` (250 €) e un quarto dell'importo minimo di una
+    posizione. Con 1 € a ordine, 250 € tengono la commissione sotto lo 0,4%; nel 2026 76 ordini erano sotto i 150 €."""
+    return max(float(profile.get("ordine_minimo_eur") or DEFAULT_PROFILE["ordine_minimo_eur"]),
+               0.25 * float(profile.get("importo_minimo_eur") or 1000))
+
+
 def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
     """Piano di passaggio dal portafoglio attuale al modello, come lo imposterebbe un consulente:
     - fase 1 (subito): si esce da ciò che il motore boccia o che ha perso la tendenza; si compra con la liquidità
@@ -363,7 +371,7 @@ def transition_plan(picks, out_model, held, meta, profile, par, cash, today):
       invece di venderle subito (meno tasse e commissioni, e il loro giudizio può ancora confermarsi);
     - si stimano commissioni e imposte; nessun ordine sotto l'importo minimo di intervento."""
     fee = float(profile.get("commissione_eur", 1.0))
-    floor = max(150.0, 0.25 * float(profile.get("importo_minimo_eur") or 1000))
+    floor = ordine_minimo(profile)
     q_date = next_quarter(today)
     orders = []
 
@@ -928,7 +936,7 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         diff = p["importo"] - cur
         p["differenza"] = round(diff, 2)
         banda = 0 if p["ruolo"] == "Base azionaria" and riallineo_attivo(profile, today) else par.get("banda", 0)
-        if abs(diff) < max(min_amt * 0.25, 0.02 * p["importo"]) or (cur and abs(diff) <= banda * p["importo"]):
+        if abs(diff) < max(ordine_minimo(profile), 0.02 * p["importo"]) or (cur and abs(diff) <= banda * p["importo"]):
             p["azione"] = "Mantenere"
         elif diff > 0:
             f = p["fascia"]

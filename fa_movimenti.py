@@ -52,6 +52,7 @@ def rebuild(rows):
     euro delle operazioni, per valutare i titoli senza serie storica), _conto (flussi e costi)."""
     pos, realized, hist, sales, trade_px, splits = {}, {}, {}, [], {}, {}
     cash_day = {}
+    per_anno = {}  # costi e ordini per anno (pagina dei costi, fa_costi)
     cash, ext, flows, costs = 0.0, 0.0, {}, dict(commissioni=0.0, tobin=0.0, imposte_vendite=0.0, imposte_proventi=0.0,
                                                    bollo=0.0, ricalcoli_imposte=0.0, dividendi_netti=0.0, interessi_netti=0.0)
     # per data, poi per orario: le operazioni societarie si registrano giorni dopo la data in cui valgono
@@ -61,6 +62,11 @@ def rebuild(rows):
         amount, fee, tax = num(r.get("amount")), num(r.get("fee")), num(r.get("tax"))
         cash += amount + fee + tax
         costs["commissioni"] += -fee
+        ya = per_anno.setdefault(day[:4] or "senza data", dict(commissioni=0.0, tobin=0.0, imposte_vendite=0.0, ordini=0, ordini_gratuiti=0))
+        ya["commissioni"] += -fee
+        if cat == "TRADING" and typ in ("BUY", "SELL"):
+            ya["ordini"] += 1
+            ya["ordini_gratuiti"] += 1 if abs(fee) < 0.005 else 0  # piani di accumulo e operazioni senza commissione
         if cat == "CASH" and typ in EXTERNAL:
             ext += amount + fee
             flows[day] = flows.get(day, 0.0) + amount + fee
@@ -83,6 +89,7 @@ def rebuild(rows):
                 p.update(quantita=0.0, costo=0.0, dal=day)
             ftt = -tax if (r.get("asset_class") or "") != "BOND" else 0.0  # Tobin tax: onere accessorio, entra nel costo
             costs["tobin"] += max(0.0, ftt)
+            ya["tobin"] += max(0.0, ftt)
             p["quantita"] += q
             p["costo"] += gross(r) - fee + max(0.0, ftt)
         elif cat == "DELIVERY" and typ == "MIGRATION":
@@ -93,6 +100,7 @@ def rebuild(rows):
                 anno = day[:4]
                 g = gross(r) + fee - p["costo"] * sold / p["quantita"]
                 costs["imposte_vendite"] += -tax
+                ya["imposte_vendite"] += -tax
                 rz = realized.setdefault(anno, {}).setdefault(isin, dict(risultato=0.0, imposte=0.0))
                 rz["risultato"] += g
                 rz["imposte"] += -tax
@@ -132,7 +140,8 @@ def rebuild(rows):
     pos["_conto"] = dict(versamenti_netti=round(ext, 2), liquidita=round(cash, 2),
                          flussi=[[d, round(v, 2)] for d, v in sorted(flows.items()) if abs(v) >= 0.005],
                          giorni=[[d, round(flows.get(d, 0.0), 2), round(cash_day[d], 2)] for d in sorted(cash_day)],
-                         costi={k: round(v, 2) for k, v in costs.items()})
+                         costi={k: round(v, 2) for k, v in costs.items()},
+                         costi_anno={a: {k: round(v, 2) for k, v in d.items()} for a, d in sorted(per_anno.items())})
     return pos
 
 

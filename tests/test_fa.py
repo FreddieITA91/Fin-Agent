@@ -1202,6 +1202,21 @@ class Costi(unittest.TestCase):
         pool = [dict(importo=10.0, anno=2026)]                          # risparmio sotto i costi più 5 €: niente
         self.assertEqual(Adv.realizza_plusvalenze(pool, held, {}, set(), 1.0), [])
 
+    def test_tenuti_fuori_quota_entro_lo_spazio_dei_satelliti(self):
+        fz = [dict(t="A", nome="A", punteggio=90, giudizio="Accumula"), dict(t="B", nome="B", punteggio=80, giudizio="Mantieni"),
+              dict(t="C", nome="C", punteggio=80, giudizio="Mantieni"), dict(t="D", nome="D", punteggio=60, giudizio="Mantieni")]
+        held = {"A": dict(valore=500, costo=400, classe="Azione"), "B": dict(valore=700, costo=500, classe="Azione"),
+                "C": dict(valore=400, costo=300, classe="Azione"), "D": dict(valore=300, costo=100, classe="Azione")}
+        prof = dict(_minusvalenze=[dict(importo=800.0, anno=2026)])
+        kept, out = Adv.limita_tenuti(fz, held, {}, prof, 10000.0, 0.1)    # 1.000 € di spazio, imposte coperte
+        self.assertEqual([x["t"] for x in kept], ["A", "C"])                # per punteggio, finché c'è spazio
+        self.assertEqual([x["t"] for x, _ in out], ["B", "D"])
+        self.assertIn("zainetto", out[0][1])
+        kept, out = Adv.limita_tenuti(fz, held, {}, {}, 10000.0, 0.08)      # senza zainetto: prima chi costerebbe più imposta
+        self.assertEqual([x["t"] for x in kept], ["B"])
+        kept, out = Adv.limita_tenuti(fz, held, {}, prof, 10000.0, 0.5)     # spazio sufficiente: nessuna vendita
+        self.assertEqual(out, [])
+
     def test_ordine_minimo(self):
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500)), 250)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=2000)), 500)

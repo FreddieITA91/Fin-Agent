@@ -340,6 +340,38 @@ def tax_netting(orders, picks, held, meta, profile, fee, today):
                 in_scadenza=expiring, raccolta=harvest, realizzo=realizzo, plusvalenze_azioni_scoperte=round(max(0.0, uncovered), 2))
 
 
+def limita_tenuti(frozen, held, meta, profile, capital, spazio):
+    """La parte attiva del portafoglio resta quella che lo stress test prova. I titoli tenuti fuori quota (validi ma
+    senza posto) stanno nello spazio che i satelliti lasciano libero nella quota, con la stessa banda di tolleranza
+    (`spazio` = quota satelliti × (1 + banda) − pesi dei satelliti, in frazione del capitale). Chi non ci sta si vende.
+    Si tengono per primi quelli che costerebbe di più vendere (imposta non coperta dallo zainetto), poi chi ha il
+    punteggio più alto: le plusvalenze di azioni ed ETC coperte dallo zainetto non costano imposta.
+    Restituisce (tenuti, [(strumento, motivo), ...] da vendere)."""
+    if not frozen or not capital:
+        return frozen, []
+    zain = sum(float(z.get("importo") or 0) for z in profile.get("_minusvalenze") or [])
+
+    def imposta(x):
+        h = held.get(x["t"]) or {}
+        g = (h.get("valore") or 0) - (h.get("costo") or h.get("valore") or 0)
+        n = fa_fisco.natura(meta.get(x["t"]) or h)
+        if g <= 0 or (n["compensabile"] and g <= zain):
+            return 0.0
+        return g * n["aliquota"]
+    ordine = sorted(frozen, key=lambda x: (-imposta(x), -(x.get("punteggio") or 0)))
+    tenuti, fuori, usato, room = [], [], 0.0, max(0.0, spazio) * capital
+    for x in ordine:
+        v = (held.get(x["t"]) or {}).get("valore") or 0
+        if usato + v <= room + 1:
+            tenuti.append(x)
+            usato += v
+        else:
+            fuori.append((x, f"quota satelliti piena: con i titoli tenuti fuori quota la parte attiva supererebbe quella provata nello "
+                             f"stress test ({room:.0f} € di spazio, già {usato:.0f} € tenuti); si vende"
+                             + (" e lo zainetto copre la plusvalenza" if imposta(x) == 0 and (held.get(x["t"]) or {}).get("valore", 0) > (held.get(x["t"]) or {}).get("costo", 1e18) else "")))
+    return [x for x in frozen if x in tenuti], fuori
+
+
 def realizza_plusvalenze(pool, held, meta, in_vendita, fee, margine=5.0):
     """Zainetto inutilizzato (ipotesi H7, consiglio 2026-12-14): invece di cambiare strumenti, si vendono e si ricomprano
     subito le posizioni a redditi diversi in guadagno (azioni, ETC), quanto basta a usare le minusvalenze. Il guadagno
@@ -892,6 +924,11 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
             frozen = [x for x in eq if x["t"] in held and x["t"] in rev.get("tenuti", []) and x not in sats and x["giudizio"] not in negativo]
         else:
             frozen = [x for x in sat_pool if x["t"] in held and x not in sats and x["giudizio"] != "Alleggerisci"]
+        frozen, esuberi = limita_tenuti(frozen, held, meta, profile, capital, sleeve * (1 + float(par.get("banda") or 0)) - sum(sat_w.values()))
+        for x, motivo in esuberi:
+            discarded.insert(0, dict(t=x["t"], nome=x["nome"], punteggio=x["punteggio"], giudizio=x["giudizio"], motivo=motivo))
+        if rev and esuberi:
+            rev["tenuti"] = [x["t"] for x in frozen]
         rev = rev or (dict(data=oggi, quota=sat_share, n=par["n"], satelliti={t: round(w / sleeve, 6) for t, w in sat_w.items()},
                            tenuti=[x["t"] for x in frozen]) if sleeve > 0 else None)
         frozen_w = sum((held[x["t"]].get("valore") or 0) / capital for x in frozen) if capital else 0

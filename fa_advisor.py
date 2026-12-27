@@ -329,6 +329,7 @@ def tax_netting(orders, picks, held, meta, profile, fee, today):
             harvest.append(dict(t=t, nome=h.get("nome"), valore=round(h["valore"], 2), minusvalenza=round(loss, 2),
                                 risparmio=round(saving - cost, 2), costo=round(cost, 2)))
             uncovered -= min(loss, uncovered)
+    realizzo = realizza_plusvalenze(pool, held, meta, {o["t"] for o in sells}, fee)
     left = sum(z["importo"] for z in pool)
     expiring = [dict(anno=z["anno"], importo=round(z["importo"], 2), scade=f"{z['anno'] + 4}-12-31") for z in pool
                 if z["importo"] > 1 and z["anno"] + 4 <= year + 1]
@@ -336,7 +337,52 @@ def tax_netting(orders, picks, held, meta, profile, fee, today):
     return dict(imposte_senza_compensazione=round(base_tax, 2), imposte_con_compensazione=round(tax_now, 2),
                 risparmio=round(base_tax - tax_now, 2), anticipate=moved,
                 minusvalenze_pregresse=round(sum(z["importo"] for z in zain), 2), minusvalenze_residue=round(left, 2),
-                in_scadenza=expiring, raccolta=harvest, plusvalenze_azioni_scoperte=round(max(0.0, uncovered), 2))
+                in_scadenza=expiring, raccolta=harvest, realizzo=realizzo, plusvalenze_azioni_scoperte=round(max(0.0, uncovered), 2))
+
+
+def realizza_plusvalenze(pool, held, meta, in_vendita, fee, margine=5.0):
+    """Zainetto inutilizzato (ipotesi H7, consiglio 2026-12-14): invece di cambiare strumenti, si vendono e si ricomprano
+    subito le posizioni a redditi diversi in guadagno (azioni, ETC), quanto basta a usare le minusvalenze. Il guadagno
+    realizzato è compensato, quindi senza imposta, e il prezzo di carico sale: le plusvalenze future saranno più basse.
+    In Italia non c'è una regola che vieti il riacquisto immediato. Si fa solo se il risparmio supera di almeno
+    `margine` € i costi: due commissioni, lo spread su andata e ritorno (0,2%) e la Tobin sul riacquisto di azioni
+    italiane e francesi (0,2% e 0,4%). Consuma `pool` dalla minusvalenza più vecchia, dopo le vendite del piano."""
+    out = []
+    cand = []
+    for t, h in held.items():
+        if t in in_vendita or not h.get("costo") or not h.get("valore") or h["valore"] <= h["costo"]:
+            continue
+        n = fa_fisco.natura(meta.get(t) or h)
+        if not n["compensabile"] or n["aliquota"] < 0.26:  # i titoli di Stato pesano il 48%: non conviene
+            continue
+        cand.append((h["valore"] - h["costo"], t, h, n))
+    for gain, t, h, n in sorted(cand, key=lambda c: -c[0]):
+        avail = sum(z["importo"] for z in pool)
+        if avail < 1:
+            break
+        use = min(gain, avail)
+        quota = use / gain
+        importo = h["valore"] * quota
+        isin = (h.get("isin") or (meta.get(t) or {}).get("isin") or "")[:2]
+        tobin = {"IT": 0.002, "FR": 0.004}.get(isin, 0.0) * importo
+        costo = 2 * fee + 0.002 * importo + tobin
+        risparmio = use * n["aliquota"]
+        if risparmio - costo < margine:
+            continue
+        left = use
+        anni = []
+        for z in pool:
+            u = min(z["importo"], left)
+            if u > 0:
+                z["importo"] -= u
+                left -= u
+                anni.append(z["anno"])
+            if left <= 1e-9:
+                break
+        out.append(dict(t=t, nome=h.get("nome"), importo=round(importo, 2), quota=round(quota, 4),
+                        plusvalenza=round(use, 2), risparmio=round(risparmio - costo, 2), costo=round(costo, 2),
+                        minusvalenze_anni=sorted(set(anni))))
+    return out
 
 
 def final_decision(azione, in_model, order=None):

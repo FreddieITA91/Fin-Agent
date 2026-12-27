@@ -1186,6 +1186,22 @@ class Costi(unittest.TestCase):
         v = K.ripartisci_versamento(picks, 30)            # righe sotto 25 € accorpate alla più grande
         self.assertEqual([r["t"] for r in v["righe"]], ["A"])
 
+    def test_zainetto_usato_vendendo_e_ricomprando(self):
+        pool = [dict(importo=300.0, anno=2026)]
+        held = {"AZ": dict(nome="Az", valore=1000.0, costo=800.0, isin="IT0001", classe="Azione"),
+                "AZ2": dict(nome="Az2", valore=1000.0, costo=600.0, isin="US0001", classe="Azione"),
+                "ETF": dict(nome="Etf", valore=5000.0, costo=3000.0, classe="ETF azionario"),
+                "VEN": dict(nome="Ven", valore=900.0, costo=100.0, classe="Azione"),
+                "POCO": dict(nome="Poco", valore=1000.0, costo=990.0, classe="Azione")}
+        r = Adv.realizza_plusvalenze(pool, held, {}, {"VEN"}, 1.0)
+        self.assertEqual([x["t"] for x in r], ["AZ2"])                # il guadagno più grande, ETF e vendite escluse
+        self.assertAlmostEqual(r[0]["quota"], 0.75)                    # basta il 75% per usare 300 €
+        self.assertAlmostEqual(r[0]["plusvalenza"], 300)
+        self.assertAlmostEqual(r[0]["risparmio"], 300 * 0.26 - (2 + 0.002 * 750))
+        self.assertLess(pool[0]["importo"], 1e-9)
+        pool = [dict(importo=10.0, anno=2026)]                          # risparmio sotto i costi più 5 €: niente
+        self.assertEqual(Adv.realizza_plusvalenze(pool, held, {}, set(), 1.0), [])
+
     def test_ordine_minimo(self):
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500)), 250)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=2000)), 500)

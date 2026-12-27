@@ -1143,5 +1143,54 @@ proposte:
             I.parse(self.TEXT.replace("NUMERO DI POSIZIONI: 2", "NUMERO DI POSIZIONI: 3"))
 
 
+class Costi(unittest.TestCase):
+    def test_costi_per_anno_dal_csv_e_riepilogo(self):
+        import fa_costi as K
+        import fa_movimenti as M
+        rows = [dict(datetime="1", date="2025-01-02", category="TRADING", type="BUY", symbol="X", shares="10", amount="-1000", fee="-1"),
+                dict(datetime="2", date="2025-02-03", category="TRADING", type="BUY", symbol="X", shares="1", amount="-100", fee=""),
+                dict(datetime="3", date="2026-06-02", category="TRADING", type="SELL", symbol="X", shares="-5", amount="600", fee="-1", tax="-12.74")]
+        pos = M.rebuild(rows)
+        ca = pos["_conto"]["costi_anno"]
+        self.assertEqual(ca["2025"], dict(commissioni=1.0, tobin=0.0, imposte_vendite=0.0, ordini=2, ordini_gratuiti=1))
+        self.assertEqual((ca["2026"]["ordini"], ca["2026"]["imposte_vendite"]), (1, 12.74))
+        carico = dict(storia=pos["_storia"], prezzi=pos["_prezzi"], vendite=pos["_vendite"], conto=pos["_conto"])
+        r = K.riepilogo(carico)
+        a25, a26 = r["anni"]
+        self.assertEqual((a25["anno"], a25["ordini"], a25["gratuiti"], a25["piccoli"], a25["commissioni_stimate"]), ("2025", 2, 1, 1, False))
+        self.assertAlmostEqual(a25["acquisti"], 1100)
+        self.assertAlmostEqual(a26["vendite"], 600)
+        self.assertAlmostEqual(a26["spread"], 0.9)
+        self.assertAlmostEqual(a26["attrito"], 1.9)
+
+    def test_commissioni_stimate_riportate_al_totale(self):
+        import fa_costi as K
+        carico = dict(storia=[["2025-01-02", {"X": [10, 100]}], ["2026-01-02", {"X": [20, 200]}]],
+                      prezzi={"X": [["2025-01-02", 10.0], ["2026-01-02", 10.0]]}, conto=dict(costi=dict(commissioni=1.0)))
+        r = K.riepilogo(carico)
+        self.assertEqual([a["commissioni"] for a in r["anni"]], [0.5, 0.5])
+        self.assertTrue(r["anni"][0]["commissioni_stimate"])
+
+    def test_versamento_va_sugli_strumenti_sotto_peso(self):
+        import fa_costi as K
+        picks = [dict(t="A", nome="A", ruolo="Base azionaria", importo=7000, attuale=6600),
+                 dict(t="B", nome="B", ruolo="Obbligazioni", importo=2000, attuale=1900),
+                 dict(t="C", nome="C", ruolo="Satellite", importo=500, attuale=600),
+                 dict(t="L", nome="L", ruolo="Liquidità", importo=500, attuale=0)]
+        v = K.ripartisci_versamento(picks, 300)
+        self.assertEqual({r["t"]: r["importo"] for r in v["righe"]}, {"A": 240.0, "B": 60.0})
+        self.assertTrue(v["ribilancia"])
+        v = K.ripartisci_versamento(picks, 1000)          # oltre le mancanze: il resto secondo i pesi del modello
+        self.assertAlmostEqual(sum(r["importo"] for r in v["righe"]), 1000, places=1)
+        self.assertIn("C", {r["t"] for r in v["righe"]})
+        v = K.ripartisci_versamento(picks, 30)            # righe sotto 25 € accorpate alla più grande
+        self.assertEqual([r["t"] for r in v["righe"]], ["A"])
+
+    def test_ordine_minimo(self):
+        self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500)), 250)
+        self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=2000)), 500)
+        self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500, ordine_minimo_eur=100)), 125)
+
+
 if __name__ == "__main__":
     unittest.main()

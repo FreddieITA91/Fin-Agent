@@ -311,18 +311,18 @@ function start(data){
   document.querySelectorAll("#nav button").forEach(b => b.onclick = () => { show(b.dataset.s); window.scrollTo(0, 0); });
   $("#subnav").onclick = e => { const b = e.target.closest("button"); if (b) { show(b.dataset.s); window.scrollTo(0, 0); } };
   // i vecchi indirizzi restano validi
-  const alias = k => ({consulente:"oggi", scanner:"mercati", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione", sbobinatore:"educazione"})[k] || k;
+  const alias = k => ({commissioni:"costi", rotazione:"costi", consulente:"oggi", scanner:"mercati", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione", sbobinatore:"educazione"})[k] || k;
   window.addEventListener("hashchange", () => { const k = alias(location.hash.slice(1)); if (VISTE[k]) { show(k); window.scrollTo(0, 0); } });
   const h = alias(location.hash.slice(1)); show(VISTE[h] ? h : "oggi");
 }
 // cinque voci, ognuna con poche sottoschede brevi; «invio» si apre da «Dati» o dalla condivisione di Android
 const MENU = [
   ["Oggi", [["oggi","Da fare"],["piano","Piano completo"],["dati","Dati"]]],
-  ["Portafoglio", [["portafoglio","Posizioni"],["andamento","Andamento"],["rischio","Rischio"],["fisco","Tasse"]]],
+  ["Portafoglio", [["portafoglio","Posizioni"],["andamento","Andamento"],["rischio","Rischio"],["fisco","Tasse"],["costi","Costi"]]],
   ["Mercati", [["mercati","In breve"],["temi","Temi"],["eventi","Eventi"],["idee","Idee"],["strumenti","Strumenti"],["confronto","Confronto"]]],
   ["Strategia", [["regole","Regole"],["motore","Rendimento"],["checkpoint","Checkpoint"],["verifica","Esiti"],["metodo","Metodo"]]],
   ["Studio", [["consiglio","Consiglio AI"],["educazione","Sbobinatore"]]]];
-const VISTE = {oggi, piano, dati, invio, portafoglio:posizioni, andamento, rischio, fisco, mercati, temi, eventi, idee, strumenti, confronto, regole, motore, checkpoint, verifica, metodo, consiglio, educazione};
+const VISTE = {oggi, piano, dati, invio, portafoglio:posizioni, andamento, rischio, fisco, costi, mercati, temi, eventi, idee, strumenti, confronto, regole, motore, checkpoint, verifica, metodo, consiglio, educazione};
 const rendered = {};
 function show(id){
   const leaf = id==="invio" ? "dati" : id, [, sub] = MENU.find(([, x]) => x.some(v => v[0]===leaf));
@@ -993,6 +993,7 @@ function pezzi(){
       <tr><td>In fasi invece che tutto subito</td><td class="n"><b>${pc(Z.fasi_media)}</b> in media</td><td>meglio nel ${pct(Z.fasi_meglio,0,false)} dei casi; da ${pc(Z.fasi_peggiore)} a ${pc(Z.fasi_migliore)}</td></tr></table>
       <p class="small expl">Il confronto usa solo gli ultimi anni ed è distorto in entrambe le direzioni: i titoli che possiedi sono anche quelli scelti perché salivano (favorisce il portafoglio attuale), il modello è scelto con i dati di oggi (favorisce il modello). Nello stress test su 15 anni tenere più a lungo i satelliti forti o tenerne di più non migliorava il risultato: le regole restano quelle. Per ogni vendita trovi qui sopra il rendimento a 12 mesi del titolo contro il suo sostituto: la scelta finale è tua.${Z.esclusi.length?` Esclusi per storico breve: ${Z.esclusi.map(esc).join(", ")}.`:""}</p></div>`;
   } else X.piano = `<h2>Il piano: in che ordine e quando</h2><p class="small">Nessuna operazione: il portafoglio coincide con quello consigliato.</p>`;
+  if (X.piano && D.costi) X.piano += versamentoHTML(D.costi.versamento, true);
   // approfondimenti
   const keys = [...new Set([...Object.keys(C.allocazione_strategica), ...Object.keys(C.allocazione_tattica)])];
   let risk = `<div class="grid2"><div class="card"><h3 style="margin-top:0">Allocazione del modello</h3>${keys.map(k => { const a = C.allocazione_strategica[k]||0, t = C.allocazione_tattica[k]||0;
@@ -1050,6 +1051,8 @@ function oggi(el){
     h += `<div class="card"><h3 style="margin-top:0">Da fare: ${esc(f.quando.toLowerCase())}</h3>${Object.values(G).map(o => `<div class="todo"><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b><span><a href="#" data-goto="${esc(o.t)}"><b>${esc(o.t)}</b></a> ${esc(o.nome||(R[o.t]||{}).nome||"")}${o.n>1?`<small>in ${o.n} rate, a distanza di un mese</small>`:""}${o.tipo==="acquisto"&&(R[o.t]||{}).perche?`<small><b>Perché:</b> ${esc(R[o.t].perche)}</small>`:o.tipo==="vendita"&&(R[o.t]||{}).modello?`<small><b>Perché:</b> resta nel portafoglio, ma pesa più del previsto</small>`:""}${o.tipo==="acquisto"&&o.fascia?`<small>prezzo tra ${px(o.fascia.da)} e ${px(o.fascia.a)}</small>`:""}</span><b>${eur(o.importo)}</b></div>`).join("")}
       <p class="small">Commissioni e imposte del piano: circa ${eur(Q.commissioni + (Q.imposte_stimate||0))}.${altri?` Altri ${altri} ordini più avanti.`:""}</p>${vai("piano", "Motivi, importi e tasse")}</div>`;
   } else h += `<div class="card"><h3 style="margin-top:0">Niente da fare</h3><p class="small">Il portafoglio coincide con quello consigliato.</p></div>`;
+  const KC = D.costi;
+  if (KC && KC.sopra_tetto) { const zc = KC.anni[KC.anni.length-1]; h += `<div class="sig"><b>!</b><span>Costi ${zc.anno}: ${eur(zc.attrito)} di commissioni e spread su ${nf(zc.ordini,0)} ordini, sopra il tetto di ${eur(zc.tetto)}. Quando versi, usa il piano di accumulo. ${vai("costi", "Dettagli")}</span></div>`; }
   h += X.novita || "";
   const K = D.consiglio;
   h += `<p class="small">Hai comprato o venduto? ${vai("dati", "Aggiorna i dati")}${K?`<br>Consiglio AI del ${dday(K.sessione)}: ${(K.stato||{}).fase==="chiusa"?"conclusa":"in corso"}. ${vai("consiglio", "Apri")}`:""}</p>`;
@@ -1430,6 +1433,28 @@ function consiglio(el){
   });
 }
 // ---------------------------------------------------------------- Scheda fiscale
+function versamentoHTML(V, breve){
+  if (!V || !(V.righe||[]).length) return "";
+  return `<div class="card"><h3 style="margin-top:0">Quando versi: piano di accumulo ${ii(`Il versamento va sugli strumenti del modello che sono sotto il loro peso, in proporzione a quanto manca: così il portafoglio si riallinea con i soldi nuovi, senza vendere e quindi senza tasse. Con il piano di accumulo di Trade Republic l'acquisto non ha commissioni: imposti il piano per questi importi, scegli la data e, dopo l'esecuzione, lo sospendi o lo lasci attivo. Con ordini singoli costerebbe ${eur(V.ordini_singoli)}. Se uno strumento non ha il piano di accumulo, compralo con il versamento successivo invece che con un ordine piccolo.`)}</h3>
+    <p class="small">Esempio su ${eur(V.importo)} (il tuo versamento tipico dell'ultimo anno); con un importo diverso le quote restano le stesse.</p>
+    <table class="small">${V.righe.map(r => `<tr><td><b>${esc(r.t)}</b> ${esc(r.nome||"")}<div class="small">${esc(r.ruolo||"")}</div></td><td class="n">${pct(r.quota,0,false)}</td><td class="n"><b>${eur(r.importo)}</b></td></tr>`).join("")}</table>
+    ${breve?vai("costi", "Costi e rotazione"):""}</div>`;
+}
+function costi(el){
+  const K = D.costi || {}, A = K.anni || [], z = A[A.length-1];
+  let h = `<h2>Costi e rotazione ${ii(`Ordini, volume scambiato e costi per anno, ricostruiti dalle operazioni importate. Rotazione = vendite dell'anno divise per il capitale medio investito: 1 vuol dire che in un anno hai venduto l'equivalente di tutto il portafoglio. Lo spread (la differenza tra prezzo di acquisto e di vendita) non compare negli estratti: è stimato allo ${pct(K.spread_pct,2,false)} del volume. ${A.some(a => a.commissioni_stimate)?"Dove non ci sono i costi per anno dell'esportazione, le commissioni sono 1 € per ordine riportato al totale pagato.":""} Il tetto è lo ${pct(K.tetto_pct,1,false)} del capitale medio l'anno.`)}</h2>`;
+  if (!z) { el.innerHTML = h + `<p class="empty">Servono le operazioni importate (CSV in <code>estratti/</code>).</p>`; return; }
+  h += `<div class="kpis"><div class="kpi"><span>Costi d'attrito ${z.anno}</span><b class="${K.sopra_tetto?"neg":""}">${eur(z.attrito)}</b><span>${z.attrito_pct!=null?pct(z.attrito_pct,1,false)+" del capitale":""} · tetto ${eur(z.tetto)}</span></div>
+    <div class="kpi"><span>Ordini ${z.anno}</span><b>${nf(z.ordini,0)}</b><span>${nf(z.piccoli,0)} sotto ${eur(K.piccolo_eur)}</span></div>
+    <div class="kpi"><span>Rotazione ${z.anno}</span><b>${z.rotazione!=null?nf(z.rotazione,1)+"×":"–"}</b><span>vendite ${eur(z.vendite)} su ${eur(z.capitale_medio)} investiti</span></div>
+    <div class="kpi"><span>Ordine minimo del motore</span><b>${eur(K.ordine_minimo)}</b><span>1 € di commissione resta sotto lo 0,4%</span></div></div>`;
+  if (K.sopra_tetto) h += `<div class="card note"><b>Nel ${z.anno} i costi hanno superato il tetto di ${Math.round(z.attrito/Math.max(1,z.tetto))} volte.</b> <span class="small">Gli ordini del motore sono pochi: revisione dei satelliti una volta l'anno, posizioni vicine al loro peso non si toccano, nessun ordine sotto ${eur(K.ordine_minimo)}. Il resto viene dagli ordini fuori piano. Prima di un ordine non previsto, conta 1 € di commissione, lo spread e le tasse sul guadagno.</span></div>`;
+  h += versamentoHTML(K.versamento);
+  h += `<h3>Per anno</h3><div class="tbl"><table class="small"><thead><tr><th>Anno</th><th class="n">Ordini</th><th class="n">Sotto ${eur(K.piccolo_eur)}</th><th class="n">Acquisti</th><th class="n">Vendite</th><th class="n">Rotazione</th><th class="n">Commissioni</th><th class="n">Spread stimato</th><th class="n">Tasse sulle vendite</th><th class="n">Attrito</th></tr></thead><tbody>
+    ${A.map(a => `<tr><td>${a.anno}</td><td class="n">${nf(a.ordini,0)}${a.gratuiti?`<div class="small">${nf(a.gratuiti,0)} gratuiti</div>`:""}</td><td class="n">${nf(a.piccoli,0)}</td><td class="n">${eur(a.acquisti)}</td><td class="n">${eur(a.vendite)}</td><td class="n">${a.rotazione!=null?nf(a.rotazione,1)+"×":"–"}</td><td class="n">${eur(a.commissioni)}${a.commissioni_stimate?"*":""}</td><td class="n">${eur(a.spread)}</td><td class="n">${eur(a.imposte_vendite)}</td><td class="n ${a.attrito_pct>K.tetto_pct?"neg":""}"><b>${eur(a.attrito)}</b>${a.attrito_pct!=null?`<div class="small">${pct(a.attrito_pct,1,false)}</div>`:""}</td></tr>`).join("")}</tbody></table></div>
+    <p class="small">Attrito = commissioni, spread e Tobin. Le tasse sono a parte perché si pagano sul guadagno.${A.some(a => a.commissioni_stimate)?" * stimate: i valori esatti per anno arrivano con la prossima esportazione delle operazioni.":""}</p>`;
+  el.innerHTML = h;
+}
 function fisco(el){
   const F = D.fisco;
   let h = `<h2>Scheda fiscale</h2><p class="small expl">Plusvalenze e minusvalenze secondo il fisco italiano. Azioni, ETC/ETN e titoli di Stato producono <b>redditi diversi</b>: le plusvalenze si compensano con le minusvalenze dell'anno e dei 4 anni precedenti (lo «zainetto»). ETF e fondi producono <b>redditi di capitale</b>: le plusvalenze sono tassate per intero e non assorbono minusvalenze, mentre le loro perdite finiscono nello zainetto. Sono stime: fa fede il conteggio del broker.</p>`;

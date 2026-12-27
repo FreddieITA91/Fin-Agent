@@ -16,7 +16,7 @@ import json
 import os
 import math
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import fa_advisor as Adv
@@ -305,6 +305,17 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
                                                fa_andamento.read_log(state / "storico" / "valore.jsonl"), bench=bench, dal_profilo=allocazioni[0]["d"])
     except Exception as exc:  # noqa: BLE001
         gaps["andamento"] = f"{type(exc).__name__}: {exc}"[:240]
+    try:  # costi e rotazione per anno; come dividere un versamento con il piano di accumulo (senza commissioni)
+        import fa_costi
+        car_c = load_json(state / "config" / "carico.json", {}) or {}
+        costi = fa_costi.riepilogo(car_c) or {}
+        dep = sorted(v for d, v in (car_c.get("conto") or {}).get("flussi", []) if v >= 50 and d >= (now.date() - timedelta(days=365)).isoformat())
+        tipico = max(100.0, round(dep[len(dep) // 2] / 50) * 50) if dep else 500.0
+        costi["versamento"] = fa_costi.ripartisci_versamento((advice or {}).get("portafoglio") or [], tipico)
+        costi["ordine_minimo"] = Adv.ordine_minimo(profile)
+        data["costi"] = costi
+    except Exception as exc:  # noqa: BLE001
+        gaps["costi"] = f"{type(exc).__name__}: {exc}"[:240]
     try:  # educazione finanziaria: catalogo delle fonti (una volta a settimana) e appunti del consiglio
         import fa_educazione
         if os.environ.get("FA_EDUCAZIONE", "1") != "0":

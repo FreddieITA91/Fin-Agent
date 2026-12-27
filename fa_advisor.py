@@ -72,7 +72,8 @@ def tuned_params(profile, path=None):
                 out["fonte"] = f"scelta automatica del {sc['generato']} tra {len(sc['classifica'])} impostazioni"
                 q = lambda P: next((x["punteggio"] for x in sc["classifica"] if x["parametri"] == P), None)
                 out["scelta"] = dict(generato=sc["generato"], punteggio=q(sc["in_uso"]), candidato=sc.get("candidato"), conferme=sc.get("conferme"),
-                                     conferme_richieste=sc.get("conferme_richieste"), provate=len(sc["classifica"]), cambi=len(sc.get("storia") or []))
+                                     conferme_richieste=sc.get("conferme_richieste"), provate=len(sc["classifica"]), cambi=len(sc.get("storia") or []),
+                                     sopra_margine=len(sc.get("porta_cambio") or []), porta_superata=sum(1 for x in sc.get("porta_cambio") or [] if x.get("passa")))
             except (OSError, KeyError, TypeError, ValueError):
                 pass  # file assente o rovinato: valgono i parametri scritti nel profilo
         out["taratura_preferisce_passivo"] = passive_pref

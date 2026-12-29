@@ -1,4 +1,4 @@
-// Riceve il CSV da «Condividi» di Android e lo passa alla pagina. Nessuna cache dei dati: tutto il resto va in rete.
+// Riceve il CSV o il PDF da «Condividi» di Android e lo passa alla pagina. Nessuna cache dei dati: tutto il resto va in rete.
 "use strict";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));

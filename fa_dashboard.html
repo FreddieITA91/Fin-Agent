@@ -225,6 +225,63 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
 @media (max-width:600px){.kpis{grid-template-columns:1fr 1fr;gap:8px}.kpi{padding:8px 10px}.kpi b{font-size:17px}.kpi span{font-size:11px}details.fold>summary h2{font-size:17px}}
 .role{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--chip);white-space:nowrap}
 .cmp-sel{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cmp-sel .chip{font-size:13px;color:var(--ink)}.cmp-sel .chip b{cursor:pointer;margin-left:6px;color:var(--mute)}
+
+/* ---------- telaio dell'app: barra in basso sul telefono, colonna a sinistra sul computer */
+#app{min-height:100vh}
+header{border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top{padding:10px 0 8px}.top h1{display:flex;align-items:center;gap:8px;font-size:17px;letter-spacing:-.01em}
+.logo{width:26px;height:26px;border-radius:8px;background:var(--acc);display:grid;place-items:center;flex:none}.logo svg{width:16px;height:16px;stroke:var(--onacc);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+header .subnav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 0 10px;margin:0}header .subnav::-webkit-scrollbar{display:none}
+header .subnav button{flex:none}header .subnav:empty{display:none}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+#nav button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--mute);font:inherit;font-size:11px;font-weight:600;padding:6px 2px;min-height:52px;cursor:pointer;border-radius:12px;white-space:nowrap}
+#nav svg,#sidenav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#nav button.on{color:var(--acc)}#nav button.on svg{stroke-width:2.3}
+#nav button .bdg,#sidenav .bdg{position:relative}
+.bdg{display:inline-block;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--ko);color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:700}
+#nav .ic{position:relative}#nav .ic .bdg{position:absolute;top:-4px;right:-10px}
+main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
+#side{display:none}
+@media (min-width:900px){
+  #nav{display:none}
+  #side{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;width:240px;background:var(--card);border-right:1px solid var(--line);padding:18px 12px;overflow-y:auto;z-index:6}
+  #shell{margin-left:240px}
+  header .top h1,header .subnav{display:none}
+  .top{padding:14px 0}
+  main{padding-bottom:60px}
+  #side .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;padding:0 8px 18px}
+  #sidenav .g{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;font-size:14px;padding:9px 10px;border-radius:10px;cursor:pointer;text-align:left}
+  #sidenav .g svg{width:20px;height:20px}
+  #sidenav .g:hover{background:var(--chip)}#sidenav .g.on{color:var(--acc)}
+  #sidenav .lv{display:none;margin:2px 0 8px 30px}#sidenav .g.on+.lv{display:block}
+  #sidenav .lv button{display:block;width:100%;border:0;background:none;color:var(--mute);font:inherit;font-size:13.5px;text-align:left;padding:6px 10px;border-radius:8px;cursor:pointer}
+  #sidenav .lv button:hover{color:var(--ink)}#sidenav .lv button.on{background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc);font-weight:700}
+  #side .foot{margin-top:auto;font-size:12px;color:var(--mute);padding:12px 10px 0;border-top:1px solid var(--line)}
+}
+/* schermata iniziale */
+.hero{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 16px 8px;margin-bottom:12px}
+.hero .hv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.hero .hv b{font-size:34px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.hero .lab{font-size:13px;color:var(--mute)}.hero .hv span{font-size:14px;font-variant-numeric:tabular-nums}
+.hero .hch{margin:8px -6px 0}.hero .hch svg.ch{width:100%;height:auto}
+.hero .hleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);padding:2px 0 6px}.hero .hleg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media (max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+.tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;color:inherit;text-decoration:none;min-height:96px}
+.tile:hover{border-color:var(--acc)}.tile span{display:block;font-size:12px;color:var(--mute)}.tile b{display:block;font-size:22px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin:2px 0}
+.tile .meter{margin-top:6px;height:6px}
+/* Carica */
+.drop{display:block;border:2px dashed color-mix(in srgb,var(--acc) 45%,var(--line));border-radius:18px;padding:26px 16px;text-align:center;cursor:pointer;background:color-mix(in srgb,var(--acc) 5%,var(--card));transition:background .15s}
+.drop.over{background:color-mix(in srgb,var(--acc) 14%,var(--card))}.drop svg{width:38px;height:38px;stroke:var(--acc);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.drop b{display:block;font-size:17px;margin:6px 0 2px}
+.flist{margin:12px 0 0;padding:0;list-style:none}.flist li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px}
+.flist li small{display:block;color:var(--mute);font-size:12px}
+.stepper{list-style:none;margin:0;padding:0}.stepper li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:8px 0;position:relative}
+.stepper li::before{content:"";position:absolute;left:13px;top:34px;bottom:-6px;width:2px;background:var(--line)}.stepper li:last-child::before{display:none}
+.stepper .dotx{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;background:var(--chip);color:var(--mute)}
+.stepper .ok .dotx{background:var(--ok);color:#fff}.stepper .run .dotx{background:var(--acc);color:#fff;animation:pulse 1.4s ease-in-out infinite}.stepper .ko .dotx{background:var(--ko);color:#fff}
+.stepper small{display:block;color:var(--mute);font-size:12.5px}
+.prog{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .4s}
+@keyframes pulse{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.stepper .run .dotx{animation:none}}
 </style>
 </head>
 <body>
@@ -237,13 +294,16 @@ input.pmc{background:var(--bg);color:var(--ink);border:1px solid var(--line);bor
   <p id="lockmsg" class="small neg"></p>
 </div>
 <div id="app" hidden>
+<aside id="side"><div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/></svg></span>FinAgent</div><div id="sidenav"></div><div class="foot" id="sidefoot"></div></aside>
+<div id="shell">
 <header><div class="wrap">
-  <div class="top"><h1>💹 FinAgent</h1><span id="regchip"></span><span class="upd" id="upd"></span><a class="runlink" href="https://github.com/FreddieITA91/Fin-Agent/actions/workflows/finagent.yml" target="_blank" rel="noopener" title="Apre la pagina GitHub da cui avviare il ciclo a mano (pulsante Run workflow)">↻ Avvia ciclo</a></div>
-  <nav id="nav"></nav>
+  <div class="top"><h1><span class="logo"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/></svg></span>FinAgent</h1><span id="regchip"></span><span class="upd" id="upd"></span></div>
+  <div id="subnav" class="subnav"></div>
 </div></header>
-<div class="wrap"><div id="subnav" class="subnav"></div></div>
 <main class="wrap">
 </main>
+</div>
+<nav id="nav" aria-label="Sezioni"></nav>
 </div>
 <script>
 "use strict";
@@ -306,28 +366,40 @@ function start(data){
   $("#upd").textContent = "Aggiornato " + dt(D.generato);
   const rg = D.regime.etichetta;
   $("#regchip").innerHTML = `<span class="dec" style="background:${rg.startsWith("Propenso")?"#1a7f37":rg.startsWith("Avverso")?"#cf222e":"#6e7781"}">${esc(rg)}</span>`;
-  $("#nav").innerHTML = MENU.map(([g, sub]) => `<button data-s="${sub[0][0]}">${g}</button>`).join("");
-  $("main").innerHTML = Object.keys(VISTE).map(k => `<section id="${k}"></section>`).join("");
-  document.querySelectorAll("#nav button").forEach(b => b.onclick = () => { show(b.dataset.s); window.scrollTo(0, 0); });
-  $("#subnav").onclick = e => { const b = e.target.closest("button"); if (b) { show(b.dataset.s); window.scrollTo(0, 0); } };
+  $("#nav").innerHTML = MENU.map(([g, sub]) => `<button data-g="${g}" data-s="${sub[0][0]}"><span class="ic">${svgI(g)}${g==="Carica"&&caricaAvviso()?`<span class="bdg">!</span>`:""}</span>${g}</button>`).join("");
+  $("#sidefoot").innerHTML = `Dati del ${dt(D.generato)}<br>Regime ${esc(D.regime.etichetta)}`;
+  $("main").innerHTML = Object.keys(VISTE).filter(k => k!=="invio").map(k => `<section id="${k}"></section>`).join("");
+  const nav = e => { const b = e.target.closest("button[data-s]"); if (b) { show(b.dataset.s); window.scrollTo(0, 0); } };
+  $("#nav").onclick = nav; $("#subnav").onclick = nav; $("#sidenav").onclick = nav;
   // i vecchi indirizzi restano validi
-  const alias = k => ({commissioni:"costi", rotazione:"costi", consulente:"oggi", scanner:"mercati", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione", sbobinatore:"educazione"})[k] || k;
+  const alias = k => ({carica:"dati", invio:"dati", commissioni:"costi", rotazione:"costi", consulente:"oggi", scanner:"mercati", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione", sbobinatore:"educazione"})[k] || k;
   window.addEventListener("hashchange", () => { const k = alias(location.hash.slice(1)); if (VISTE[k]) { show(k); window.scrollTo(0, 0); } });
   const h = alias(location.hash.slice(1)); show(VISTE[h] ? h : "oggi");
+  cicloRiprendi();
 }
-// cinque voci, ognuna con poche sottoschede brevi; «invio» si apre da «Dati» o dalla condivisione di Android
+// cinque sezioni, come nella barra in basso del telefono; «invio» (condivisione di Android) apre Carica
+const ICO = {
+  Oggi:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  Portafoglio:'<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+  Mercati:'<path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/><path d="M15 6h4v4"/>',
+  Strategia:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  Carica:'<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'};
+const svgI = g => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[g]}</svg>`;
 const MENU = [
-  ["Oggi", [["oggi","Da fare"],["piano","Piano completo"],["dati","Dati"]]],
+  ["Oggi", [["oggi","Da fare"],["piano","Piano completo"]]],
   ["Portafoglio", [["portafoglio","Posizioni"],["andamento","Andamento"],["rischio","Rischio"],["fisco","Tasse"],["costi","Costi"]]],
   ["Mercati", [["mercati","In breve"],["temi","Temi"],["eventi","Eventi"],["idee","Idee"],["strumenti","Strumenti"],["confronto","Confronto"]]],
-  ["Strategia", [["regole","Regole"],["motore","Rendimento"],["checkpoint","Checkpoint"],["verifica","Esiti"],["metodo","Metodo"]]],
-  ["Studio", [["consiglio","Consiglio AI"],["educazione","Sbobinatore"]]]];
-const VISTE = {oggi, piano, dati, invio, portafoglio:posizioni, andamento, rischio, fisco, costi, mercati, temi, eventi, idee, strumenti, confronto, regole, motore, checkpoint, verifica, metodo, consiglio, educazione};
+  ["Strategia", [["consiglio","Consiglio AI"],["regole","Regole"],["motore","Rendimento"],["checkpoint","Checkpoint"],["verifica","Esiti"],["metodo","Metodo"],["educazione","Sbobinatore"]]],
+  ["Carica", [["dati","Carica"]]]];
+const VISTE = {oggi, piano, dati, invio:dati, portafoglio:posizioni, andamento, rischio, fisco, costi, mercati, temi, eventi, idee, strumenti, confronto, regole, motore, checkpoint, verifica, metodo, consiglio, educazione};
 const rendered = {};
 function show(id){
-  const leaf = id==="invio" ? "dati" : id, [, sub] = MENU.find(([, x]) => x.some(v => v[0]===leaf));
-  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.s===sub[0][0]));
-  $("#subnav").innerHTML = sub.filter(v => v[0]!=="checkpoint" || D.checkpoint).map(([k, l]) => `<button data-s="${k}" class="${k===leaf?"on":""}">${l}</button>`).join("");
+  if (id === "invio") id = "dati";
+  const leaf = id, [g, sub] = MENU.find(([, x]) => x.some(v => v[0]===leaf)), vis = sub.filter(v => v[0]!=="checkpoint" || D.checkpoint);
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.g===g));
+  $("#subnav").innerHTML = vis.length > 1 ? vis.map(([k, l]) => `<button data-s="${k}" class="${k===leaf?"on":""}">${l}</button>`).join("") : "";
+  const on = $("#subnav .on"); if (on) on.scrollIntoView({inline:"center", block:"nearest"});
+  $("#sidenav").innerHTML = MENU.map(([G, S]) => `<button class="g${G===g?" on":""}" data-s="${S[0][0]}">${svgI(G)}${G}</button>${S.length>1?`<div class="lv">${S.filter(v => v[0]!=="checkpoint" || D.checkpoint).map(([k, l]) => `<button data-s="${k}" class="${k===leaf?"on":""}">${l}</button>`).join("")}</div>`:""}`).join("");
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id===id));
   if (location.hash !== "#"+id) history[location.hash ? "pushState" : "replaceState"](null, "", "#"+id);  // il tasto indietro torna alla scheda precedente
   if (!rendered[id]) { rendered[id] = true; VISTE[id]($("#"+id)); }
@@ -1033,6 +1105,37 @@ function pezzi(){
   return X;
 }
 const senzaCons = '<p class="empty">Consulente non disponibile in questo ciclo.</p>', vai = (id, t) => `<a class="go" href="#${id}">${t} →</a>`;
+// apertura dell'app: valore, andamento di 12 mesi contro il passivo e quattro indicatori che portano alla sezione
+function heroHTML(){
+  const P = D.portafoglio, A = D.andamento, C = D.consulente || {}, Q = C.piano, F = D.fisco, K = D.costi;
+  if (!P) return "";
+  let h = `<div class="hero"><div class="lab">Valore del portafoglio, liquidità compresa</div><div class="hv"><b>${eur(P.totale)}</b><span>${eurs(P.var_giorno)} ultima seduta</span>${P.costo?`<span>${eurs(P.risultato)} (${pct(P.risultato/P.costo)}) sul costo</span>`:""}</div>`;
+  const pt = (A||{}).punti || [];
+  if (pt.length > 5 && pt[pt.length-1][3] != null) {
+    const z = pt[pt.length-1], from = new Date(new Date(z[0]) - 365*864e5).toISOString().slice(0,10);
+    let S = pt.filter(p => p[0] >= from && p[3] != null); if (S.length < 5) S = pt.slice(-5);
+    const a = S[0], hasB = A.confronto && S.every(p => p[4] != null), x = S.map(p => p[0]);
+    const L = [{x, y:S.map(p => (p[3]/a[3]-1)*100), color:"var(--acc)", width:2.4}];
+    if (hasB) L.push({x, y:S.map(p => (p[4]/a[4]-1)*100), color:"var(--mute)", width:1.5, dash:"5 4"});
+    const r1 = z[3]/a[3]-1, b1 = hasB ? z[4]/a[4]-1 : null;
+    const w = Math.round(Math.max(320, Math.min(1100, innerWidth >= 900 ? innerWidth - 300 : innerWidth - 36)));
+    h += `<div class="hch">${lineChart(L, {w, h: w < 600 ? 190 : 210, pct:true, zero:0})}</div><div class="hleg"><span><i style="background:var(--acc)"></i>Il tuo conto ${pct(r1)}</span>${hasB?`<span><i style="background:var(--mute)"></i>${A.confronto.t==="MIX"?"Passivo del profilo":esc(A.confronto.nome)} ${pct(b1)}</span>`:""}<span>dal ${dday(a[0])}, al netto dei costi</span></div>`;
+  }
+  h += `</div>`;
+  const tile = (go, lab, val, sub, c, extra="") => `<a class="tile" href="#${go}"><span>${lab}</span><b class="${c||""}">${val}</b><span>${sub}</span>${extra}</a>`;
+  const t = [];
+  const a0 = pt[0], z0 = pt[pt.length-1], mix = z0 && A.confronto && a0[3] && a0[4] && z0[3]!=null && z0[4]!=null ? (z0[3]/a0[3] - z0[4]/a0[4])*100 : null;
+  if (mix != null) t.push(tile("andamento", "Rispetto al passivo", `${mix>0?"+":""}${nf(mix,1)} punti`, `dal ${dday(a0[0])}`, cls(mix)));
+  if (Q) { const n = Q.fasi.reduce((s, f) => s + f.ordini.length, 0), f = Q.fasi[0];
+    t.push(tile("piano", "Ordini del piano", n ? nf(n,0) : "nessuno", n ? `${f.ordini.length} ${esc(f.quando.toLowerCase())}` : "il portafoglio è in linea")); }
+  const zc = K && (K.anni||[]).length ? K.anni[K.anni.length-1] : null;
+  if (zc) t.push(tile("costi", `Costi ${zc.anno}`, eur(zc.attrito), `tetto ${eur(zc.tetto)} · ${nf(zc.ordini,0)} ordini`, zc.attrito > zc.tetto ? "neg" : "", meter(Math.min(100, zc.attrito/Math.max(1,zc.tetto)*100), zc.attrito > zc.tetto ? "var(--ko)" : "var(--ok)")));
+  if (F) { const z = (F.zainetto||[]).slice().sort((x, y) => String(x.scade).localeCompare(String(y.scade)))[0];
+    t.push(F.zainetto_totale > 0 ? tile("fisco", "Zainetto fiscale", eur(F.zainetto_totale), z ? `${eur(z.importo)} scade il ${esc(z.scade)}` : "minusvalenze da compensare")
+      : tile("fisco", "Imposte se vendessi tutto", eur((F.totali||{}).imposta_latente), "zainetto vuoto", "wt")); }
+  else if (C.revisione) t.push(tile("regole", "Revisione dei satelliti", dday(C.revisione.prossima), "fino ad allora restano gli stessi"));
+  return h + (t.length ? `<div class="tiles">${t.join("")}</div>` : "");
+}
 function oggi(el){
   const C = D.consulente, P = D.portafoglio, X = pezzi(), Q = (C||{}).piano, A = D.andamento, ag = (P||{}).aggiornamento || {};
   let h = "";
@@ -1040,7 +1143,8 @@ function oggi(el){
   if (!P || (ag.importazione||{}).errore || (ag.movimenti||{}).errore || (ag.da_verificare||[]).length) h += `<div class="card note"><b>${P?"C'è un problema con i dati caricati":"Nessun dato del portafoglio"}</b><br>${vai("dati", "Controlla i dati")}</div>`;
   h += X.allerte || "";
   const pt = (A||{}).punti || [], a = pt[0], z = pt[pt.length-1], mix = z && A.confronto && a[3] && a[4] && z[3]!=null && z[4]!=null ? (z[3]/a[3] - z[4]/a[4])*100 : null;
-  h += `<div class="kpis">${P?`<div class="kpi"><span>Valore del portafoglio</span><b>${eur(P.totale)}</b><span>ultima seduta ${eurs(P.var_giorno)}</span></div>
+  h += heroHTML();
+  if (false) h += `<div class="kpis">${P?`<div class="kpi"><span>Valore del portafoglio</span><b>${eur(P.totale)}</b><span>ultima seduta ${eurs(P.var_giorno)}</span></div>
     <div class="kpi"><span>Risultato</span>${P.costo?`<b class="${cls(P.risultato)}">${eurs(P.risultato)}</b><span>${pct(P.risultato/P.costo)} sul costo</span>`:`<b>n.d.</b><span>manca il prezzo medio di carico</span>`}</div>`:""}
     ${mix!=null?`<div class="kpi"><span>${A.confronto.t==="MIX"?"Rispetto al mix del profilo":"Rispetto all'ETF di confronto"}</span><b class="${cls(mix)}">${mix>0?"+":""}${nf(mix,1)} punti</b><span>dal ${dday(a[0])}</span></div>`:""}
     ${Q?`<div class="kpi"><span>Prossima revisione dei satelliti</span><b>${dday(C.revisione?C.revisione.prossima:Q.prossimo_ribilanciamento)}</b><span>fino ad allora restano gli stessi</span></div>`:""}</div>`;
@@ -1063,7 +1167,103 @@ function oggi(el){
   el.innerHTML = h;
 }
 function piano(el){ el.innerHTML = pezzi().piano || senzaCons; }
-function dati(el){ el.innerHTML = updateHTML(); bindEditors(el); }
+function dati(el){ carica(el); }
+const CICLO = "fa-ciclo", PUB = "FreddieITA91/Fin-Agent";
+// avviso nella barra: un'importazione fallita o un ciclo in corso
+function caricaAvviso(){ const ag = (D.portafoglio||{}).aggiornamento || {}; return !!((ag.importazione||{}).errore || (ag.movimenti||{}).errore || (ag.da_verificare||[]).length); }
+const b64file = async f => { const by = new Uint8Array(await f.arrayBuffer()); let b = ""; for (let i = 0; i < by.length; i += 8192) b += String.fromCharCode(...by.subarray(i, i + 8192)); return btoa(b); };
+async function leggiFile(f){
+  const nome = f.name || "file", pdf = /\.pdf$/i.test(nome) || f.type === "application/pdf";
+  if (pdf) {
+    const head = new TextDecoder().decode(new Uint8Array(await f.slice(0, 5).arrayBuffer()));
+    if (head !== "%PDF-") throw new Error("non è un PDF");
+    if (f.size > 15e6) throw new Error("PDF troppo grande (oltre 15 MB)");
+    return {tipo:"pdf", nome, desc:`PDF di ${nf(f.size/1024,0)} KB: estratto del patrimonio netto (posizioni e liquidità)`, path:`estratti/patrimonio-${stamp()}.pdf`, content: await b64file(f)};
+  }
+  const P = csvPulisci(await f.text()), by = new TextEncoder().encode(P.csv); let b = ""; for (let i = 0; i < by.length; i += 8192) b += String.fromCharCode(...by.subarray(i, i + 8192));
+  return {tipo:"csv", nome, desc:`${P.n} operazioni dal ${dday(P.dal)} al ${dday(P.al)} · tolti nomi, IBAN e causali`, path:`estratti/operazioni-${stamp()}.csv`, content: btoa(b)};
+}
+const stamp = () => new Date().toISOString().replace(/[:.]/g, "-");
+async function carica(el){
+  const repo = D.repo_stato;
+  let files = [];
+  try { const c = await caches.open("fa-condiviso"), r = await c.match("file"); if (r) { const bl = await r.blob(), n = decodeURIComponent(r.headers.get("X-Nome") || "operazioni.csv"); await c.delete("file");
+    try { files.push(await leggiFile(new File([bl], n, {type: bl.type}))); } catch(e) { files.push({nome:n, errore:e.message}); } } } catch(e) {}
+  const draw = (msg="", ko=false) => {
+    const tok = localStorage.getItem(TOK), ok = files.filter(f => !f.errore);
+    let h = `<h2>Carica gli estratti</h2>`;
+    if (!repo) { el.innerHTML = h + `<p class="empty">Archivio privato non configurato.</p>`; return; }
+    if (!tok) h += `<div class="card"><h3 style="margin-top:0">Collega questo dispositivo (una volta sola)</h3><ol class="small">
+      <li>Apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub: nuova chiave</a> e chiamala «FinAgent app». Scadenza: 1 anno.</li>
+      <li><b>Repository access</b>: «Only select repositories» e scegli solo <b>${esc(repo.split("/")[1])}</b>.</li>
+      <li><b>Permissions</b>: «Contents» su <b>Read and write</b>. Nient'altro.</li>
+      <li>Crea la chiave, copiala e incollala qui sotto.</li></ol>
+      <p><input id="ivTok" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)"></p><button class="btn big" id="ivSalva">Collega</button>
+      <p class="small expl">La chiave resta solo su questo dispositivo e apre solo l'archivio privato: non dà accesso a Trade Republic.</p></div>`;
+    h += `<div class="card"><label class="drop" id="drop"><svg viewBox="0 0 24 24">${ICO.Carica}</svg><b>Scegli o trascina i file</b><span class="small">CSV delle operazioni (tutte dall'inizio) e, se vuoi, PDF «Patrimonio netto». Dall'app Trade Republic puoi anche usare «Condividi» → FinAgent.</span>
+      <input id="ivFile" type="file" multiple accept=".csv,.pdf,text/csv,application/pdf,text/comma-separated-values,application/vnd.ms-excel" hidden></label>
+      ${files.length?`<ul class="flist">${files.map((f, i) => `<li><span><b>${esc(f.nome)}</b><small class="${f.errore?"neg":""}">${f.errore?"Non utilizzabile: "+esc(f.errore):esc(f.desc)}</small></span><button class="btn alt" data-rm="${i}" aria-label="Togli">✕</button></li>`).join("")}</ul>`:""}
+      ${ok.length?`<p><button class="btn big" id="ivGo"${tok?"":" disabled"}>Invia ${ok.length>1?ok.length+" file":"il file"} a FinAgent</button></p>`:""}
+      <p id="ivMsg" class="small ${ko?"neg":""}" role="status">${msg}</p></div>
+      <div class="card" id="ciclo"></div>
+      ${updateHTML().replace(/<p><a class="btn big" href="#invio">[\s\S]*?<\/a><\/p><p><a class="btn big alt"[\s\S]*?<\/a><\/p>/, "").replace(">Aggiorna i dati<", ">Stato dei dati<")}
+      ${tok?`<p class="small"><a href="#" id="ivVia">Scollega questo dispositivo</a></p>`:""}`;
+    el.innerHTML = h; bindEditors(el); cicloDisegna();
+    const say = (t, k) => { const m = el.querySelector("#ivMsg"); m.className = "small " + (k?"neg":""); m.innerHTML = t; };
+    const add = async L => { for (const f of L) { try { files.push(await leggiFile(f)); } catch(e) { files.push({nome:f.name, errore:e.message}); } } draw(); };
+    el.querySelector("#ivFile").onchange = e => add([...e.target.files]);
+    const dz = el.querySelector("#drop");
+    dz.ondragover = e => { e.preventDefault(); dz.classList.add("over"); }; dz.ondragleave = () => dz.classList.remove("over");
+    dz.ondrop = e => { e.preventDefault(); dz.classList.remove("over"); add([...e.dataTransfer.files]); };
+    el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { files.splice(+b.dataset.rm, 1); draw(); });
+    if (!tok) el.querySelector("#ivSalva").onclick = async () => { const t = el.querySelector("#ivTok").value.trim(); if (!t) return;
+      try { say("Controllo la chiave…"); const r = await ghApi("", {}, t); if (r.permissions && !r.permissions.push) throw new Error("la chiave non ha il permesso di scrivere nell'archivio privato"); localStorage.setItem(TOK, t); draw("Dispositivo collegato."); } catch(e) { say("Non collegato: " + esc(e.message), true); } };
+    else el.querySelector("#ivVia").onclick = e => { e.preventDefault(); localStorage.removeItem(TOK); draw("Dispositivo scollegato. Per annullare del tutto la chiave, eliminala anche da GitHub."); };
+    const go = el.querySelector("#ivGo");
+    if (go) go.onclick = async () => { go.disabled = true;
+      try { for (const [i, f] of ok.entries()) { say(`Invio ${i+1} di ${ok.length}…`);
+          await ghApi(`/contents/${f.path}`, {method:"PUT", body: JSON.stringify({message:`${f.tipo==="pdf"?"Estratto":"Operazioni"} inviat${f.tipo==="pdf"?"o":"e"} dall'app`, content: f.content})}); }
+        files = []; cicloAvvia(); draw("<b class='pos'>Inviato.</b> Il ciclo parte da solo: qui sotto vedi l'avanzamento."); }
+      catch(e) { go.disabled = false; say("Non inviato: " + esc(e instanceof TypeError ? "nessuna connessione" : e.message), true); } };
+  };
+  draw();
+}
+// avanzamento del ciclo: si leggono le esecuzioni del repository pubblico (nessuna chiave: sono pubbliche)
+let CT = null, CS = null;
+function cicloAvvia(){ try { localStorage.setItem(CICLO, JSON.stringify({dal: new Date().toISOString()})); } catch(e) {} CS = {fase:"attesa"}; cicloSegui(); }
+function cicloRiprendi(){ try { const c = JSON.parse(localStorage.getItem(CICLO) || "null"); if (c && Date.now() - new Date(c.dal) < 3*3600e3 && new Date(c.dal) > new Date(D.generato)) { CS = {fase:"attesa"}; cicloSegui(); } } catch(e) {} }
+async function gh(path){ const r = await fetch(`https://api.github.com/repos/${PUB}${path}`, {cache:"no-store", headers:{Accept:"application/vnd.github+json"}}); if (!r.ok) throw new Error(r.status === 403 ? "troppe richieste a GitHub: riprovo tra poco" : "GitHub ha risposto " + r.status); return r.json(); }
+async function cicloSegui(){
+  clearTimeout(CT);
+  let c; try { c = JSON.parse(localStorage.getItem(CICLO) || "null"); } catch(e) {}
+  if (!c) return;
+  try {
+    const R = (await gh(`/actions/workflows/finagent.yml/runs?per_page=5`)).workflow_runs || [];
+    const run = R.filter(r => new Date(r.created_at) > new Date(new Date(c.dal) - 60e3)).pop();
+    if (!run) CS = {fase:"attesa"};
+    else { const J = (await gh(`/actions/runs/${run.id}/jobs`)).jobs || [], st = J.flatMap(j => j.steps || []), fatti = st.filter(x => x.status === "completed").length;
+      const cur = st.find(x => x.status === "in_progress");
+      CS = {fase: run.status === "completed" ? (run.conclusion === "success" ? "fatto" : "errore") : "corso", url: run.html_url, p: st.length ? fatti/st.length : 0, passo: cur ? cur.name : "", fine: run.updated_at}; }
+  } catch(e) { CS = {...(CS||{}), avviso: e.message}; }
+  cicloDisegna();
+  if (CS.fase === "fatto" || CS.fase === "errore") { try { localStorage.removeItem(CICLO); } catch(e) {} return; }
+  CT = setTimeout(cicloSegui, 30e3);
+}
+const PASSI = {"Offline tests":"controllo del motore", "Import Trade Republic statement":"lettura degli estratti", "Monthly stress test and tuning":"taratura mensile", "Research, analysis, comparison and decisions":"prezzi, analisi e decisioni", "Persist decision ledger":"salvataggio", "Upload page":"pubblicazione", "Deploy to GitHub Pages":"pubblicazione"};
+function cicloDisegna(){
+  const el = document.getElementById("ciclo"); if (!el) return;
+  const run = `https://github.com/${PUB}/actions/workflows/finagent.yml`;
+  if (!CS) { el.innerHTML = `<h3 style="margin-top:0">Ciclo</h3><p class="small">Ultimo aggiornamento: <b>${dt(D.generato)}</b>. Il ciclo gira da solo ogni giorno e parte subito quando invii un file.</p><p class="small"><a href="${run}" target="_blank" rel="noopener">Avvia un ciclo a mano su GitHub</a> (pulsante <b>Run workflow</b>).</p>`; return; }
+  const f = CS.fase, S = (k, t, sub) => `<li class="${k}"><span class="dotx">${k==="ok"?"✓":k==="ko"?"!":""}</span><span><b>${t}</b>${sub?`<small>${sub}</small>`:""}</span></li>`;
+  el.innerHTML = `<h3 style="margin-top:0">Avanzamento del ciclo</h3><ol class="stepper">
+    ${S("ok", "File inviati all'archivio privato")}
+    ${S(f==="attesa" ? "run" : "ok", f==="attesa" ? "In attesa che il ciclo parta" : "Ciclo avviato", f==="attesa" ? "di solito entro un minuto" : "")}
+    ${S(f==="corso" ? "run" : f==="attesa" ? "" : f==="errore" ? "ko" : "ok", f==="errore" ? "Il ciclo non è riuscito" : "Lettura degli estratti, analisi e decisioni",
+        f==="corso" ? `${esc(PASSI[CS.passo] || CS.passo || "")}<div class="prog"><i style="width:${Math.round((CS.p||0)*100)}%"></i></div>` : f==="errore" ? `<a href="${esc(CS.url)}" target="_blank" rel="noopener">Apri il registro del ciclo</a>` : "")}
+    ${S(f==="fatto" ? "ok" : "", "Dati aggiornati", f==="fatto" ? `<button class="btn big" id="ricarica">Apri i dati nuovi</button>` : "circa 5-15 minuti in tutto")}</ol>
+    ${CS.avviso?`<p class="small wt">${esc(CS.avviso)}</p>`:""}${CS.url?`<p class="small"><a href="${esc(CS.url)}" target="_blank" rel="noopener">Il ciclo su GitHub</a></p>`:""}`;
+  const b = el.querySelector("#ricarica"); if (b) b.onclick = () => location.reload();
+}
 function posizioni(el){
   el.innerHTML = pezzi().lista || senzaCons;
   el.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { VIEW = b.dataset.view; const y = window.scrollY; posizioni(el); window.scrollTo(0, y); });
@@ -1117,43 +1317,6 @@ async function ghApi(path, opt={}, tok=localStorage.getItem(TOK)){
   const r = await fetch(`https://api.github.com/repos/${D.repo_stato}${path}`, {...opt, cache:"no-store", headers:{Accept:"application/vnd.github+json", Authorization:"Bearer " + tok}});
   if (r.ok) return r.json();
   throw new Error(r.status === 401 ? "la chiave non è valida o è scaduta: creane una nuova" : r.status === 403 || r.status === 404 ? "la chiave non ha il permesso di scrivere nell'archivio privato" : `GitHub ha risposto ${r.status}: riprova tra poco`);
-}
-async function invio(el){
-  const repo = D.repo_stato;
-  if (!repo) { el.innerHTML = '<h2>Invia le operazioni</h2><p class="empty">Archivio privato non configurato.</p>'; return; }
-  let f = null, cond = false;
-  try { const c = await caches.open("fa-condiviso"), r = await c.match("file"); if (r) { f = await r.text(); cond = true; await c.delete("file"); } } catch(e) {}
-  const draw = (msg="") => {
-    const tok = localStorage.getItem(TOK); let P = null, err = "";
-    if (f != null) try { P = csvPulisci(f); } catch(e) { err = e.message; }
-    let h = `<h2>Invia le operazioni</h2>`;
-    if (!tok) h += `<div class="card"><h3 style="margin-top:0">Collega questo telefono (una volta sola)</h3><ol class="small">
-      <li>Apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub: nuova chiave</a> e chiamala «FinAgent telefono». Scadenza: 1 anno.</li>
-      <li><b>Repository access</b>: «Only select repositories» e scegli solo <b>${esc(repo.split("/")[1])}</b>.</li>
-      <li><b>Permissions</b>: «Contents» su <b>Read and write</b>. Nient'altro.</li>
-      <li>Crea la chiave, copiala e incollala qui sotto.</li></ol>
-      <p><input id="ivTok" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%"></p><button class="btn big" id="ivSalva">Collega</button>
-      <p class="small expl">La chiave resta solo in questo browser e apre solo l'archivio privato: non dà accesso a Trade Republic. Se perdi il telefono, eliminala da GitHub.</p></div>`;
-    h += `<div class="card">${f==null ? `<p class="small">Dall'app Trade Republic esporta le operazioni (CSV), <b>tutte dall'inizio</b>, poi «Condividi» e scegli FinAgent. Oppure scegli il file qui.</p>`
-      : err ? `<p><b class="neg">File non utilizzabile</b>: ${esc(err)}.</p>`
-      : `<p><b>${P.n} operazioni</b>, dal ${dday(P.dal)} al <b>${dday(P.al)}</b>.</p><p class="small">Tolti prima dell'invio: nomi, IBAN e causali dei bonifici, negozi e codici delle operazioni.</p>`}
-      <p><label class="btn big alt" style="display:inline-block;cursor:pointer">Scegli il file<input id="ivFile" type="file" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel" hidden></label>
-      ${P?`<button class="btn big" id="ivGo"${tok?"":" disabled"}>Invia a FinAgent</button>`:""}</p><p id="ivMsg" class="small" role="status">${msg}</p></div>
-      ${tok?`<p class="small"><a href="#" id="ivVia">Scollega questo telefono</a></p>`:""}`;
-    el.innerHTML = h;
-    const say = (t, ko) => { const m = el.querySelector("#ivMsg"); m.className = "small " + (ko?"neg":""); m.textContent = t; };
-    el.querySelector("#ivFile").onchange = async e => { const x = e.target.files[0]; if (x) { f = await x.text(); draw(); } };
-    if (!tok) el.querySelector("#ivSalva").onclick = async () => { const t = el.querySelector("#ivTok").value.trim(); if (!t) return;
-      try { say("Controllo la chiave…"); const r = await ghApi("", {}, t); if (r.permissions && !r.permissions.push) throw new Error("la chiave non ha il permesso di scrivere nell'archivio privato"); localStorage.setItem(TOK, t); draw("Telefono collegato."); } catch(e) { say("Non collegato: " + e.message, true); } };
-    else el.querySelector("#ivVia").onclick = e => { e.preventDefault(); localStorage.removeItem(TOK); draw("Telefono scollegato. Per annullare del tutto la chiave, eliminala anche da GitHub."); };
-    const go = el.querySelector("#ivGo");
-    if (go) go.onclick = async () => { go.disabled = true; say("Invio…");
-      try { const by = new TextEncoder().encode(P.csv); let b = ""; for (let i = 0; i < by.length; i += 8192) b += String.fromCharCode(...by.subarray(i, i + 8192));
-        await ghApi(`/contents/estratti/operazioni-${new Date().toISOString().replace(/[:.]/g,"-")}.csv`, {method:"PUT", body: JSON.stringify({message:"Operazioni inviate dal telefono", content: btoa(b)})});
-        f = null; draw("<b class='pos'>Inviato.</b> La pagina si aggiorna da sola, di solito entro mezz'ora."); }
-      catch(e) { go.disabled = false; say("Non inviato: " + (e instanceof TypeError ? "nessuna connessione" : e.message), true); } };
-  };
-  draw();
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 function updateHTML(){

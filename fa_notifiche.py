@@ -43,7 +43,7 @@ def stato(data) -> dict:
     C = data.get("consulente") or {}
     Q = C.get("piano") or {}
     f = (Q.get("fasi") or [{}])[0] if Q.get("fasi") else {}
-    ordini = sorted((o.get("tipo"), o.get("t")) for o in f.get("ordini") or [])
+    ordini = sorted({(o.get("tipo"), o.get("t")) for o in f.get("ordini") or []})  # un ordine in più rate conta una volta
     ag = (data.get("portafoglio") or {}).get("aggiornamento") or {}
     err = [x for x in ((ag.get("importazione") or {}).get("errore"), (ag.get("movimenti") or {}).get("errore")) if x]
     err += [f"{d.get('nome')}: {d.get('nota')}" for d in ag.get("da_verificare") or []]

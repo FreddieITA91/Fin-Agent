@@ -269,6 +269,9 @@ main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
 .tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;color:inherit;text-decoration:none;min-height:96px}
 .tile:hover{border-color:var(--acc)}.tile span{display:block;font-size:12px;color:var(--mute)}.tile b{display:block;font-size:22px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin:2px 0}
 .tile .meter{margin-top:6px;height:6px}
+.ox{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.ox .isin{margin:0;font-size:12px;padding:3px 6px}
+.fatto{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;min-height:36px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.fatto.on{background:var(--ok);border-color:var(--ok);color:#fff}
 /* Carica */
 .drop{display:block;border:2px dashed color-mix(in srgb,var(--acc) 45%,var(--line));border-radius:18px;padding:26px 16px;text-align:center;cursor:pointer;background:color-mix(in srgb,var(--acc) 5%,var(--card));transition:background .15s}
 .drop.over{background:color-mix(in srgb,var(--acc) 14%,var(--card))}.drop svg{width:38px;height:38px;stroke:var(--acc);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -1106,6 +1109,30 @@ function pezzi(){
 }
 const senzaCons = '<p class="empty">Consulente non disponibile in questo ciclo.</p>', vai = (id, t) => `<a class="go" href="#${id}">${t} →</a>`;
 // apertura dell'app: valore, andamento di 12 mesi contro il passivo e quattro indicatori che portano alla sezione
+// ordini da eseguire nell'app Trade Republic: ISIN da copiare, quote indicative, spunta «fatto» su questo dispositivo
+const FATTI = "fa-fatti";
+const fattiLeggi = () => { try { return JSON.parse(localStorage.getItem(FATTI) || "{}"); } catch(e) { return {}; } };
+const fattoK = o => `${o.tipo}:${o.t}`;
+function ordineExtra(o){
+  const x = BY[o.t] || {}, pos = ((D.portafoglio||{}).posizioni||[]).find(p => p.t === o.t), isin = o.isin || x.isin || (pos||{}).isin;
+  const pr = x.valuta === "EUR" ? x.prezzo : pos && pos.quantita ? pos.valore/pos.quantita : null, q = pr ? o.importo/pr : null;
+  const tutto = o.tipo === "vendita" && pos && Math.abs(o.importo - pos.valore) < Math.max(5, pos.valore*0.02);
+  const f = fattiLeggi()[fattoK(o)];
+  return `<small class="ox">${isinTag(isin)}${tutto?` <b>tutta la posizione</b> (${nf(pos.quantita, pos.quantita%1?3:0)} quote)`:q?` circa ${nf(q, q<10?2:0)} quote`:""}${o.tipo==="acquisto"&&o.fascia?` · limite ${px(o.fascia.a)}`:""}
+    <button class="fatto${f?" on":""}" data-fatto="${esc(fattoK(o))}" aria-pressed="${f?"true":"false"}">${f?"✓ Fatto":"Segna fatto"}</button></small>`;
+}
+function fattiRiga(L){
+  const F = fattiLeggi(), n = L.filter(o => F[fattoK(o)]).length;
+  return `<p class="small" id="fattiRiga">${n ? `<b>${n} di ${L.length} eseguiti</b>. ${n === L.length ? `Ora ${vai("carica", "carica il CSV aggiornato")}: il motore ricalcola il piano.` : "Quando hai finito, carica il CSV aggiornato."}` : "Esegui gli ordini nell'app Trade Republic: tocca l'ISIN per copiarlo e cercarlo, poi segna l'ordine come fatto."}</p>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-fatto]"); if (!b) return;
+  e.preventDefault(); const F = fattiLeggi(), k = b.dataset.fatto;
+  if (F[k]) delete F[k]; else F[k] = new Date().toISOString();
+  for (const [a, t] of Object.entries(F)) if (Date.now() - new Date(t) > 45*864e5) delete F[a];  // dopo 45 giorni si dimentica
+  try { localStorage.setItem(FATTI, JSON.stringify(F)); } catch(x) {}
+  rendered.oggi = false; show("oggi");
+});
 function heroHTML(){
   const P = D.portafoglio, A = D.andamento, C = D.consulente || {}, Q = C.piano, F = D.fisco, K = D.costi;
   if (!P) return "";
@@ -1153,7 +1180,7 @@ function oggi(el){
     const f = Q.fasi[0], G = {}, altri = Q.fasi.slice(1).reduce((n, x) => n + x.ordini.length, 0);
     f.ordini.forEach(o => { const g = G[o.tipo+o.t] = G[o.tipo+o.t] || {...o, importo:0, n:0}; g.importo += o.importo; g.n++; });
     const R = {}; rowsModel().forEach(r => R[r.t] = r);
-    h += `<div class="card"><h3 style="margin-top:0">Da fare: ${esc(f.quando.toLowerCase())}</h3>${Object.values(G).map(o => `<div class="todo"><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b><span><a href="#" data-goto="${esc(o.t)}"><b>${esc(o.t)}</b></a> ${esc(o.nome||(R[o.t]||{}).nome||"")}${o.n>1?`<small>in ${o.n} rate, a distanza di un mese</small>`:""}${o.tipo==="acquisto"&&(R[o.t]||{}).perche?`<small><b>Perché:</b> ${esc(R[o.t].perche)}</small>`:o.tipo==="vendita"&&(R[o.t]||{}).modello?`<small><b>Perché:</b> resta nel portafoglio, ma pesa più del previsto</small>`:""}${o.tipo==="acquisto"&&o.fascia?`<small>prezzo tra ${px(o.fascia.da)} e ${px(o.fascia.a)}</small>`:""}${kVerdetto(o.t)}</span><b>${eur(o.importo)}</b></div>`).join("")}
+    h += `<div class="card"><h3 style="margin-top:0">Da fare: ${esc(f.quando.toLowerCase())}</h3>${Object.values(G).map(o => `<div class="todo"><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b><span><a href="#" data-goto="${esc(o.t)}"><b>${esc(o.t)}</b></a> ${esc(o.nome||(R[o.t]||{}).nome||"")}${o.n>1?`<small>in ${o.n} rate, a distanza di un mese</small>`:""}${o.tipo==="acquisto"&&(R[o.t]||{}).perche?`<small><b>Perché:</b> ${esc(R[o.t].perche)}</small>`:o.tipo==="vendita"&&(R[o.t]||{}).modello?`<small><b>Perché:</b> resta nel portafoglio, ma pesa più del previsto</small>`:""}${o.tipo==="acquisto"&&o.fascia?`<small>prezzo tra ${px(o.fascia.da)} e ${px(o.fascia.a)}</small>`:""}${kVerdetto(o.t)}${ordineExtra(o)}</span><b>${eur(o.importo)}</b></div>`).join("")}${fattiRiga(Object.values(G))}
       <p class="small">Commissioni e imposte del piano: circa ${eur(Q.commissioni + (Q.imposte_stimate||0))}.${altri?` Altri ${altri} ordini più avanti.`:""}</p>${vai("piano", "Motivi, importi e tasse")}</div>`;
   } else h += `<div class="card"><h3 style="margin-top:0">Niente da fare</h3><p class="small">Il portafoglio coincide con quello consigliato.</p></div>`;
   const RZ = ((Q||{}).fisco||{}).realizzo || [];
@@ -1200,7 +1227,7 @@ async function carica(el){
       <li>Crea la chiave, copiala e incollala qui sotto.</li></ol>
       <p><input id="ivTok" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)"></p><button class="btn big" id="ivSalva">Collega</button>
       <p class="small expl">La chiave resta solo su questo dispositivo e apre solo l'archivio privato: non dà accesso a Trade Republic.</p></div>`;
-    h += `<div class="card"><label class="drop" id="drop"><svg viewBox="0 0 24 24">${ICO.Carica}</svg><b>Scegli o trascina i file</b><span class="small">CSV delle operazioni (tutte dall'inizio) e, se vuoi, PDF «Patrimonio netto». Dall'app Trade Republic puoi anche usare «Condividi» → FinAgent.</span>
+    h += `<div class="card"><label class="drop" id="drop"><svg viewBox="0 0 24 24">${ICO.Carica}</svg><b>Scegli o trascina i file</b><span class="small">CSV delle operazioni (tutte dall'inizio) e, se vuoi, PDF «Patrimonio netto». ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? "Su iPhone: nell'app Trade Republic esporta e scegli «Salva su File», poi tocca qui e prendi il file da File." : "Dall'app Trade Republic puoi anche usare «Condividi» → FinAgent."}</span>
       <input id="ivFile" type="file" multiple accept=".csv,.pdf,text/csv,application/pdf,text/comma-separated-values,application/vnd.ms-excel" hidden></label>
       ${files.length?`<ul class="flist">${files.map((f, i) => `<li><span><b>${esc(f.nome)}</b><small class="${f.errore?"neg":""}">${f.errore?"Non utilizzabile: "+esc(f.errore):esc(f.desc)}</small></span><button class="btn alt" data-rm="${i}" aria-label="Togli">✕</button></li>`).join("")}</ul>`:""}
       ${ok.length?`<p><button class="btn big" id="ivGo"${tok?"":" disabled"}>Invia ${ok.length>1?ok.length+" file":"il file"} a FinAgent</button></p>`:""}
@@ -1349,7 +1376,23 @@ function updateHTML(){
   return h + fold("Dettagli: variazioni, liquidità a mano, correzione prezzi medi", body);
 }
 const num = s => { const r = String(s).trim(); return parseFloat(r.includes(",") ? r.replace(/\./g,"").replace(",", ".") : r); };
+async function salvaConfig(nome, testo, msg){
+  const m = document.querySelector(msg); m.textContent = "Salvo…";
+  try { let sha; try { sha = (await ghApi(`/contents/config/${nome}`)).sha; } catch(e) { if (!/permesso|404/.test(e.message)) throw e; }
+    const by = new TextEncoder().encode(testo); let b = ""; for (const c of by) b += String.fromCharCode(c);
+    await ghApi(`/contents/config/${nome}`, {method:"PUT", body: JSON.stringify({message:`${nome} aggiornato dall'app`, content: btoa(b), ...(sha?{sha}:{})})});
+    m.innerHTML = "<b class='pos'>Salvato.</b> Il ciclo parte da solo: l'avanzamento è in cima a Carica."; cicloAvvia(); }
+  catch(e) { m.textContent = "Non salvato: " + (e instanceof TypeError ? "nessuna connessione" : e.message); }
+}
 function bindEditors(el){
+  if (localStorage.getItem(TOK)) {  // dispositivo collegato: si salva direttamente, senza passare da GitHub
+    const pb = el.querySelector("#pmcCopy"), cb = el.querySelector("#cashCopy");
+    if (pb) { pb.textContent = "Salva i prezzi medi"; pb.onclick = () => { const o = {}; el.querySelectorAll("input.pmc[data-k]").forEach(i => { const v = num(i.value); if (v > 0) o[i.dataset.k] = v; });
+      if (!Object.keys(o).length) { el.querySelector("#pmcMsg").textContent = "scrivi almeno un prezzo"; return; } salvaConfig("prezzi_medi.json", JSON.stringify(o, null, 1) + "\n", "#pmcMsg"); }; }
+    if (cb) { cb.textContent = "Salva"; cb.onclick = () => { const v = num(el.querySelector("#cashIn").value); if (!(v >= 0)) { el.querySelector("#cashMsg").textContent = "importo non valido"; return; }
+      salvaConfig("liquidita.json", JSON.stringify({liquidita_eur: v, data: new Date().toISOString().slice(0,10)}) + "\n", "#cashMsg"); }; }
+    return;
+  }
   const copy = (txt, msg, ok) => navigator.clipboard.writeText(txt).then(() => el.querySelector(msg).textContent = ok, () => el.querySelector(msg).textContent = "copia non riuscita: seleziona e copia a mano " + txt);
   const pb = el.querySelector("#pmcCopy");
   if (pb) pb.onclick = () => { const o = {}; el.querySelectorAll("input.pmc[data-k]").forEach(i => { const v = num(i.value); if (v > 0) o[i.dataset.k] = v; });

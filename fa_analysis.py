@@ -66,13 +66,18 @@ def rsi(c, n=14):
     return 100 - 100 / (1 + g / l_)
 
 
+MIN_SEDUTE = 20       # sotto, nessuna analisi
+SEDUTE_PIENE = 130    # da qui l'analisi è completa; tra 20 e 130 è parziale (titoli quotati da poco)
+
+
 def tech_metrics(c):
     """Metriche e punteggio tecnico su una serie di chiusure rettificate (la più recente per ultima)."""
-    if len(c) < 130:
+    if len(c) < MIN_SEDUTE:
         return None
-    v60 = vol(c, 60) or 0.2
+    breve = len(c) < SEDUTE_PIENE  # quotato da poco (IPO): misure su ciò che c'è, punteggi avvicinati a 50
+    v60 = vol(c, min(60, len(c) - 1)) or 0.2
     v252 = vol(c, min(252, len(c) - 1)) or v60
-    s50 = sma(c, 50)
+    s50 = sma(c, 50) or sma(c, max(5, len(c) // 2))
     s200 = sma(c, 200) if len(c) >= 200 else sma(c, len(c) // 2)
     s200_prev = (sum(c[-220:-20]) / 200) if len(c) >= 220 else None
     r21, r63, r126 = ret(c, 21), ret(c, 63), ret(c, 126)
@@ -103,6 +108,11 @@ def tech_metrics(c):
     m["composito"] = round(0.6 * m_ra + 0.4 * dev, 5)
     # Stabilità: volatilità e distanza dal massimo
     stab = clamp(100 - (v252 - 0.04) / 0.50 * 100) * 0.55 + clamp(100 + m["dal_massimo"] * 250) * 0.45
+    if breve:  # poca storia, poca fiducia: si resta vicini al neutro in proporzione alle sedute disponibili
+        k = len(c) / SEDUTE_PIENE
+        trend, momentum, stab = (50 + (v - 50) * k for v in (trend, momentum, stab))
+        m["composito"] = round(m["composito"] * k, 5)
+        m["storico_breve"] = len(c)
     m.update(trend=round(trend, 1), momentum=round(momentum, 1), stabilita=round(stab, 1),
              tecnico=round(0.45 * trend + 0.55 * momentum, 1))
     return m

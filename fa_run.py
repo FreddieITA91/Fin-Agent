@@ -171,6 +171,12 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
     target = Adv.target_allocation(profile)
     pre = P.analyze(portfolio, series, meta, {}, profile, target, quotes) if held else None
     port_weights = {p["t"]: p["peso"] for p in pre["posizioni"]} if pre else {}
+    try:  # pesi del punteggio ricalibrati dalla sera (entro limiti stretti); senza file restano quelli di partenza
+        import fa_giornata
+        D.PESI = fa_giornata.carica_pesi(state, D.PESI_BASE)
+    except Exception as exc:  # noqa: BLE001
+        D.PESI = dict(D.PESI_BASE)
+        gaps["pesi"] = f"{type(exc).__name__}: {exc}"[:240]
     results = D.run(rows, comp, meta, profile, held, port_weights)
     judg = {x["t"]: dict(giudizio=x["giudizio"], punteggio=x["punteggio"], salute=x["salute"]) for x in results}
     timing["decisione"] = time.time() - tc
@@ -333,6 +339,27 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         data["consiglio"] = fa_consiglio.summary(state, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
     except Exception as exc:
         gaps["consiglio"] = f"{type(exc).__name__}: {exc}"[:240]
+    try:  # giornata: rapporto del mattino o bilancio della sera, registro dei fattori e ricalibrazione dei pesi
+        import fa_giornata
+        oggi = now.astimezone(__import__("zoneinfo").ZoneInfo("Europe/Rome")).date().isoformat()
+        gp = state / "storico" / "giornata.json"
+        G = load_json(gp, None) or {}
+        fz = os.environ.get("FA_FASE") or fa_giornata.fase(now)
+        if fz == "sera":
+            G["sera"] = fa_giornata.sera(data, results, series, oggi)
+            G["sera"]["fattori_registrati"] = fa_giornata.registra_fattori(state, oggi, results)
+            G["pesi"] = fa_giornata.ricalibra(state, series, D.PESI_BASE, oggi)
+        else:
+            G["mattina"] = fa_giornata.mattina(data, results)
+        G[fz]["quando"] = now.isoformat()[:16]
+        G["ultima"] = fz
+        G.setdefault("pesi", load_json(state / "storico" / "pesi_auto.json", None))
+        G["pesi_in_uso"] = D.PESI
+        gp.parent.mkdir(parents=True, exist_ok=True)
+        gp.write_text(json.dumps(G, ensure_ascii=False, indent=1) + "\n")
+        data["giornata"] = G
+    except Exception as exc:  # noqa: BLE001
+        gaps["giornata"] = f"{type(exc).__name__}: {exc}"[:240]
     try:  # notifiche operative sull'app Android (Firebase): solo ciò che è nuovo rispetto al ciclo precedente
         import fa_notifiche
         if os.environ.get("FA_NOTIFICHE", "1") != "0":

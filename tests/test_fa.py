@@ -1229,6 +1229,65 @@ class Costi(unittest.TestCase):
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=2000)), 500)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500, ordine_minimo_eur=100)), 125)
 
+class Giornata(unittest.TestCase):
+    def test_ricalibrazione_prudente(self):
+        """Un fattore che anticipa davvero i rendimenti guadagna peso, di poco e non più di una volta a settimana."""
+        import random, tempfile, json as J
+        from datetime import date, timedelta
+        import fa_giornata as G, fa_decision as Dd
+        rnd = random.Random(7)
+        giorni = []
+        d = date(2026, 1, 1)
+        while len(giorni) < 120:
+            if d.weekday() < 5:
+                giorni.append(d.isoformat())
+            d += timedelta(days=1)
+        tick = [f"T{i}" for i in range(40)]
+        opp = {t: rnd.uniform(20, 90) for t in tick}
+        series = {}
+        for t in tick:  # rendimento giornaliero legato all'opportunità: l'opportunità anticipa, la salute no
+            c, px = [], 100.0
+            for _ in giorni:
+                px *= 1 + (opp[t] - 55) / 55 * 0.002 + rnd.gauss(0, 0.004)
+                c.append(px)
+            series[t] = dict(d=giorni, c=c)
+        with tempfile.TemporaryDirectory() as tmp:
+            st = Path(tmp)
+            res = [dict(t=t, nome=t, punteggio=50, opportunita=opp[t], salute=rnd.uniform(20, 90), forza_relativa=rnd.uniform(0, 100), sentiment=50) for t in tick]
+            for g in giorni[:-25]:
+                self.assertGreater(G.registra_fattori(st, g, res), 0)
+            self.assertEqual(G.registra_fattori(st, giorni[-26], res), 0)  # stessa data: niente doppioni
+            out = G.ricalibra(st, series, Dd.PESI_BASE, giorni[-1])
+            self.assertEqual(out["stato"], "modificati")
+            self.assertAlmostEqual(out["pesi"]["opportunita"], Dd.PESI_BASE["opportunita"] + G.PASSO)
+            self.assertAlmostEqual(out["pesi"]["opportunita"] + out["pesi"]["salute"], Dd.PESI_BASE["opportunita"] + Dd.PESI_BASE["salute"])
+            again = G.ricalibra(st, series, Dd.PESI_BASE, giorni[-1])  # stessa settimana: fermo
+            self.assertAlmostEqual(again["pesi"]["opportunita"], out["pesi"]["opportunita"])
+            w = G.carica_pesi(st, Dd.PESI_BASE)
+            self.assertAlmostEqual(w["opportunita"], out["pesi"]["opportunita"])
+            (st / "storico" / "pesi_auto.json").write_text(J.dumps({"pesi": {"opportunita": 9, "ignoto": 1}}))
+            w = G.carica_pesi(st, Dd.PESI_BASE)  # un file manomesso non porta i pesi fuori dai limiti
+            self.assertAlmostEqual(w["opportunita"], Dd.PESI_BASE["opportunita"] + G.LIMITE)
+            self.assertNotIn("ignoto", w)
+
+    def test_mattina_e_sera(self):
+        import fa_giornata as G
+        res = [dict(t="A", nome="Alfa", punteggio=80, giudizio="Compra", in_portafoglio=True, ue=True),
+               dict(t="B", nome="Beta", punteggio=40, giudizio="Osserva", ue=True)]
+        data = dict(scanner=dict(temi=[dict(id="x", nome="Tema X", attenzione=70, titoli=[dict(t="A"), dict(t="B"), dict(t="Z")])]),
+                    consulente=dict(piano=dict(fasi=[dict(quando="Subito", ordini=[dict(t="A", tipo="acquisto")])])),
+                    regime=dict(etichetta="Neutrale"), portafoglio=dict(posizioni=[dict(t="A", nome="Alfa", var_giorno=12.5)]))
+        m = G.mattina(data, res)
+        self.assertEqual([x["t"] for x in m["temi"][0]["titoli"]], ["A", "B"])
+        self.assertEqual(m["temi"][0]["in_portafoglio"], ["A"])
+        self.assertIn("1 ordine nel piano", m["testo"])
+        ser = {"A": dict(d=["2026-12-28", "2026-12-29"], c=[100, 103]), "B": dict(d=["2026-12-28", "2026-12-29"], c=[100, 98])}
+        s = G.sera(data, res, ser, "2026-12-29")
+        self.assertEqual(s["migliori"][0]["t"], "A")
+        self.assertEqual(s["peggiori"][0]["t"], "B")
+        self.assertIn("+12 €", s["testo"])
+
+
 class Pagina(unittest.TestCase):
     def test_script_della_pagina_senza_errori_di_sintassi(self):
         """Un errore di sintassi (anche un nome dichiarato due volte) svuota tutta la pagina e l'app."""

@@ -17,6 +17,12 @@ from fa_advisor import DEFAULT_PROFILE, target_allocation  # noqa: F401
 POSITIVE = {"Compra", "Accumula"}
 NEGATIVE = {"Evita", "Vendi", "Alleggerisci"}
 
+
+# pesi del punteggio: questi sono i valori di partenza. La ricalibrazione della sera (fa_giornata) li sposta di poco,
+# solo quando il registro dei fattori lo giustifica; fa_run li carica da storico/pesi_auto.json prima della decisione
+PESI_BASE = dict(opportunita=0.42, salute=0.30, adeguatezza=0.28, forza=0.55, sentiment=0.15)
+PESI = dict(PESI_BASE)
+
 def regime_adjustment(label, family):
     table = {"Propenso al rischio": {"azionario": 5, "obbligazionario": -2, "monetario": -4, "altro": 1},
              "Neutrale": {},
@@ -234,13 +240,14 @@ def run(rows, comp, meta, profile, held, port_weights):
         c = comp["strumenti"][t]
         fam, forza, strat, cal = c["famiglia"], c["forza"], c["strategia"], c["probabilita"]
         # opportunità
-        parts = [(forza, 0.55)]
+        W = PESI
+        parts = [(forza, W["forza"])]
         if fs.get("fondamentale") is not None:
             parts.append((fs["fondamentale"], 0.30))
         elif r["carry"] is not None:
             parts.append((r["carry"], 0.25))
         if r["news"]:
-            parts.append((r["sent"], 0.15 if len(r["news"]) >= 3 else 0.07))
+            parts.append((r["sent"], W["sentiment"] if len(r["news"]) >= 3 else W["sentiment"] * 0.47))
         opp = sum(v * w for v, w in parts) / sum(w for _, w in parts)
         setup = 0
         if tm["rsi14"] is not None:
@@ -257,7 +264,7 @@ def run(rows, comp, meta, profile, held, port_weights):
         fit, fit_notes = profile_fit(profile, m, tm, r["yld"])
         radj = regime_adjustment(reg["etichetta"], fam)
         sadj = (5 if strat["investita_ora"] else -5) if strat else 0
-        score = clamp(0.42 * opp + 0.30 * health + 0.28 * fit + radj + sadj)
+        score = clamp(W["opportunita"] * opp + W["salute"] * health + W["adeguatezza"] * fit + radj + sadj)
         w = port_weights.get(t)
         max_w = profile.get("max_peso_fondo_diversificato", 0.5) if m.get("diversificato") else profile.get("max_peso_posizione", 0.1)
         dec, why = decide(score, t in held, w, max_w, fit, bool(strat and not strat["investita_ora"]),

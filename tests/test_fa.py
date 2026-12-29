@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("FA_CONSIGLIO_PR", "0")  # nessuna chiamata a GitHub nei test
+os.environ.setdefault("FA_NOTIFICHE", "0")  # nessuna notifica nei test del ciclo
 
 import fa_advisor as Adv  # noqa: E402
 import fa_analysis as A  # noqa: E402
@@ -1227,6 +1228,60 @@ class Costi(unittest.TestCase):
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500)), 250)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=2000)), 500)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500, ordine_minimo_eur=100)), 125)
+
+class Pagina(unittest.TestCase):
+    def test_script_della_pagina_senza_errori_di_sintassi(self):
+        """Un errore di sintassi (anche un nome dichiarato due volte) svuota tutta la pagina e l'app."""
+        import re, shutil, subprocess, tempfile
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node non disponibile")
+        html = (ROOT / "fa_dashboard.html").read_text(encoding="utf-8")
+        for i, js in enumerate(re.findall(r"<script(?: [^>]*)?>(.*?)</script>", html, re.S)):
+            if not js.strip():
+                continue
+            with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+                f.write(js)
+            r = subprocess.run([node, "--check", f.name], capture_output=True, text=True)
+            Path(f.name).unlink()
+            self.assertEqual(r.returncode, 0, f"script {i}: {r.stderr[-400:]}")
+
+
+class Notifiche(unittest.TestCase):
+    def test_eventi_e_invio(self):
+        import fa_notifiche as N, tempfile
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives import serialization
+        pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+        dati = lambda ordini, agg="2027-01-04", fase="dibattito", allerte=(): dict(generato="2027-01-05T07:00",
+            consulente=dict(piano=dict(fasi=[dict(quando="Oggi", ordini=[dict(tipo=t, t=x, importo=100) for t, x in ordini])])),
+            portafoglio=dict(aggiornamento=dict(aggiornato=agg, fonte="operazioni")), allerte=[dict(t=None, testo=a) for a in allerte],
+            consiglio=dict(sessione="2027-01-04", stato=dict(fase=fase)))
+        inviati = []
+        def post(url, body, head):
+            if "oauth2" in url:
+                return {"access_token": "t"}
+            m = json.loads(body)["message"]
+            if m["token"] == "morto":
+                raise RuntimeError('{"status": 404, "errore": "UNREGISTERED"}')
+            inviati.append((m["token"], m["notification"]["title"], m["data"]["vai"]))
+            return {}
+        with tempfile.TemporaryDirectory() as tmp:
+            st = Path(tmp); (st / "config").mkdir()
+            (st / "config" / "firebase-sa.json").write_text(json.dumps(dict(type="service_account", project_id="p", client_email="a@b", private_key=pem)))
+            (st / "config" / "notifiche.json").write_text(json.dumps(dict(dispositivi=[dict(token="tel", categorie=dict(dati=False)), dict(token="morto")])))
+            r = N.invia(st, dati([("vendita", "AAA")]), post)
+            self.assertEqual([x[1] for x in inviati], ["Notifiche attive"])          # primo ciclo: solo il benvenuto
+            self.assertEqual(r["dispositivi"], 1)                                       # il telefono disinstallato è tolto
+            self.assertNotIn("morto", (st / "config" / "notifiche.json").read_text())
+            inviati.clear()
+            N.invia(st, dati([("vendita", "AAA")]), post)
+            self.assertEqual(inviati, [])                                               # niente di nuovo, niente notifiche
+            N.invia(st, dati([("vendita", "AAA"), ("acquisto", "BBB")], agg="2027-01-06", fase="chiusa", allerte=["Una posizione pesa troppo"]), post)
+            self.assertEqual([x[1] for x in inviati], ["2 ordini da fare", "Allerta del portafoglio", "Consiglio delle AI concluso"])  # «dati» spento
+            self.assertEqual(inviati[0][2], "oggi")
+
 
 class PianoCorrente(unittest.TestCase):
     def test_piano_e_valutazione(self):

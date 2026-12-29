@@ -81,6 +81,20 @@ jobs:
           for x in res.glob("mipmap-anydpi*"):
               for f in x.iterdir(): f.unlink()
               x.rmdir()
+          # icona delle notifiche: Android la vuole monocroma (la linea del logo)
+          (res / "drawable").mkdir(exist_ok=True)
+          (res / "drawable" / "ic_stat_finagent.xml").write_text(
+              '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" '
+              'android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" '
+              'android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M4,17l5,-5 4,4 7,-8"/></vector>')
+          m = Path("app/src/main/AndroidManifest.xml"); t = m.read_text()
+          meta = ('<meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_finagent" />'
+                  '<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="operazioni" />')
+          if "default_notification_icon" not in t:
+              t = t.replace("</application>", meta + "</application>", 1)
+          if "POST_NOTIFICATIONS" not in t:
+              t = t.replace("</manifest>", '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" /></manifest>', 1)
+          m.write_text(t)
           g = Path("app/build.gradle"); s = g.read_text()
           import os
           n = int(os.environ["GITHUB_RUN_NUMBER"])
@@ -110,6 +124,13 @@ jobs:
             git add app && git commit -q -m "Chiave di firma dell'app Android"
             git push -q
             echo "Creata una nuova chiave di firma" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # configurazione Firebase per le notifiche, caricata dall'app (Carica): senza, l'app funziona ma non riceve notifiche
+          if [ -f config/google-services.json ]; then
+            cp config/google-services.json "$GITHUB_WORKSPACE/app/android/app/google-services.json"
+            echo "Notifiche: configurazione Firebase inclusa" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Manca config/google-services.json nello stato: l'app non riceverà notifiche"
           fi
           echo "FIRMA=$RUNNER_TEMP/stato/app/firma.jks" >> "$GITHUB_ENV"
           echo "::add-mask::$(cat app/firma.txt)"

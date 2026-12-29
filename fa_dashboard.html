@@ -272,6 +272,7 @@ main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
 .ox{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.ox .isin{margin:0;font-size:12px;padding:3px 6px}
 .fatto{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;min-height:36px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .fatto.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.nset{display:grid;gap:4px;margin:4px 0 8px}.nset label{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px}.nset input{width:20px;height:20px}
 /* Carica */
 .drop{display:block;border:2px dashed color-mix(in srgb,var(--acc) 45%,var(--line));border-radius:18px;padding:26px 16px;text-align:center;cursor:pointer;background:color-mix(in srgb,var(--acc) 5%,var(--card));transition:background .15s}
 .drop.over{background:color-mix(in srgb,var(--acc) 14%,var(--card))}.drop svg{width:38px;height:38px;stroke:var(--acc);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -378,7 +379,7 @@ function start(data){
   const alias = k => ({carica:"dati", invio:"dati", commissioni:"costi", rotazione:"costi", consulente:"oggi", scanner:"mercati", consulenti:"consiglio", ai:"consiglio", fiscale:"fisco", tasse:"fisco", podcast:"educazione", sbobinatore:"educazione"})[k] || k;
   window.addEventListener("hashchange", () => { const k = alias(location.hash.slice(1)); if (VISTE[k]) { show(k); window.scrollTo(0, 0); } });
   const h = alias(location.hash.slice(1)); show(VISTE[h] ? h : "oggi");
-  cicloRiprendi();
+  cicloRiprendi(); pushAvvio();
 }
 // cinque sezioni, come nella barra in basso del telefono; «invio» (condivisione di Android) apre Carica
 const ICO = {
@@ -1201,6 +1202,16 @@ function caricaAvviso(){ const ag = (D.portafoglio||{}).aggiornamento || {}; ret
 const b64file = async f => { const by = new Uint8Array(await f.arrayBuffer()); let b = ""; for (let i = 0; i < by.length; i += 8192) b += String.fromCharCode(...by.subarray(i, i + 8192)); return btoa(b); };
 async function leggiFile(f){
   const nome = f.name || "file", pdf = /\.pdf$/i.test(nome) || f.type === "application/pdf";
+  if (/\.json$/i.test(nome) || f.type === "application/json") {  // configurazione delle notifiche (Firebase)
+    let j; try { j = JSON.parse(await f.text()); } catch(e) { throw new Error("JSON non leggibile"); }
+    const by = new TextEncoder().encode(JSON.stringify(j, null, 1)); let b = ""; for (const c of by) b += String.fromCharCode(c);
+    if (j.type === "service_account" && j.private_key && j.project_id) return {tipo:"firebase", fisso:true, nome, desc:`chiave dell'account di servizio di Firebase (progetto ${j.project_id}): serve al ciclo per inviare le notifiche`, path:"config/firebase-sa.json", content: btoa(b)};
+    if (j.project_info && j.client) {
+      if (!j.client.some(c => ((c.client_info||{}).android_client_info||{}).package_name === APP_ID)) throw new Error(`in Firebase il nome del pacchetto dell'app deve essere ${APP_ID}`);
+      return {tipo:"firebase", fisso:true, nome, desc:`configurazione dell'app (progetto ${j.project_info.project_id}): l'app viene ricostruita da sola`, path:"config/google-services.json", content: btoa(b)};
+    }
+    throw new Error("non è un file di Firebase (google-services.json o chiave dell'account di servizio)");
+  }
   if (pdf) {
     const head = new TextDecoder().decode(new Uint8Array(await f.slice(0, 5).arrayBuffer()));
     if (head !== "%PDF-") throw new Error("non è un PDF");
@@ -1228,14 +1239,15 @@ async function carica(el){
       <p><input id="ivTok" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)"></p><button class="btn big" id="ivSalva">Collega</button>
       <p class="small expl">La chiave resta solo su questo dispositivo e apre solo l'archivio privato: non dà accesso a Trade Republic.</p></div>`;
     h += `<div class="card"><label class="drop" id="drop"><svg viewBox="0 0 24 24">${ICO.Carica}</svg><b>Scegli o trascina i file</b><span class="small">CSV delle operazioni (tutte dall'inizio) e, se vuoi, PDF «Patrimonio netto». ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? "Su iPhone: nell'app Trade Republic esporta e scegli «Salva su File», poi tocca qui e prendi il file da File." : "Dall'app Trade Republic puoi anche usare «Condividi» → FinAgent."}</span>
-      <input id="ivFile" type="file" multiple accept=".csv,.pdf,text/csv,application/pdf,text/comma-separated-values,application/vnd.ms-excel" hidden></label>
+      <input id="ivFile" type="file" multiple accept=".csv,.pdf,.json,text/csv,application/pdf,application/json,text/comma-separated-values,application/vnd.ms-excel" hidden></label>
       ${files.length?`<ul class="flist">${files.map((f, i) => `<li><span><b>${esc(f.nome)}</b><small class="${f.errore?"neg":""}">${f.errore?"Non utilizzabile: "+esc(f.errore):esc(f.desc)}</small></span><button class="btn alt" data-rm="${i}" aria-label="Togli">✕</button></li>`).join("")}</ul>`:""}
       ${ok.length?`<p><button class="btn big" id="ivGo"${tok?"":" disabled"}>Invia ${ok.length>1?ok.length+" file":"il file"} a FinAgent</button></p>`:""}
       <p id="ivMsg" class="small ${ko?"neg":""}" role="status">${msg}</p></div>
       <div class="card" id="ciclo"></div>
+      <div class="card" id="notifiche"></div>
       ${updateHTML().replace(/<p><a class="btn big" href="#invio">[\s\S]*?<\/a><\/p><p><a class="btn big alt"[\s\S]*?<\/a><\/p>/, "").replace(">Aggiorna i dati<", ">Stato dei dati<")}
       ${tok?`<p class="small"><a href="#" id="ivVia">Scollega questo dispositivo</a></p>`:""}`;
-    el.innerHTML = h; bindEditors(el); cicloDisegna();
+    el.innerHTML = h; bindEditors(el); cicloDisegna(); notificheDisegna();
     const say = (t, k) => { const m = el.querySelector("#ivMsg"); m.className = "small " + (k?"neg":""); m.innerHTML = t; };
     const add = async L => { for (const f of L) { try { files.push(await leggiFile(f)); } catch(e) { files.push({nome:f.name, errore:e.message}); } } draw(); };
     el.querySelector("#ivFile").onchange = e => add([...e.target.files]);
@@ -1249,11 +1261,67 @@ async function carica(el){
     const go = el.querySelector("#ivGo");
     if (go) go.onclick = async () => { go.disabled = true;
       try { for (const [i, f] of ok.entries()) { say(`Invio ${i+1} di ${ok.length}…`);
-          await ghApi(`/contents/${f.path}`, {method:"PUT", body: JSON.stringify({message:`${f.tipo==="pdf"?"Estratto":"Operazioni"} inviat${f.tipo==="pdf"?"o":"e"} dall'app`, content: f.content})}); }
+          let sha; if (f.fisso) try { sha = (await ghApi(`/contents/${f.path}`)).sha; } catch(e) {}
+          await ghApi(`/contents/${f.path}`, {method:"PUT", body: JSON.stringify({message:f.tipo==="firebase"?"Configurazione delle notifiche caricata dall'app":`${f.tipo==="pdf"?"Estratto":"Operazioni"} inviat${f.tipo==="pdf"?"o":"e"} dall'app`, content: f.content, ...(sha?{sha}:{})})}); }
         files = []; cicloAvvia(); draw("<b class='pos'>Inviato.</b> Il ciclo parte da solo: qui sotto vedi l'avanzamento."); }
       catch(e) { go.disabled = false; say("Non inviato: " + esc(e instanceof TypeError ? "nessuna connessione" : e.message), true); } };
   };
   draw();
+}
+// ---- notifiche operative (app Android con Firebase)
+const APP_ID = "io.github.finagent", APKURL = `https://github.com/FreddieITA91/Fin-Agent/releases/latest/download/FinAgent.apk`, PTOK = "fa-push-token", PCAT = "fa-push-cat";
+const nativa = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+const pushOK = () => nativa() && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("PushNotifications");
+const PUSH = () => Capacitor.Plugins.PushNotifications;
+const NCAT = {ordini:"Ordini nuovi da fare", dati:"Dati importati", errori:"Problemi con i dati caricati", allerte:"Allerte del portafoglio", consiglio:"Consiglio delle AI concluso"};
+function pushAvvio(){
+  if (!pushOK()) return;
+  try { PUSH().createChannel({id:"operazioni", name:"Avvisi operativi", description:"Ordini, dati e allerte di FinAgent", importance:4, visibility:1}).catch(() => {}); } catch(e) {}
+  PUSH().addListener("pushNotificationActionPerformed", a => { const v = ((a.notification||{}).data||{}).vai; if (v) location.hash = v; });
+}
+async function pushSalva(token, cat){
+  let sha, reg = {dispositivi: []};
+  try { const r = await ghApi("/contents/config/notifiche.json"); sha = r.sha; reg = JSON.parse(decodeURIComponent(escape(atob(r.content.replace(/\n/g, ""))))); } catch(e) {}
+  const nome = (navigator.userAgent.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || "Telefono";
+  reg.dispositivi = (reg.dispositivi || []).filter(d => d.token !== token && d.token !== localStorage.getItem(PTOK));
+  if (cat) reg.dispositivi.push({token, nome, categorie: cat, aggiornato: new Date().toISOString()});
+  const by = new TextEncoder().encode(JSON.stringify(reg, null, 1) + "\n"); let b = ""; for (const c of by) b += String.fromCharCode(c);
+  await ghApi("/contents/config/notifiche.json", {method:"PUT", body: JSON.stringify({message: cat ? "Notifiche attivate dall'app" : "Notifiche disattivate dall'app", content: btoa(b), ...(sha?{sha}:{})})});
+}
+function notificheDisegna(msg=""){
+  const el = document.getElementById("notifiche"); if (!el) return;
+  const N = D.notifiche || {}, tok = localStorage.getItem(PTOK), tk = localStorage.getItem(TOK);
+  let cat; try { cat = JSON.parse(localStorage.getItem(PCAT) || "null"); } catch(e) {}
+  cat = cat || Object.fromEntries(Object.keys(NCAT).map(k => [k, true]));
+  let h = `<h3 style="margin-top:0">Notifiche ${ii("Il ciclo confronta i dati di oggi con quelli del ciclo prima e avvisa solo di ciò che è nuovo: ordini del piano cambiati, operazioni importate, importazione non riuscita, allerte nuove, consiglio concluso. Toccando la notifica si apre la sezione giusta.")}</h3>`;
+  if (!nativa()) h += `<p class="small">Arrivano sull'app Android di FinAgent. <a href="${APKURL}">Scarica l'app</a> (file APK), aprila e attivale da qui.</p>`;
+  else if (!N.configurato || !N.app_configurata) h += `<p class="small">Una volta sola, dal telefono: si crea un progetto Firebase gratuito (il servizio di Google per le notifiche) e si caricano qui due file.</p><ol class="small">
+      <li>Apri la <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console di Firebase</a> con il tuo account Google e crea un progetto, per esempio «FinAgent». Google Analytics non serve.</li>
+      <li>Nel progetto aggiungi un'app <b>Android</b> con nome del pacchetto <b><code>${APP_ID}</code></b>, poi scarica <b>google-services.json</b>. I passi successivi della procedura si saltano.</li>
+      <li>Apri <b>Impostazioni progetto → Account di servizio</b> e tocca <b>Genera nuova chiave privata</b>: scarica un altro file JSON.</li>
+      <li>Carica qui sopra i due file insieme. ${N.app_configurata?"✓ configurazione dell'app già caricata. ":""}${N.configurato?"✓ chiave già caricata. ":""}L'app viene ricostruita da sola in circa 5 minuti: poi la riscarichi dallo stesso <a href="${APKURL}">link</a> e la installi sopra.</li></ol>
+      <p class="small expl">La chiave serve solo a inviare notifiche ai tuoi telefoni e resta nel repository privato. Se la togli da Firebase, le notifiche si fermano.</p>`;
+  else if (!pushOK()) h += `<p class="small">Firebase è configurato, ma questa versione dell'app non lo contiene ancora. <a href="${APKURL}">Scarica di nuovo l'app</a> e installala sopra: i dati restano.</p>`;
+  else {
+    h += `<div class="nset">${Object.entries(NCAT).map(([k, l]) => `<label><input type="checkbox" data-ncat="${k}"${cat[k]?" checked":""}> ${l}</label>`).join("")}</div>
+      <p>${tok ? `<button class="btn big" id="nSalva">Salva le scelte</button> <button class="btn big alt" id="nVia">Disattiva su questo telefono</button>` : `<button class="btn big" id="nAttiva"${tk?"":" disabled"}>Attiva le notifiche</button>${tk?"":`<br><span class="small">Prima collega il dispositivo, qui sopra.</span>`}`}</p>
+      <p class="small">${tok ? `<b class="pos">Attive su questo telefono.</b> ` : ""}${N.dispositivi ? `${N.dispositivi} telefon${N.dispositivi===1?"o":"i"} iscritt${N.dispositivi===1?"o":"i"} all'ultimo ciclo.` : ""}</p>`;
+  }
+  if ((N.ultime||[]).length) h += `<details class="small"><summary>Ultime notifiche inviate</summary><ul>${N.ultime.map(x => `<li>${dt(x.quando)} · <b>${esc(x.titolo)}</b>: ${esc(x.testo)}</li>`).join("")}</ul></details>`;
+  h += `<p class="small" id="nMsg" role="status">${msg}</p>`;
+  el.innerHTML = h;
+  const leggi = () => Object.fromEntries([...el.querySelectorAll("[data-ncat]")].map(i => [i.dataset.ncat, i.checked]));
+  const say = t => el.querySelector("#nMsg").innerHTML = t;
+  const a = el.querySelector("#nAttiva"), sv = el.querySelector("#nSalva"), via = el.querySelector("#nVia");
+  if (a) a.onclick = async () => { a.disabled = true; say("Chiedo il permesso…");
+    try { const p = await PUSH().requestPermissions(); if (p.receive !== "granted") throw new Error("permesso negato: attivalo da Impostazioni → App → FinAgent → Notifiche");
+      const token = await new Promise((ok, ko) => { PUSH().addListener("registration", t => ok(t.value)); PUSH().addListener("registrationError", e => ko(new Error(e.error || "registrazione non riuscita"))); PUSH().register(); setTimeout(() => ko(new Error("Firebase non risponde")), 20000); });
+      const c = leggi(); say("Salvo…"); await pushSalva(token, c);
+      localStorage.setItem(PTOK, token); localStorage.setItem(PCAT, JSON.stringify(c)); cicloAvvia();
+      notificheDisegna("<b class='pos'>Fatto.</b> Tra pochi minuti arriva la notifica di prova «Notifiche attive»."); }
+    catch(e) { a.disabled = false; say("Non attivate: " + esc(e.message)); } };
+  if (sv) sv.onclick = async () => { const c = leggi(); say("Salvo…"); try { await pushSalva(tok, c); localStorage.setItem(PCAT, JSON.stringify(c)); say("<b class='pos'>Salvato.</b> Vale dal prossimo ciclo."); } catch(e) { say("Non salvato: " + esc(e.message)); } };
+  if (via) via.onclick = async () => { say("Disattivo…"); try { await pushSalva(tok, null); await PUSH().unregister().catch(() => {}); localStorage.removeItem(PTOK); notificheDisegna("Notifiche disattivate su questo telefono."); } catch(e) { say("Non riuscito: " + esc(e.message)); } };
 }
 // avanzamento del ciclo: si leggono le esecuzioni del repository pubblico (nessuna chiave: sono pubbliche)
 let CT = null, CS = null;

@@ -8,5 +8,13 @@
   },
   "android": {
     "backgroundColor": "#f6f7f9"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "alert",
+        "sound"
+      ]
+    }
   }
 }

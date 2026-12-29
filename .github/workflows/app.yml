@@ -100,6 +100,7 @@ jobs:
           n = int(os.environ["GITHUB_RUN_NUMBER"])
           s = re.sub(r"versionCode \d+", f"versionCode {n}", s)
           s = re.sub(r'versionName "[^"]*"', f'versionName "1.{n}"', s)
+          s = s.replace("minifyEnabled true", "minifyEnabled false")  # R8 toglieva classi usate da Firebase a runtime
           g.write_text(s)
           EOF
 
@@ -125,16 +126,33 @@ jobs:
             git push -q
             echo "Creata una nuova chiave di firma" >> "$GITHUB_STEP_SUMMARY"
           fi
-          # configurazione Firebase per le notifiche, caricata dall'app (Carica): senza, l'app funziona ma non riceve notifiche
-          if [ -f config/google-services.json ]; then
-            cp config/google-services.json "$GITHUB_WORKSPACE/app/android/app/google-services.json"
-            echo "Notifiche: configurazione Firebase inclusa" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::Manca config/google-services.json nello stato: l'app non riceverà notifiche"
-          fi
           echo "FIRMA=$RUNNER_TEMP/stato/app/firma.jks" >> "$GITHUB_ENV"
           echo "::add-mask::$(cat app/firma.txt)"
           echo "FIRMA_PW=$(cat app/firma.txt)" >> "$GITHUB_ENV"
+
+      - name: Configurazione Firebase (notifiche)
+        env:
+          GH_TOKEN: ${{ secrets.FA_STATE_TOKEN }}
+          FA_STATE_REPOSITORY: ${{ secrets.FA_STATE_REPOSITORY }}
+        run: |
+          # caricata dall'app (Carica) nel repository privato; senza, l'app funziona ma non riceve notifiche
+          f=app/android/app/google-services.json
+          if gh api "repos/$FA_STATE_REPOSITORY/contents/config/google-services.json" -H "Accept: application/vnd.github.raw" > "$f" 2>/dev/null && [ -s "$f" ]; then
+            echo "FIREBASE=1" >> "$GITHUB_ENV"
+            # il modello di Capacitor applica il plugin di Google dentro un try/catch che nasconde gli errori:
+            # qui lo si applica senza, così un problema ferma la compilazione invece di produrre un'app che si chiude
+            python3 - <<'PY'
+          import re, pathlib
+          g = pathlib.Path("app/android/app/build.gradle"); s = g.read_text()
+          s2 = re.sub(r"try \{\s*def servicesJSON.*?\n\}\s*catch\s*\(Exception e\)\s*\{.*?\n\}", "apply plugin: 'com.google.gms.google-services'", s, flags=re.S)
+          assert s2 != s, "blocco google-services non trovato in build.gradle"
+          g.write_text(s2)
+          PY
+            echo "Notifiche: configurazione Firebase inclusa" >> "$GITHUB_STEP_SUMMARY"
+          else
+            rm -f "$f"
+            echo "::warning::Manca config/google-services.json nello stato: l'app non riceverà notifiche"
+          fi
 
       - name: Compila
         working-directory: app/android
@@ -142,6 +160,23 @@ jobs:
           chmod +x gradlew
           if [ "$PUBBLICA" = true ]; then ./gradlew --no-daemon -q assembleRelease; else ./gradlew --no-daemon -q assembleDebug; fi
           ls -la app/build/outputs/apk/*/
+          if [ "${FIREBASE:-}" = 1 ]; then  # Firebase deve essere davvero dentro l'app, altrimenti l'attivazione la chiude
+            bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            "$bt/aapt2" dump resources app/build/outputs/apk/*/*.apk | grep -q "string/google_app_id" \
+              || { echo "::error::Firebase non è entrato nell'app (manca google_app_id)"; exit 1; }
+            echo "Firebase presente nell'app"
+            # le librerie di Firebase sono scritte in Kotlin: se la sua libreria base manca, l'app si chiude alla registrazione
+            python3 - <<'PY'
+          import glob, re, zipfile
+          apk = glob.glob("app/build/outputs/apk/*/*.apk")[0]; z = zipfile.ZipFile(apk)
+          dex = b"".join(z.read(n) for n in z.namelist() if n.endswith(".dex"))
+          rif = sorted(set(re.findall(rb"Lkotlin/[\w/$]+;", dex)))
+          print("Classi Kotlin citate:", len(rif))
+          for c in (b"Lkotlin/jvm/internal/Intrinsics;", b"Lkotlin/Unit;"):
+              print(c.decode(), c in dex)
+          assert b"Lkotlin/jvm/internal/Intrinsics;" in dex, "manca la libreria Kotlin nell'app"
+          PY
+          fi
 
       - name: Firma
         if: env.PUBBLICA == 'true'

@@ -333,6 +333,14 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         data["consiglio"] = fa_consiglio.summary(state, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
     except Exception as exc:
         gaps["consiglio"] = f"{type(exc).__name__}: {exc}"[:240]
+    try:  # notifiche operative sull'app Android (Firebase): solo ciò che è nuovo rispetto al ciclo precedente
+        import fa_notifiche
+        if os.environ.get("FA_NOTIFICHE", "1") != "0":
+            data["notifiche"] = fa_notifiche.invia(state, data)
+            for e in data["notifiche"]["errori"][:1]:
+                gaps["notifiche"] = e
+    except Exception as exc:  # noqa: BLE001
+        gaps["notifiche"] = f"{type(exc).__name__}: {exc}"[:240]
     site.mkdir(parents=True, exist_ok=True)
     return data
 

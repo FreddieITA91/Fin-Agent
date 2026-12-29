@@ -100,6 +100,7 @@ jobs:
           n = int(os.environ["GITHUB_RUN_NUMBER"])
           s = re.sub(r"versionCode \d+", f"versionCode {n}", s)
           s = re.sub(r'versionName "[^"]*"', f'versionName "1.{n}"', s)
+          s = s.replace("minifyEnabled true", "minifyEnabled false")  # R8 toglieva classi usate da Firebase a runtime
           g.write_text(s)
           EOF
 
@@ -164,6 +165,17 @@ jobs:
             "$bt/aapt2" dump resources app/build/outputs/apk/*/*.apk | grep -q "string/google_app_id" \
               || { echo "::error::Firebase non è entrato nell'app (manca google_app_id)"; exit 1; }
             echo "Firebase presente nell'app"
+            # le librerie di Firebase sono scritte in Kotlin: se la sua libreria base manca, l'app si chiude alla registrazione
+            python3 - <<'PY'
+          import glob, re, zipfile
+          apk = glob.glob("app/build/outputs/apk/*/*.apk")[0]; z = zipfile.ZipFile(apk)
+          dex = b"".join(z.read(n) for n in z.namelist() if n.endswith(".dex"))
+          rif = sorted(set(re.findall(rb"Lkotlin/[\w/$]+;", dex)))
+          print("Classi Kotlin citate:", len(rif))
+          for c in (b"Lkotlin/jvm/internal/Intrinsics;", b"Lkotlin/Unit;"):
+              print(c.decode(), c in dex)
+          assert b"Lkotlin/jvm/internal/Intrinsics;" in dex, "manca la libreria Kotlin nell'app"
+          PY
           fi
 
       - name: Firma

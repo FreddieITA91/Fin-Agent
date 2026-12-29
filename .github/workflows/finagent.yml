@@ -111,7 +111,7 @@ jobs:
           FA_STATE_REPOSITORY: ${{ secrets.FA_STATE_REPOSITORY }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 fa_run.py --state state --site site | tee run.json
+          python3 fa_run.py --state state --site site --save-snapshot snap.json.gz | tee run.json
           test -s site/data.enc
           test ! -e site/data.json
           echo '```' >> "$GITHUB_STEP_SUMMARY"; cat run.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
@@ -145,6 +145,23 @@ jobs:
           git commit -q -m "Cache dei prezzi per i collaudi $(date -u +%F)"
           git push -q -f origin cache
           echo "Cache dei prezzi condivisa sul ramo cache ($(du -h bt_cache.json.gz | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Share research snapshot for development
+        # istantanea della ricerca (prezzi, fondamentali, notizie: dati pubblici, nessun dato personale) sul ramo
+        # «istantanea» del repository dello stato, sovrascritto a ogni ciclo: permette di rifare la pagina senza
+        # accesso ai mercati (fa_run.py --snapshot snap.json.gz --plain) quando si sviluppa la pagina o l'app
+        if: steps.check.outputs.ready == 'true' && hashFiles('snap.json.gz') != ''
+        continue-on-error: true
+        run: |
+          git -C state worktree add -q --orphan -b istantanea "$RUNNER_TEMP/snap"
+          cp snap.json.gz "$RUNNER_TEMP/snap/"
+          cd "$RUNNER_TEMP/snap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snap.json.gz
+          git commit -q -m "Istantanea della ricerca $(date -u +%F)"
+          git push -q -f origin istantanea
+          echo "Istantanea della ricerca sul ramo istantanea ($(du -h snap.json.gz | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload page
         if: steps.check.outputs.ready == 'true'

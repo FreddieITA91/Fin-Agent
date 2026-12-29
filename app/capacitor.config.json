@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.finagent",
+  "appName": "FinAgent",
+  "webDir": "www",
+  "server": {
+    "url": "INDIRIZZO_DELLA_PAGINA",
+    "errorPath": "errore.html"
+  },
+  "android": {
+    "backgroundColor": "#f6f7f9"
+  }
+}

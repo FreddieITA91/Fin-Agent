@@ -286,6 +286,11 @@ main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
 .stepper small{display:block;color:var(--mute);font-size:12.5px}
 .prog{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .4s}
 @keyframes pulse{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.stepper .run .dotx{animation:none}}
+/* giornata */
+.gtema{border-top:1px solid var(--line);padding:10px 0 4px}.gth b{display:block;font-size:15px}
+.grow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:5px 0;font-size:14px}.grow>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gcol{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0}@media (max-width:760px){.gcol{grid-template-columns:1fr;gap:6px}}
+.galtro,.gcal{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.galtro>summary,.gcal>summary{cursor:pointer;min-height:36px}
 /* scheda dello strumento */
 #sheet[hidden]{display:none}#sheet{position:fixed;inset:0;z-index:80;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 #sheet .shbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--card);border-bottom:1px solid var(--line)}
@@ -1220,6 +1225,32 @@ function heroHTML(){
   else if (C.revisione) t.push(tile("regole", "Revisione dei satelliti", dday(C.revisione.prossima), "fino ad allora restano gli stessi"));
   return h + (t.length ? `<div class="tiles">${t.join("")}</div>` : "");
 }
+// rapporto del mattino e bilancio della sera (fa_giornata): l'ultimo in vista, l'altro sotto
+function giornataHTML(){
+  const G = D.giornata; if (!G || !(G.mattina || G.sera)) return "";
+  const tk = t => `<a href="#" data-scheda="${esc(t)}"><b>${esc(t)}</b></a>`;
+  const ora = q => q ? ` · ${dt(q)}` : "";
+  const M = G.mattina, S = G.sera, W = G.pesi;
+  const mat = M ? `<h3 style="margin-top:0">☀️ Rapporto del mattino<span class="small" style="font-weight:400">${ora(M.quando)}</span></h3>
+    <p class="small">${esc(M.testo||"")}</p>
+    ${(M.temi||[]).map(th => `<div class="gtema"><div class="gth"><b>${esc(th.nome)}</b><span class="small">attenzione ${nf(th.attenzione,0)} · ${th.notizie24||0} notizie · 1 mese ${pc(th.r1m)}${th.andamento?" · "+esc(th.andamento):""}</span></div>
+      ${(th.titoli||[]).length ? (th.titoli||[]).map(x => `<div class="grow"><span>${tk(x.t)}${x.posseduto?' <span class="held">◆</span>':""} ${esc(x.nome)}${x.ue?"":' <span class="tag-ue">USA</span>'}</span><span class="small">${nf(x.punteggio,0)}</span><span class="small">${esc(x.decisione||x.giudizio||"")}</span></div>`).join("") : `<p class="small">Nessun titolo del tema nell'universo analizzato.</p>`}
+      <p class="small">${(th.in_portafoglio||[]).length ? `Nel portafoglio: ${th.in_portafoglio.map(tk).join(", ")}` : "Nel portafoglio non hai titoli di questo tema."}</p></div>`).join("")}
+    <p class="small">${M.ordini ? `Azioni operative: <a href="#piano">${M.ordini} ordini nel piano</a>.` : "Azioni operative: nessun ordine, il portafoglio è in linea."}</p>` : "";
+  const lst = (a, f) => (a||[]).map(x => `<div class="grow"><span>${tk(x.t)}${x.posseduto?' <span class="held">◆</span>':""} ${esc(x.nome||"")}</span><b class="${cls(f(x))}">${x.r!=null?pc(x.r):eurs(x.eur)}</b><span class="small">${x.punteggio!=null?"punt. "+nf(x.punteggio,0):""}</span></div>`).join("");
+  const sera = S ? `<h3 style="margin-top:0">🌙 Bilancio della giornata<span class="small" style="font-weight:400">${ora(S.quando)}</span></h3>
+    ${S.portafoglio && S.portafoglio.totale!=null ? `<p>Il portafoglio oggi: <b class="${cls(S.portafoglio.totale)}">${eurs(S.portafoglio.totale)}</b></p>
+      <div class="gcol"><div><div class="small"><b>Tue posizioni migliori</b></div>${lst(S.portafoglio.migliori, x => x.eur)}</div><div><div class="small"><b>Tue posizioni peggiori</b></div>${lst(S.portafoglio.peggiori, x => x.eur)}</div></div>` : ""}
+    <div class="gcol"><div><div class="small"><b>Migliori dell'universo</b> (${S.strumenti} strumenti)</div>${lst(S.migliori, x => x.r)}</div><div><div class="small"><b>Peggiori dell'universo</b></div>${lst(S.peggiori, x => x.r)}</div></div>
+    ${S.punteggio_quinto_migliore!=null ? `<p class="small">Punteggio medio del mattino: ${nf(S.punteggio_quinto_migliore,0)} per il quinto migliore della giornata, ${nf(S.punteggio_quinto_peggiore,0)} per il quinto peggiore. Un giorno solo non dice nulla: conta la media di molte sedute, qui sotto.</p>` : ""}` : "";
+  const BW = W && W.base || {}, PW = G.pesi_in_uso || {};
+  const nomi = {opportunita:"Opportunità", salute:"Salute", adeguatezza:"Adeguatezza", forza:"Forza (dentro l'opportunità)", sentiment:"Notizie (dentro l'opportunità)"};
+  const cal = W ? `<details class="small gcal"><summary><b>Ricalibrazione automatica dei pesi:</b> ${W.stato==="in raccolta" ? `in raccolta dati (${W.date_mature} di ${W.servono} sedute con esito a 20 giorni)` : W.stato==="modificati" ? `modificati il ${dday(W.modificato)}` : "pesi confermati"}</summary>
+    <p>${esc(W.regola||"")}.</p><div class="tbl"><table><tr><th>Peso</th><th>Partenza</th><th>In uso</th><th>IC medio</th></tr>${Object.keys(nomi).filter(k => k in BW).map(k => { const f = k==="forza"?"forza_relativa":k; const ic = (W.ic_medio||{})[f]; return `<tr><td>${nomi[k]}</td><td>${nf(BW[k],2)}</td><td><b>${nf(PW[k]!=null?PW[k]:BW[k],2)}</b></td><td>${ic!=null?nf(ic,3):"–"}</td></tr>`; }).join("")}</table></div>
+    ${(W.mosse||[]).length?`<p>Ultima modifica: ${esc(W.mosse.join("; "))}.</p>`:""}</details>` : "";
+  const prima = G.ultima === "sera" ? [sera, mat] : [mat, sera];
+  return `<div class="card">${prima[0]}${prima[1] ? `<details class="galtro"><summary class="small"><b>${G.ultima==="sera"?"Rapporto del mattino":"Bilancio di ieri sera"}</b></summary>${prima[1]}</details>` : ""}${cal}</div>`;
+}
 function oggi(el){
   const C = D.consulente, P = D.portafoglio, X = pezzi(), Q = (C||{}).piano, A = D.andamento, ag = (P||{}).aggiornamento || {};
   let h = "";
@@ -1227,7 +1258,7 @@ function oggi(el){
   if (!P || (ag.importazione||{}).errore || (ag.movimenti||{}).errore || (ag.da_verificare||[]).length) h += `<div class="card note"><b>${P?"C'è un problema con i dati caricati":"Nessun dato del portafoglio"}</b><br>${vai("dati", "Controlla i dati")}</div>`;
   h += X.allerte || "";
   const pt = (A||{}).punti || [], a = pt[0], z = pt[pt.length-1], mix = z && A.confronto && a[3] && a[4] && z[3]!=null && z[4]!=null ? (z[3]/a[3] - z[4]/a[4])*100 : null;
-  h += heroHTML();
+  h += heroHTML() + giornataHTML();
   if (false) h += `<div class="kpis">${P?`<div class="kpi"><span>Valore del portafoglio</span><b>${eur(P.totale)}</b><span>ultima seduta ${eurs(P.var_giorno)}</span></div>
     <div class="kpi"><span>Risultato</span>${P.costo?`<b class="${cls(P.risultato)}">${eurs(P.risultato)}</b><span>${pct(P.risultato/P.costo)} sul costo</span>`:`<b>n.d.</b><span>manca il prezzo medio di carico</span>`}</div>`:""}
     ${mix!=null?`<div class="kpi"><span>${A.confronto.t==="MIX"?"Rispetto al mix del profilo":"Rispetto all'ETF di confronto"}</span><b class="${cls(mix)}">${mix>0?"+":""}${nf(mix,1)} punti</b><span>dal ${dday(a[0])}</span></div>`:""}
@@ -1329,7 +1360,7 @@ const APP_ID = "io.github.finagent", APKURL = `https://github.com/FreddieITA91/F
 const nativa = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 const pushOK = () => nativa() && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("PushNotifications");
 const PUSH = () => Capacitor.Plugins.PushNotifications;
-const NCAT = {ordini:"Ordini nuovi da fare", dati:"Dati importati", errori:"Problemi con i dati caricati", allerte:"Allerte del portafoglio", consiglio:"Consiglio delle AI concluso"};
+const NCAT = {ordini:"Ordini nuovi da fare", dati:"Dati importati", errori:"Problemi con i dati caricati", allerte:"Allerte del portafoglio", consiglio:"Consiglio delle AI concluso", giornata:"Rapporto del mattino e bilancio della sera"};
 function pushAvvio(){
   if (!pushOK()) return;
   try { PUSH().createChannel({id:"operazioni", name:"Avvisi operativi", description:"Ordini, dati e allerte di FinAgent", importance:4, visibility:1}).catch(() => {}); } catch(e) {}

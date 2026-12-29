@@ -26,6 +26,7 @@ CATEGORIE = {
     "errori": "Problemi con i dati caricati",
     "allerte": "Allerte del portafoglio",
     "consiglio": "Consiglio delle AI",
+    "giornata": "Mattina e sera: rapporto e bilancio",
 }
 SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 
@@ -58,7 +59,17 @@ def stato(data) -> dict:
         allerte=sorted(_sig([a.get("t"), a.get("testo")]) for a in data.get("allerte") or []),
         allerte_testi={_sig([a.get("t"), a.get("testo")]): a.get("testo") for a in data.get("allerte") or []},
         consiglio=f"{K.get('sessione')}:{st.get('fase')}" if K else None, consiglio_fase=st.get("fase"),
+        **_giornata(data),
     )
+
+
+def _giornata(data) -> dict:
+    G = data.get("giornata") or {}
+    f = G.get("ultima")
+    g = G.get(f) or {}
+    if not f or not g.get("quando"):
+        return dict(giornata=None)
+    return dict(giornata=f"{f}:{g['quando'][:10]}", giornata_fase=f, giornata_testo=g.get("testo") or "")
 
 
 def eventi(oggi: dict, prima: dict | None) -> list:
@@ -79,6 +90,9 @@ def eventi(oggi: dict, prima: dict | None) -> list:
         out.append(("allerte", "Allerta del portafoglio" if len(t) == 1 else f"{len(t)} allerte nuove", "; ".join(t)[:200], "oggi"))
     if oggi["consiglio"] and oggi["consiglio"] != prima.get("consiglio") and oggi["consiglio_fase"] == "chiusa":
         out.append(("consiglio", "Consiglio delle AI concluso", "La valutazione del portafoglio è pronta", "consiglio"))
+    if oggi.get("giornata") and oggi["giornata"] != prima.get("giornata"):
+        out.append(("giornata", "Rapporto del mattino" if oggi["giornata_fase"] == "mattina" else "Bilancio della giornata",
+                    oggi["giornata_testo"][:200], "oggi"))
     return out
 
 

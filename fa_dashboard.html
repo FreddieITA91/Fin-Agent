@@ -286,6 +286,25 @@ main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
 .stepper small{display:block;color:var(--mute);font-size:12.5px}
 .prog{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .4s}
 @keyframes pulse{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.stepper .run .dotx{animation:none}}
+/* scheda dello strumento */
+#sheet[hidden]{display:none}#sheet{position:fixed;inset:0;z-index:80;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+#sheet .shbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--card);border-bottom:1px solid var(--line)}
+#sheet .shbar button{border:0;background:var(--chip);color:var(--ink);font:inherit;font-weight:600;border-radius:999px;padding:8px 16px;min-height:42px;cursor:pointer}
+#sheet .shbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+#shBody{max-width:860px;margin:0 auto;padding:12px}#shBody .card{margin-bottom:12px}
+.shhead .shn{font-size:21px;font-weight:700;line-height:1.25;margin-bottom:4px}.shpx{margin-top:8px;font-size:15px}.shpx b{font-size:24px;font-variant-numeric:tabular-nums;margin-right:6px}
+body.sheet-open{overflow:hidden}
+details.row>summary{cursor:pointer}
+/* leggibilità sul telefono: niente scritte sotto i 12-13 px, grigi più chiari nel tema scuro */
+@media (prefers-color-scheme:dark){:root{--mute:#aab3bc}}
+svg.ch text{font-size:12px}
+@media (max-width:760px){
+  .small,.note,small,.legend,.kpi span,.tile span,table,.fbal small,.prow .pch em,.prow .tfs i,.iname,.khist,.ktrack .st,.seas div,.fx .lb,.fx .mk span{font-size:13px}
+  .role,.kes,.est,.fnat,.kst,.ktype,.kstance,.held,.tag-ue,.kphase,.knote dt{font-size:12px}
+  .kpi b{font-size:19px}.tile b{font-size:21px}
+  th,td{padding:8px 6px}
+  h2{font-size:19px}h3{font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -308,6 +327,7 @@ main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
 </main>
 </div>
 <nav id="nav" aria-label="Sezioni"></nav>
+<div id="sheet" hidden role="dialog" aria-label="Scheda dello strumento"><div class="shbar"><button id="shBack" aria-label="Indietro">← Indietro</button><b id="shT"></b></div><div id="shBody"></div></div>
 </div>
 <script>
 "use strict";
@@ -428,7 +448,7 @@ function fasciaBox(x, compact){
 // ---------------------------------------------------------------- grafici
 function lineChart(lines, opt={}){
   // lines: [{x:[date], y:[val], color, dash, label}]
-  const W = opt.w||720, H = opt.h||220, P = {l:44, r:10, t:10, b:22};
+  const W = opt.w||chartW(), H = opt.h||(W < 600 ? 200 : 220), P = {l:48, r:10, t:12, b:24};
   const xs = [...new Set(lines.flatMap(l => l.x))].sort();
   if (xs.length < 2) return '<p class="empty">Serie non disponibile</p>';
   const xi = new Map(xs.map((d,i) => [d,i]));
@@ -439,8 +459,9 @@ function lineChart(lines, opt={}){
   let g = "";
   for (let k=0;k<=4;k++){ const v = lo + (hi-lo)*k/4, y = Y(v);
     g += `<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${P.l-4}" y="${y+3}" text-anchor="end">${opt.pct ? (v>=0?"+":"")+nf(v,0)+"%" : nf(v, Math.abs(hi)>=100?0:2)}</text>`; }
-  const step = Math.max(1, Math.floor(xs.length/6));
-  for (let i=0;i<xs.length;i+=step) g += `<text x="${X(i)}" y="${H-6}" text-anchor="middle">${dday(xs[i])}</text>`;
+  const nl = Math.max(2, Math.min(6, Math.floor((W-P.l-P.r)/82))), step = Math.max(1, Math.floor((xs.length-1)/(nl-1)));
+  for (let i=0;i<xs.length;i+=step) if (xs.length-1-i >= step*0.6 || i===xs.length-1) g += `<text x="${X(i)}" y="${H-6}" text-anchor="${i===0?"start":i===xs.length-1?"end":"middle"}">${dday(xs[i])}</text>`;
+  if (opt.vline) { const k = xs.findIndex(d => d >= opt.vline.x); if (k > 0) g += `<line x1="${X(k)}" x2="${X(k)}" y1="${P.t}" y2="${H-P.b}" stroke="var(--warn)" stroke-dasharray="3 3"/><text x="${X(k)-4}" y="${P.t+10}" text-anchor="end" style="fill:var(--warn)">${esc(opt.vline.label)}</text>`; }
   if (opt.zero!=null && lo<opt.zero && hi>opt.zero) g += `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(opt.zero)}" y2="${Y(opt.zero)}" stroke="var(--mute)" stroke-dasharray="2 3"/>`;
   for (const l of lines){
     let d = ""; l.x.forEach((x,i) => { const v = l.y[i]; if (v==null||!isFinite(v)) return; d += (d?"L":"M") + X(xi.get(x)).toFixed(1) + " " + Y(v).toFixed(1); });
@@ -451,6 +472,8 @@ function lineChart(lines, opt={}){
   const leg = lines.filter(l => l.label).map(l => `<span><i style="background:${l.color}"></i>${esc(l.label)}</span>`).join("");
   return `<svg class="ch" viewBox="0 0 ${W} ${H}">${g}</svg>${leg?`<div class="legend">${leg}</div>`:""}`;
 }
+// larghezza utile di un grafico: quella vera dello schermo, così le scritte restano della loro misura
+function chartW(){ const sh = document.getElementById("sheet"), w = sh && !sh.hidden ? Math.min(innerWidth, 860) - 52 : innerWidth >= 900 ? Math.min(innerWidth - 340, 1000) : innerWidth - 60; return Math.round(Math.max(300, w)); }
 function smaArr(y, n){ const o=[]; let s=0; y.forEach((v,i)=>{ s+=v; if(i>=n) s-=y[i-n]; o.push(i>=n-1? s/n : null); }); return o; }
 function priceChart(t, mode){
   const g = D.grafici[t]; if (!g) return "";
@@ -610,11 +633,40 @@ document.addEventListener("click", e => {
   if (c) { e.preventDefault(); if (!CMP.includes(c.dataset.cmp)) CMP.push(c.dataset.cmp); if (CMP.length>4) CMP.shift(); rendered.confronto=false; show("confronto"); }
 });
 document.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches("details.row[data-t]") && d.open && !d.dataset.done) { d.querySelector(".body").innerHTML = detail(BY[d.dataset.t]); d.dataset.done = 1; } }, true);
-function openInstrument(t){
-  if (!BY[t]) return;
-  F.q = t; F.classe = F.gruppo = F.giudizio = ""; rendered.strumenti = false; show("strumenti");
-  const d = document.querySelector(`#strumenti details.row[data-t="${CSS.escape(t)}"]`); if (d) { d.open = true; vaiA(d, "start"); }
+function openInstrument(t){ apriScheda(t); }
+// ---- scheda dello strumento: si apre toccando un titolo ovunque, a tutto schermo; «Indietro» (anche quello di Android) la chiude
+function posInfo(t){
+  const r = rowsModel().find(x => x.t === t) || {}, p = r.pos, x = BY[t];
+  let h = x && x.decisione ? votoHTML(x) : "";
+  if (r.r12!=null && r.r12_confronto!=null) h += `<p class="small"><b>Ultimi 12 mesi:</b> ${esc(r.t)} ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)} (${r.r12>r.r12_confronto?"il titolo ha fatto meglio del sostituto":"il sostituto ha fatto meglio"}).</p>`;
+  if (r.modello) h += `<p class="small"><b>Obiettivo:</b> ${eur(r.obiettivo)}${r.quote!=null?` · circa ${r.quote} quote`:""} · prezzo ${px(r.prezzo, r.valuta)} · fascia di acquisto ${fasciaTxt(r.fascia)}</p>`;
+  if (p) h += `<p class="small"><b>Posizione:</b> ${nf(p.quantita,p.quantita%1?3:0)} quote · prezzo ${px(p.prezzo,p.valuta)} · medio ${p.prezzo_medio_eur?eur(p.prezzo_medio_eur,2):p.prezzo_medio?px(p.prezzo_medio):"n.d."}${p.data_acquisto?` dal ${dday(p.data_acquisto)}`:""} · risultato ${p.risultato!=null?eurs(p.risultato)+" ("+pc(p.risultato_pct)+")":"n.d."}${p.dividendi_eur?` · dividendi netti ${eur(p.dividendi_eur)}`:""}</p>`;
+  return {h, r, p, x};
 }
+function apriScheda(t){
+  const sh = $("#sheet"); if (!sh) return;
+  const pi = posInfo(t), x = pi.x, p = pi.p, nome = (x && x.nome) || (p && p.nome) || (pi.r && pi.r.nome) || t;
+  const isin = (x && x.isin) || (p && p.isin) || "";
+  const ord = (((D.consulente||{}).piano||{}).fasi||[]).flatMap(f => f.ordini.filter(o => o.t === t).map(o => ({...o, quando:f.quando})));
+  const prz = x && x.tecnico ? `<div class="shpx"><b>${px(x.tecnico.prezzo, x.valuta)}</b> ${x.tecnico.r1m!=null?`${pc(x.tecnico.r1m)} <span class="small">in un mese</span>`:""}</div>` : "";
+  let h = `<div class="card shhead"><div class="shn">${esc(nome)}</div><div class="small">${esc(t)}${isin?` · ${isinTag(isin)}`:""}${x&&x.gruppo?` · ${esc(x.gruppo)}`:""}</div>${prz}${x?`<div style="margin-top:8px">${decx(x)}</div>`:""}`;
+  if (p) h += `<div class="kpis" style="margin-top:12px"><div class="kpi"><span>Valore</span><b>${eur(p.valore)}</b><span>${p.peso!=null?pct(p.peso,1,false)+" del portafoglio":""}</span></div><div class="kpi"><span>Risultato</span><b class="${cls(p.risultato||0)}">${p.risultato!=null?eurs(p.risultato):"–"}</b><span>${p.risultato_pct!=null?pc(p.risultato_pct):""}</span></div></div>`;
+  if (ord.length) h += `<div class="note" style="margin-top:12px"><b>Nel piano:</b> ${ord.map(o => `${o.tipo==="vendita"?"vendi":"compra"} ${eur(o.importo)} · ${esc(o.quando.toLowerCase())}`).join("; ")}</div>`;
+  h += `</div>`;
+  if (pi.h) h += `<div class="card">${pi.h}</div>`;
+  h += x ? `<div class="card">${detail(x, true)}</div>` : `<div class="card"><p class="small">Questo strumento non ha ancora un'analisi completa (storico troppo breve o non coperto dalle fonti).</p></div>`;
+  $("#shT").textContent = t; $("#shBody").innerHTML = h;
+  if (sh.hidden) { history.pushState({faScheda: t}, ""); }
+  else history.replaceState({faScheda: t}, "");
+  sh.hidden = false; sh.scrollTop = 0; document.body.classList.add("sheet-open");
+}
+function chiudiScheda(){ const sh = $("#sheet"); if (!sh || sh.hidden) return; sh.hidden = true; document.body.classList.remove("sheet-open"); }
+addEventListener("popstate", () => chiudiScheda());
+document.addEventListener("click", e => {
+  if (e.target.closest("#shBack")) { e.preventDefault(); if (history.state && history.state.faScheda) history.back(); else chiudiScheda(); return; }
+  const s = e.target.closest("details.row[data-t] > summary"); if (s) { e.preventDefault(); apriScheda(s.parentElement.dataset.t); return; }
+  const a = e.target.closest("[data-scheda]"); if (a) { e.preventDefault(); apriScheda(a.dataset.scheda); }
+}, true);
 // dopo un cambio di scheda: si aspetta che il contenuto sia al suo posto, poi si salta alla riga
 const vaiA = (x, block) => { window.scrollTo(0, 0); setTimeout(() => x.scrollIntoView({block}), 60); };
 function rowsList(items, opts={}){
@@ -877,7 +929,7 @@ function incHTML(){
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-inc]"), g = e.target.closest("[data-goto]");
   if (b) { INC = b.dataset.inc; try { localStorage.setItem("fa-inc", INC); } catch(x) {} const w = b.closest(".win"), open = (w.querySelector("details")||{}).open; w.innerHTML = incHTML(); const d = w.querySelector("details"); if (d) d.open = !!open; return; }
-  if (g) { e.preventDefault(); show("portafoglio"); const r = document.querySelector(`#portafoglio .prow[data-t="${CSS.escape(g.dataset.goto)}"]`); if (r) { showWhy(r, true); vaiA(r, "center"); } }
+  if (g) { e.preventDefault(); apriScheda(g.dataset.goto); }
 });
 
 // schema dei report del consiglio: un riquadro per report, poi le proposte con la posizione dell'altro partecipante
@@ -1146,14 +1198,18 @@ function heroHTML(){
     const L = [{x, y:S.map(p => (p[3]/a[3]-1)*100), color:"var(--acc)", width:2.4}];
     if (hasB) L.push({x, y:S.map(p => (p[4]/a[4]-1)*100), color:"var(--mute)", width:1.5, dash:"5 4"});
     const r1 = z[3]/a[3]-1, b1 = hasB ? z[4]/a[4]-1 : null;
-    const w = Math.round(Math.max(320, Math.min(1100, innerWidth >= 900 ? innerWidth - 300 : innerWidth - 36)));
-    h += `<div class="hch">${lineChart(L, {w, h: w < 600 ? 190 : 210, pct:true, zero:0})}</div><div class="hleg"><span><i style="background:var(--acc)"></i>Il tuo conto ${pct(r1)}</span>${hasB?`<span><i style="background:var(--mute)"></i>${A.confronto.t==="MIX"?"Passivo del profilo":esc(A.confronto.nome)} ${pct(b1)}</span>`:""}<span>dal ${dday(a[0])}, al netto dei costi</span></div>`;
+    const w = Math.round(Math.max(300, Math.min(1100, innerWidth >= 900 ? innerWidth - 300 : innerWidth - 50)));
+    const dp = (A.da_profilo||{}).dal;
+    h += `<div class="hch">${lineChart(L, {w, h: w < 600 ? 200 : 220, pct:true, zero:0, vline: dp && dp > x[0] ? {x: dp, label:"piano"} : null})}</div><div class="hleg"><span><i style="background:var(--acc)"></i>Il tuo conto ${pct(r1)}</span>${hasB?`<span><i style="background:var(--mute)"></i>${A.confronto.t==="MIX"?"Passivo del profilo":esc(A.confronto.nome)} ${pct(b1)}</span>`:""}<span>dal ${dday(a[0])}, al netto dei costi</span></div>`;
   }
   h += `</div>`;
   const tile = (go, lab, val, sub, c, extra="") => `<a class="tile" href="#${go}"><span>${lab}</span><b class="${c||""}">${val}</b><span>${sub}</span>${extra}</a>`;
   const t = [];
   const a0 = pt[0], z0 = pt[pt.length-1], mix = z0 && A.confronto && a0[3] && a0[4] && z0[3]!=null && z0[4]!=null ? (z0[3]/a0[3] - z0[4]/a0[4])*100 : null;
-  if (mix != null) t.push(tile("andamento", "Rispetto al passivo", `${mix>0?"+":""}${nf(mix,1)} punti`, `dal ${dday(a0[0])}`, cls(mix)));
+  const DP = (A||{}).da_profilo;
+  if (DP && DP.conto != null && DP.confronto != null) { const v = (DP.conto - DP.confronto)*100;
+    t.push(tile("andamento", "Da quando segui il piano", `${v>0?"+":""}${nf(v,1)} punti`, `conto ${pct(DP.conto)} · passivo ${pct(DP.confronto)} · dal ${dday(DP.dal)}`, cls(v))); }
+  if (mix != null) t.push(tile("andamento", "Rispetto al passivo", `${mix>0?"+":""}${nf(mix,1)} punti`, `da sempre: dal ${dday(a0[0])}`, cls(mix)));
   if (Q) { const n = Q.fasi.reduce((s, f) => s + f.ordini.length, 0), f = Q.fasi[0];
     t.push(tile("piano", "Ordini del piano", n ? nf(n,0) : "nessuno", n ? `${f.ordini.length} ${esc(f.quando.toLowerCase())}` : "il portafoglio è in linea")); }
   const zc = K && (K.anni||[]).length ? K.anni[K.anni.length-1] : null;
@@ -1368,12 +1424,8 @@ function rischio(el){ el.innerHTML = pezzi().rischio || (D.portafoglio ? portafo
 function idee(el){ el.innerHTML = pezzi().idee || senzaCons; }
 document.addEventListener("toggle", e => { const d = e.target; if (!(d.matches && d.matches("details.prow"))) return;
   showWhy(d, d.open); if (!d.open || d.dataset.done) return;
-  const r = rowsModel().find(x => x.t === d.dataset.t) || {}, p = r.pos, x = BY[d.dataset.t];
-  let h = x && x.decisione ? votoHTML(x) : "";
-  if (r.r12!=null && r.r12_confronto!=null) h += `<p class="small"><b>Ultimi 12 mesi:</b> ${esc(r.t)} ${pc(r.r12)} contro ${esc(r.confronto)} ${pc(r.r12_confronto)} (${r.r12>r.r12_confronto?"il titolo ha fatto meglio del sostituto":"il sostituto ha fatto meglio"}).</p>`;
-  if (r.modello) h += `<p class="small"><b>Obiettivo:</b> ${eur(r.obiettivo)}${r.quote!=null?` · circa ${r.quote} quote`:""} · prezzo ${px(r.prezzo, r.valuta)} · fascia di acquisto ${fasciaTxt(r.fascia)}</p>`;
-  if (p) h += `<p class="small"><b>Posizione:</b> ${nf(p.quantita,p.quantita%1?3:0)} quote · prezzo ${px(p.prezzo,p.valuta)} · medio ${p.prezzo_medio_eur?eur(p.prezzo_medio_eur,2):p.prezzo_medio?px(p.prezzo_medio):"n.d."}${p.data_acquisto?` dal ${dday(p.data_acquisto)}`:""} · risultato ${p.risultato!=null?eurs(p.risultato)+" ("+pc(p.risultato_pct)+")":"n.d."}${p.dividendi_eur?` · dividendi netti incassati ${eur(p.dividendi_eur,2)}`:""} · ultima seduta ${eurs(p.var_giorno)}</p>`;
-  h += x ? detail(x, true) : '<p class="small">Strumento senza analisi (storico troppo breve).</p>';
+  let h = posInfo(d.dataset.t).h;
+  h += `<p><button class="btn big" data-scheda="${esc(d.dataset.t)}">Apri la scheda dello strumento</button></p>`;
   d.querySelector(".pbody").innerHTML = h; d.dataset.done = 1; }, true);
 
 // ---------------------------------------------------------------- Aggiornamento del portafoglio

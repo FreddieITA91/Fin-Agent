@@ -1229,6 +1229,28 @@ class Costi(unittest.TestCase):
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=2000)), 500)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500, ordine_minimo_eur=100)), 125)
 
+class QuadroRT(unittest.TestCase):
+    def test_dichiarativo_per_anno(self):
+        import fa_fisco as Fi
+        from datetime import date
+        v = [dict(d="2022-03-01", isin="US0000000001", classe="STOCK", nome="A", risultato=-30.0, corrispettivo=70.0, costo=100.0),
+             dict(d="2024-05-01", isin="US0000000002", classe="STOCK", nome="B", risultato=50.0, corrispettivo=150.0, costo=100.0),
+             dict(d="2024-06-01", isin="IE0000000003", classe="FUND", nome="ETF C", risultato=20.0, corrispettivo=120.0, costo=100.0),
+             dict(d="2024-07-01", isin="IE0000000004", classe="FUND", nome="ETF D", risultato=-5.0, corrispettivo=95.0, costo=100.0),
+             dict(d="2025-05-01", isin="US0000000005", classe="STOCK", nome="E", risultato=99.0, corrispettivo=199.0, costo=100.0)]
+        y = {r["anno"]: r for r in Fi.dichiarativo(v, {}, date(2026, 12, 30))}
+        self.assertEqual(sorted(y), [2022, 2024])  # dopo la migrazione pensa il broker
+        self.assertEqual(y[2022]["minus_da_riportare"], 30.0)
+        b = y[2024]
+        self.assertEqual((b["corrispettivi"], b["costi"]), (245.0, 200.0))  # ETF in guadagno fuori dal quadro RT
+        self.assertEqual(b["netto"], 45.0)
+        self.assertEqual(b["minus_pregresse_usate"], 30.0)
+        self.assertEqual(b["imposta_con_pregresse"], 3.9)
+        self.assertEqual(b["imposta_senza_pregresse"], 11.7)
+        self.assertEqual(b["rm_plusvalenze_etf"], 20.0)
+        self.assertEqual(b["stato"], "scaduta: integrativa o ravvedimento")
+
+
 class QuotatiDaPoco(unittest.TestCase):
     def test_analisi_parziale(self):
         import fa_analysis as An

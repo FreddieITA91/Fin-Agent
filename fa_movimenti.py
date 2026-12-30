@@ -98,14 +98,16 @@ def rebuild(rows):
             sold = min(abs(q), p["quantita"])
             if cat == "TRADING" and p["quantita"] > 1e-9 and sold > 0:  # plus/minusvalenza realizzata (costo medio)
                 anno = day[:4]
-                g = gross(r) + fee - p["costo"] * sold / p["quantita"]
+                costo_v = p["costo"] * sold / p["quantita"]
+                g = gross(r) + fee - costo_v
                 costs["imposte_vendite"] += -tax
                 ya["imposte_vendite"] += -tax
                 rz = realized.setdefault(anno, {}).setdefault(isin, dict(risultato=0.0, imposte=0.0))
                 rz["risultato"] += g
                 rz["imposte"] += -tax
                 sales.append(dict(d=day, isin=isin, classe=r.get("asset_class") or "", nome=r.get("name") or "",
-                                  descrizione=(r.get("description") or "")[:120], risultato=round(g, 2), imposte=round(-tax, 2)))
+                                  descrizione=(r.get("description") or "")[:120], risultato=round(g, 2), imposte=round(-tax, 2),
+                                  quote=round(sold, 6), corrispettivo=round(gross(r) + fee, 2), costo=round(costo_v, 2)))
             if p["quantita"] > 1e-9:
                 p["costo"] *= 1 - sold / p["quantita"]
             p["quantita"] -= sold

@@ -12,7 +12,7 @@ Fonti: TUIR art. 44 e 67; The Bull ep. 65 e 330 (vedi studi/approfondimento_the_
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 ALIQUOTA = 0.26
 ALIQUOTA_STATO = 0.125
@@ -110,6 +110,61 @@ def realizzato_da_vendite(vendite, meta_isin: dict, dal: str = REGIME_AMMINISTRA
     return [{k: round(x, 2) if isinstance(x, float) else x for k, x in r.items()} for _, r in sorted(out.items())]
 
 
+def dichiarativo(vendite, meta_isin: dict, today: date, dal: str = REGIME_AMMINISTRATO_DAL) -> list:
+    """Vendite in regime dichiarativo (prima della migrazione al regime amministrato), anno per anno, come servono
+    alla dichiarazione dei redditi.
+
+    - quadro RT, sezione II (26%): tutte le vendite di azioni, ETC e obbligazioni, più le vendite di ETF in perdita
+      (le minusvalenze degli ETF sono redditi diversi); corrispettivi, costi, plus e minus;
+    - quadro RM: le plusvalenze degli ETF, redditi di capitale tassati per intero (26%), non compensabili;
+    - le minusvalenze nette di un anno si portano avanti per quattro anni, solo se dichiarate nell'anno in cui nascono:
+      per ogni anno si danno l'imponibile con e senza le perdite degli anni precedenti.
+    Scadenza: dichiarazione dei redditi dell'anno dopo (31 ottobre); entro 90 giorni è «tardiva», con sanzione ridotta.
+    """
+    anni = {}
+    for v in vendite or []:
+        if (v.get("d") or "") >= dal:
+            continue
+        n = natura_vendita(v, meta_isin)
+        g = float(v.get("risultato") or 0)
+        a = anni.setdefault(int(v["d"][:4]), dict(rt=[], rm=[]))
+        row = dict(d=v["d"], nome=v.get("nome"), isin=v.get("isin"), quote=v.get("quote"), corrispettivo=v.get("corrispettivo"),
+                   costo=v.get("costo"), risultato=round(g, 2), natura=n["etichetta"], aliquota=n["aliquota"])
+        (a["rt"] if (n["compensabile"] or g < 0) else a["rm"]).append(row)
+    out, riporto = [], []  # riporto: [anno, minusvalenza residua]
+    for anno in sorted(anni):
+        rt, rm = anni[anno]["rt"], anni[anno]["rm"]
+        corr = sum(x["corrispettivo"] or 0 for x in rt) if all(x["corrispettivo"] is not None for x in rt) else None
+        costi = sum(x["costo"] or 0 for x in rt) if all(x["costo"] is not None for x in rt) else None
+        plus = sum(x["risultato"] for x in rt if x["risultato"] > 0)
+        minus = sum(-x["risultato"] for x in rt if x["risultato"] < 0)
+        netto = plus - minus
+        riporto = [r for r in riporto if r[0] + ANNI_ZAINETTO >= anno]
+        pregresse = sum(r[1] for r in riporto)
+        usate = min(max(0.0, netto), pregresse)
+        if netto > 0:  # si consumano le perdite più vecchie
+            resto = usate
+            for r in riporto:
+                x = min(r[1], resto); r[1] -= x; resto -= x
+            riporto = [r for r in riporto if r[1] > 0.005]
+        elif netto < 0:
+            riporto.append([anno, -netto])
+        imp_con = max(0.0, netto - usate)
+        rm_plus = sum(x["risultato"] for x in rm)
+        scad = date(anno + 1, 10, 31)
+        out.append(dict(
+            anno=anno, vendite=len(rt) + len(rm), rt=sorted(rt, key=lambda x: x["d"]), rm=sorted(rm, key=lambda x: x["d"]),
+            corrispettivi=round(corr, 2) if corr is not None else None, costi=round(costi, 2) if costi is not None else None,
+            plusvalenze=round(plus, 2), minusvalenze=round(minus, 2), netto=round(netto, 2),
+            minus_pregresse_usate=round(usate, 2), imponibile_con_pregresse=round(imp_con, 2), imposta_con_pregresse=round(imp_con * ALIQUOTA, 2),
+            imponibile_senza_pregresse=round(max(0.0, netto), 2), imposta_senza_pregresse=round(max(0.0, netto) * ALIQUOTA, 2),
+            minus_da_riportare=round(-netto, 2) if netto < 0 else 0.0,
+            rm_plusvalenze_etf=round(rm_plus, 2), rm_imposta=round(rm_plus * ALIQUOTA, 2),
+            scadenza=scad.isoformat(), tardiva_entro=(scad + timedelta(days=90)).isoformat(),
+            stato="da dichiarare" if today <= scad else "tardiva possibile" if today <= scad + timedelta(days=90) else "scaduta: integrativa o ravvedimento"))
+    return out
+
+
 def zainetto(minusvalenze, today: date):
     """Minusvalenze pregresse ancora utilizzabili, dalla più vecchia, con la scadenza (31/12 del quarto anno dopo)."""
     out = []
@@ -191,6 +246,7 @@ def scheda(port, meta, profile, carico=None, piano=None, today: date | None = No
         zainetto_fonte=profile.get("_minusvalenze_fonte") or ("manuale" if z else None),
         zainetto_verifica=profile.get("_zainetto_verifica"),
         bollo_annuo=round(titoli * BOLLO, 2), realizzato=real,
+        dichiarativo=dichiarativo(vendite, meta_isin, today) if vendite else [],
         dividendi=round(sum(p.get("dividendi_eur") or 0 for p in (port or {}).get("posizioni", [])), 2),
         piano=piano, avvisi=avvisi, regole_versione="2026-12",
     )

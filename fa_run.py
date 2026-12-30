@@ -329,16 +329,6 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         data["educazione"] = fa_educazione.load(state)
     except Exception as exc:  # noqa: BLE001
         gaps["educazione"] = f"{type(exc).__name__}: {exc}"[:240]
-    try:  # consiglio delle AI: apre una sessione ogni due settimane (solo file, nessuna chiamata esterna)
-        import fa_consiglio
-        (state / "storico").mkdir(parents=True, exist_ok=True)  # decisioni di oggi, per la valutazione del consiglio
-        (state / "storico" / "piano_corrente.json").write_text(
-            json.dumps(fa_consiglio.piano_corrente(data), ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
-        if os.environ.get("FA_CONSIGLIO", "1") != "0":
-            fa_consiglio.maybe_open(state, data, now.date(), force=os.environ.get("FA_CONSIGLIO") == "apri")
-        data["consiglio"] = fa_consiglio.summary(state, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
-    except Exception as exc:
-        gaps["consiglio"] = f"{type(exc).__name__}: {exc}"[:240]
     try:  # giornata: rapporto del mattino o bilancio della sera, registro dei fattori e ricalibrazione dei pesi
         import fa_giornata
         oggi = now.astimezone(__import__("zoneinfo").ZoneInfo("Europe/Rome")).date().isoformat()
@@ -360,6 +350,16 @@ def run(state: Path, site: Path, snapshot: Path | None = None, save_snapshot: Pa
         data["giornata"] = G
     except Exception as exc:  # noqa: BLE001
         gaps["giornata"] = f"{type(exc).__name__}: {exc}"[:240]
+    try:  # consiglio delle AI: apre una sessione al mese (solo file, nessuna chiamata esterna)
+        import fa_consiglio
+        (state / "storico").mkdir(parents=True, exist_ok=True)  # decisioni di oggi, per la valutazione del consiglio
+        (state / "storico" / "piano_corrente.json").write_text(
+            json.dumps(fa_consiglio.piano_corrente(data), ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
+        if os.environ.get("FA_CONSIGLIO", "1") != "0":
+            fa_consiglio.maybe_open(state, data, now.date(), force=os.environ.get("FA_CONSIGLIO") == "apri")
+        data["consiglio"] = fa_consiglio.summary(state, os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"))
+    except Exception as exc:
+        gaps["consiglio"] = f"{type(exc).__name__}: {exc}"[:240]
     try:  # notifiche operative sull'app Android (Firebase): solo ciò che è nuovo rispetto al ciclo precedente
         import fa_notifiche
         if os.environ.get("FA_NOTIFICHE", "1") != "0":

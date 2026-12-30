@@ -65,7 +65,7 @@ ul.pc{margin:4px 0 8px;padding-left:18px}ul.pc li{margin:2px 0;font-size:13px}
 select,input,button.b{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 button.b{cursor:pointer}button.b.on{border-color:var(--acc);color:var(--acc)}
 svg.ch{width:100%;height:auto;display:block}svg.ch text{fill:var(--mute);font-size:10px}
-.andtip{position:absolute;top:6px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:none;min-width:150px;z-index:2}.andtip i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle}.andtip div{white-space:nowrap}
+.andtip{position:absolute;top:6px;max-width:calc(100% - 8px);white-space:normal;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:none;min-width:150px;z-index:2}.andtip i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle}.andtip div{white-space:nowrap}
 .ii{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--mute);color:var(--mute);font:italic 600 11px/1 Georgia,serif;margin-left:6px;cursor:help;vertical-align:middle;flex:none;user-select:none}.ii:hover,.ii:focus,.ii.on{background:var(--acc);border-color:var(--acc);color:var(--onacc);outline:none}
 #tipbox{position:fixed;z-index:1000;max-width:min(360px,calc(100vw - 16px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;font-weight:400;box-shadow:0 6px 24px rgba(0,0,0,.22);pointer-events:auto}#tipbox p{margin:0 0 6px}#tipbox p:last-child{margin:0}
 details.enote>summary{list-style:none;cursor:pointer}details.enote>summary::-webkit-details-marker{display:none}details.enote .emore{color:var(--acc)}details.enote[open] .emore{display:none}.edet h4{margin:12px 0 4px;font-size:13px}.edet p{margin:0 0 6px;line-height:1.5}
@@ -241,6 +241,7 @@ header .subnav button{flex:none}header .subnav:empty{display:none}
 .bdg{display:inline-block;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--ko);color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:700}
 #nav .ic{position:relative}#nav .ic .bdg{position:absolute;top:-4px;right:-10px}
 main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
+#shell main.wrap{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 #side{display:none}
 @media (min-width:900px){
   #nav{display:none}
@@ -248,7 +249,7 @@ main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
   #shell{margin-left:240px}
   header .top h1,header .subnav{display:none}
   .top{padding:14px 0}
-  main{padding-bottom:60px}
+  main{padding-bottom:60px}#shell main.wrap{padding-bottom:60px}
   #side .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;padding:0 8px 18px}
   #sidenav .g{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;font-size:14px;padding:9px 10px;border-radius:10px;cursor:pointer;text-align:left}
   #sidenav .g svg{width:20px;height:20px}
@@ -270,7 +271,9 @@ main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
 .tile:hover{border-color:var(--acc)}.tile span{display:block;font-size:12px;color:var(--mute)}.tile b{display:block;font-size:22px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin:2px 0}
 .tile .meter{margin-top:6px;height:6px}
 .ox{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.ox .isin{margin:0;font-size:12px;padding:3px 6px}
-.fatto{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;min-height:36px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.obtn{display:flex;gap:8px;margin-left:auto}.scarta{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:6px 12px;min-height:36px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.scrt{margin-top:8px}.scr{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+.fatto{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;min-height:36px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .fatto.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .nset{display:grid;gap:4px;margin:4px 0 8px}.nset label{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px}.nset input{width:20px;height:20px}
 /* Carica */
@@ -286,6 +289,8 @@ main{padding:10px 0 calc(96px + env(safe-area-inset-bottom))}
 .stepper small{display:block;color:var(--mute);font-size:12.5px}
 .prog{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .4s}
 @keyframes pulse{50%{opacity:.55}}@media (prefers-reduced-motion:reduce){.stepper .run .dotx{animation:none}}
+@media (max-width:759px){#tipbox{left:8px!important;right:8px;top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom));max-width:none;max-height:55vh;overflow-y:auto;font-size:14px;padding:12px 14px}}
+#tipbox{max-height:calc(100vh - 24px);overflow-y:auto}
 /* giornata */
 .gtema{border-top:1px solid var(--line);padding:10px 0 4px}.gth b{display:block;font-size:15px}
 .grow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:5px 0;font-size:14px}.grow>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1048,7 +1053,8 @@ function andamentoHover(e){
     + `<div>Valore ${eur(p[1])}${p[2]!=null?` · costo ${eur(p[2])}`:""}</div>`
     + evs.map(e => `<div class="${e[1]>0?"pos":"neg"}">${e[1]>0?"Acquisti":"Vendite"} per ${eur(Math.abs(e[1]))} (al costo)</div>`).join("");
   tip.hidden = false;
-  const px = X * r.width / AD.W; tip.style.left = (px > r.width/2 ? px - tip.offsetWidth - 10 : px + 10) + "px";
+  const px = X * r.width / AD.W, tw = tip.offsetWidth;
+  tip.style.left = Math.max(4, Math.min(r.width - tw - 4, px > r.width/2 ? px - tw - 10 : px + 10)) + "px";
 }
 ["mousemove","touchstart","touchmove"].forEach(t => document.addEventListener(t, andamentoHover, {passive:true}));
 document.addEventListener("mouseout", e => { const svg = e.target.closest && e.target.closest(".andsvg"); if (!svg || svg.contains(e.relatedTarget)) return;
@@ -1171,18 +1177,32 @@ const senzaCons = '<p class="empty">Consulente non disponibile in questo ciclo.<
 const FATTI = "fa-fatti";
 const fattiLeggi = () => { try { return JSON.parse(localStorage.getItem(FATTI) || "{}"); } catch(e) { return {}; } };
 const fattoK = o => `${o.tipo}:${o.t}`;
+const SCARTATI = "fa-scartati";
+const scartatiLeggi = () => { try { return JSON.parse(localStorage.getItem(SCARTATI) || "{}"); } catch(e) { return {}; } };
 function ordineExtra(o){
   const x = BY[o.t] || {}, pos = ((D.portafoglio||{}).posizioni||[]).find(p => p.t === o.t), isin = o.isin || x.isin || (pos||{}).isin;
   const pr = x.valuta === "EUR" ? x.prezzo : pos && pos.quantita ? pos.valore/pos.quantita : null, q = pr ? o.importo/pr : null;
   const tutto = o.tipo === "vendita" && pos && Math.abs(o.importo - pos.valore) < Math.max(5, pos.valore*0.02);
   const f = fattiLeggi()[fattoK(o)];
   return `<small class="ox">${isinTag(isin)}${tutto?` <b>tutta la posizione</b> (${nf(pos.quantita, pos.quantita%1?3:0)} quote)`:q?` circa ${nf(q, q<10?2:0)} quote`:""}${o.tipo==="acquisto"&&o.fascia?` · limite ${px(o.fascia.a)}`:""}
-    <button class="fatto${f?" on":""}" data-fatto="${esc(fattoK(o))}" aria-pressed="${f?"true":"false"}">${f?"✓ Fatto":"Segna fatto"}</button></small>`;
+    <span class="obtn"><button class="scarta" data-scarta="${esc(fattoK(o))}" aria-label="Elimina questo ordine">Elimina</button><button class="fatto${f?" on":""}" data-fatto="${esc(fattoK(o))}" aria-pressed="${f?"true":"false"}">${f?"✓ Fatto":"Segna fatto"}</button></span></small>`;
+}
+function scartatiRiga(L, SC){
+  const X = L.filter(o => SC[fattoK(o)]); if (!X.length) return "";
+  return `<details class="small scrt"><summary><b>${X.length===1?"1 ordine eliminato":X.length+" ordini eliminati"}</b> da te: ${X.length===1?"non lo farai":"non li farai"}</summary>${X.map(o => `<div class="scr"><span>${o.tipo==="vendita"?"Vendi":"Compra"} <b>${esc(o.t)}</b> ${esc(o.nome||"")} · ${eur(o.importo)}</span><button class="fatto" data-ripristina="${esc(fattoK(o))}">Ripristina</button></div>`).join("")}<p>Il motore li propone ancora finché i dati non cambiano: qui restano nascosti per 45 giorni. Se cambi idea, ripristinali.</p></details>`;
 }
 function fattiRiga(L){
   const F = fattiLeggi(), n = L.filter(o => F[fattoK(o)]).length;
   return `<p class="small" id="fattiRiga">${n ? `<b>${n} di ${L.length} eseguiti</b>. ${n === L.length ? `Ora ${vai("carica", "carica il CSV aggiornato")}: il motore ricalcola il piano.` : "Quando hai finito, carica il CSV aggiornato."}` : "Esegui gli ordini nell'app Trade Republic: tocca l'ISIN per copiarlo e cercarlo, poi segna l'ordine come fatto."}</p>`;
 }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-scarta],[data-ripristina]"); if (!b) return;
+  e.preventDefault(); const F = scartatiLeggi(), k = b.dataset.scarta || b.dataset.ripristina;
+  if (b.dataset.scarta) F[k] = new Date().toISOString(); else delete F[k];
+  for (const [a, t] of Object.entries(F)) if (Date.now() - new Date(t) > 45*864e5) delete F[a];  // dopo 45 giorni torna visibile
+  try { localStorage.setItem(SCARTATI, JSON.stringify(F)); } catch(x) {}
+  const y = scrollY; rendered.oggi = false; show("oggi"); scrollTo(0, y);
+});
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-fatto]"); if (!b) return;
   e.preventDefault(); const F = fattiLeggi(), k = b.dataset.fatto;
@@ -1267,8 +1287,8 @@ function oggi(el){
   else if (Q && Q.fasi.length) {
     const f = Q.fasi[0], G = {}, altri = Q.fasi.slice(1).reduce((n, x) => n + x.ordini.length, 0);
     f.ordini.forEach(o => { const g = G[o.tipo+o.t] = G[o.tipo+o.t] || {...o, importo:0, n:0}; g.importo += o.importo; g.n++; });
-    const R = {}; rowsModel().forEach(r => R[r.t] = r);
-    h += `<div class="card"><h3 style="margin-top:0">Da fare: ${esc(f.quando.toLowerCase())}</h3>${Object.values(G).map(o => `<div class="todo"><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b><span><a href="#" data-goto="${esc(o.t)}"><b>${esc(o.t)}</b></a> ${esc(o.nome||(R[o.t]||{}).nome||"")}${o.n>1?`<small>in ${o.n} rate, a distanza di un mese</small>`:""}${o.tipo==="acquisto"&&(R[o.t]||{}).perche?`<small><b>Perché:</b> ${esc(R[o.t].perche)}</small>`:o.tipo==="vendita"&&(R[o.t]||{}).modello?`<small><b>Perché:</b> resta nel portafoglio, ma pesa più del previsto</small>`:""}${o.tipo==="acquisto"&&o.fascia?`<small>prezzo tra ${px(o.fascia.da)} e ${px(o.fascia.a)}</small>`:""}${kVerdetto(o.t)}${ordineExtra(o)}</span><b>${eur(o.importo)}</b></div>`).join("")}${fattiRiga(Object.values(G))}
+    const R = {}, SC = scartatiLeggi(); rowsModel().forEach(r => R[r.t] = r);
+    h += `<div class="card"><h3 style="margin-top:0">Da fare: ${esc(f.quando.toLowerCase())}</h3>${Object.values(G).filter(o => !SC[fattoK(o)]).map(o => `<div class="todo"><b class="${o.tipo==="vendita"?"neg":"pos"}">${o.tipo==="vendita"?"Vendi":"Compra"}</b><span><a href="#" data-goto="${esc(o.t)}"><b>${esc(o.t)}</b></a> ${esc(o.nome||(R[o.t]||{}).nome||"")}${o.n>1?`<small>in ${o.n} rate, a distanza di un mese</small>`:""}${o.tipo==="acquisto"&&(R[o.t]||{}).perche?`<small><b>Perché:</b> ${esc(R[o.t].perche)}</small>`:o.tipo==="vendita"&&(R[o.t]||{}).modello?`<small><b>Perché:</b> resta nel portafoglio, ma pesa più del previsto</small>`:""}${o.tipo==="acquisto"&&o.fascia?`<small>prezzo tra ${px(o.fascia.da)} e ${px(o.fascia.a)}</small>`:""}${kVerdetto(o.t)}${ordineExtra(o)}</span><b>${eur(o.importo)}</b></div>`).join("")}${fattiRiga(Object.values(G).filter(o => !SC[fattoK(o)]))}${scartatiRiga(Object.values(G), SC)}
       <p class="small">Commissioni e imposte del piano: circa ${eur(Q.commissioni + (Q.imposte_stimate||0))}.${altri?` Altri ${altri} ordini più avanti.`:""}</p>${vai("piano", "Motivi, importi e tasse")}</div>`;
   } else h += `<div class="card"><h3 style="margin-top:0">Niente da fare</h3><p class="small">Il portafoglio coincide con quello consigliato.</p></div>`;
   const RZ = ((Q||{}).fisco||{}).realizzo || [];
@@ -2227,14 +2247,19 @@ function tipShow(i){
   if (TIPI === i) return; tipHide();
   TIP = document.createElement("div"); TIP.id = "tipbox"; TIP.innerHTML = i.dataset.tip; document.body.appendChild(TIP);
   TIPI = i; i.classList.add("on");
+  if (innerWidth < 760) return;  // sul telefono il riquadro sta in basso (CSS), a tutta larghezza
   const r = i.getBoundingClientRect(), w = TIP.offsetWidth, h = TIP.offsetHeight;
   let x = Math.min(Math.max(8, r.left + r.width/2 - w/2), innerWidth - w - 8), y = r.bottom + 8;
   if (y + h > innerHeight - 8 && r.top - h - 8 > 8) y = r.top - h - 8;
   TIP.style.left = x + "px"; TIP.style.top = y + "px";
 }
 function tipHide(){ if (TIP) TIP.remove(); if (TIPI) TIPI.classList.remove("on"); TIP = TIPI = null; }
-document.addEventListener("mouseover", e => { const i = e.target.closest && e.target.closest(".ii"); if (i) tipShow(i); else if (TIP && !TIP.contains(e.target)) tipHide(); });
-document.addEventListener("focusin", e => { if (e.target.matches && e.target.matches(".ii")) tipShow(e.target); });
+// il passaggio del mouse apre il riquadro solo con un mouse vero: sul telefono il tocco simula anche il passaggio,
+// e il riquadro si apriva e si richiudeva subito
+document.addEventListener("pointerover", e => { if (e.pointerType !== "mouse") return; const i = e.target.closest && e.target.closest(".ii"); if (i) tipShow(i); else if (TIP && !TIP.contains(e.target)) tipHide(); });
+let TIPPTR = 0; document.addEventListener("pointerdown", () => TIPPTR = Date.now(), true);
+// con la tastiera il riquadro si apre al focus; con il dito o il mouse lo apre il clic (il focus arriva prima e lo richiudeva)
+document.addEventListener("focusin", e => { if (Date.now() - TIPPTR < 800) return; if (e.target.matches && e.target.matches(".ii")) tipShow(e.target); });
 document.addEventListener("click", e => { const i = e.target.closest && e.target.closest(".ii");
   if (i) { e.preventDefault(); e.stopPropagation(); if (TIPI === i && e.pointerType !== "mouse") tipHide(); else tipShow(i); return; }
   if (TIP && !TIP.contains(e.target)) tipHide(); }, true);

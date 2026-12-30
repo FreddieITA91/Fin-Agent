@@ -1414,5 +1414,18 @@ class ConsiglioPR(unittest.TestCase):
             self.assertEqual([x.get("stato") for x in s["implementazioni"]], ["unita", None])
 
 
+class FascicoloGiornata(unittest.TestCase):
+    def test_giornata_nel_fascicolo(self):
+        import fa_consiglio as C
+        g = {"ultima": "sera", "pesi_in_uso": {"forza": 0.55},
+             "pesi": {"stato": "in raccolta", "storia": [1, 2, 3]},
+             "sera": {"migliori": list(range(30))}, "mattina": {"temi": []}}
+        o = C._giornata(g)
+        self.assertEqual(o["ricalibrazione"], {"stato": "in raccolta"})
+        self.assertEqual(len(o["sera"]["migliori"]), 12)
+        self.assertIsNone(C._giornata(None))
+
+
+
 if __name__ == "__main__":
     unittest.main()

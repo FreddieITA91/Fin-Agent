@@ -94,7 +94,21 @@ def fascicolo(data):
         scheda_fiscale=data.get("fisco"),
         risultato_reale=risultato_reale(data.get("andamento")),
         educazione_appunti=(data.get("educazione") or {}).get("appunti"),
+        giornata=_giornata(data.get("giornata")),
     )
+
+
+def _giornata(g):
+    """Cicli del mattino e della sera: ultimo rapporto, bilancio e stato della ricalibrazione automatica dei pesi."""
+    if not g:
+        return None
+    out = {k: g.get(k) for k in ("ultima", "pesi_in_uso") if g.get(k) is not None}
+    if g.get("pesi"):
+        out["ricalibrazione"] = {k: v for k, v in g["pesi"].items() if k != "storia"}
+    for k in ("mattina", "sera"):
+        if g.get(k):
+            out[k] = _trim(g[k], 12)
+    return out
 
 
 GUIDA = """# Fascicolo della sessione {sessione}
@@ -106,7 +120,8 @@ Generato dal ciclo del {generato}. Il motore FinAgent non usa AI: tutto ciò che
   del rischio, parametri in uso), studio delle impostazioni e ipotesi già collaudate, taratura, verifica dei
   giudizi passati, collaudo della forza relativa, {n} strumenti con giudizi e dati tecnici, scanner, notizie,
   `scheda_fiscale` (zainetto con scadenze, realizzato per anno e regime, natura fiscale delle posizioni) e
-  `risultato_reale` (rendimento del conto dopo tutti i costi contro il passivo, per anno, costi pagati).
+  `risultato_reale` (rendimento del conto dopo tutti i costi contro il passivo, per anno, costi pagati) e
+  `giornata` (rapporto del mattino, bilancio della sera, ricalibrazione automatica dei pesi del giudizio).
 - Codice del motore (pubblico): repository `FreddieITA91/Fin-Agent`, in particolare `fa_advisor.py` (consulente,
   piano, tasse), `fa_backtest.py` (collaudo e taratura), `fa_analysis.py`/`fa_decision.py` (giudizi),
   `fa_scanner.py`, `README.md`, `studi/`.

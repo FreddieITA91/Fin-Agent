@@ -1229,6 +1229,18 @@ class Costi(unittest.TestCase):
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=2000)), 500)
         self.assertEqual(Adv.ordine_minimo(dict(importo_minimo_eur=500, ordine_minimo_eur=100)), 125)
 
+class QuotatiDaPoco(unittest.TestCase):
+    def test_analisi_parziale(self):
+        import fa_analysis as An
+        c = [100 * (1.01 ** i) for i in range(25)]
+        self.assertIsNone(An.tech_metrics(c[:19]))
+        m = An.tech_metrics(c)
+        self.assertEqual(m["storico_breve"], 25)
+        piena = An.tech_metrics([100 * (1.01 ** i) for i in range(200)])
+        self.assertNotIn("storico_breve", piena)
+        self.assertLess(abs(m["trend"] - 50), abs(piena["trend"] - 50))  # poca storia: vicino al neutro
+
+
 class Giornata(unittest.TestCase):
     def test_ricalibrazione_prudente(self):
         """Un fattore che anticipa davvero i rendimenti guadagna peso, di poco e non più di una volta a settimana."""

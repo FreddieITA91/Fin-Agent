@@ -1947,6 +1947,28 @@
    "bench": "DBC",
    "ue": true,
    "isin": "IE00BD6FTQ80"
+  },
+  {
+   "t": "ANT",
+   "nome": "Anthropic",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "USA",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true,
+   "isin": "US03703U1079"
+  },
+  {
+   "t": "BSP",
+   "nome": "Bending Spoons",
+   "classe": "Azione",
+   "gruppo": "Azioni USA",
+   "area": "Italia",
+   "settore": "Tecnologia",
+   "bench": "SPY",
+   "ue": true,
+   "isin": "IT0005717696"
   }
  ]
 }

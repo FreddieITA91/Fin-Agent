@@ -269,6 +269,9 @@ def run(rows, comp, meta, profile, held, port_weights):
         max_w = profile.get("max_peso_fondo_diversificato", 0.5) if m.get("diversificato") else profile.get("max_peso_posizione", 0.1)
         dec, why = decide(score, t in held, w, max_w, fit, bool(strat and not strat["investita_ora"]),
                           m.get("ue", True), m.get("equivalente_ue"), m.get("disponibile", True))
+        nb = tm.get("storico_breve")
+        if nb and dec == "Compra":  # quotato da poco: si analizza, ma niente acquisti finché lo storico non è di 6 mesi
+            dec, why = "Osserva", f"punteggio {score:.0f}, ma quotato da {nb} sedute: niente acquisti prima di {130} sedute"
         analyst = f.get("targetMeanPrice") if (f.get("numberOfAnalystOpinions") or 0) >= 3 else None
         lv = levels(tm, analyst, cal)
         lv["obiettivo_analisti"] = analyst

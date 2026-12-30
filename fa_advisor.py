@@ -1052,7 +1052,13 @@ def build(results, series, meta, profile, target, regime, port=None, today=None,
         elif why is None:
             why = ("storico troppo breve per l'analisi: decidere quando avrà almeno qualche mese di quotazioni" if x is None
                    else (x.get("motivo") or "non adatto al profilo") if (not x["ue"] or x["adeguatezza"] < 35) else "escluso dal profilo")
-        if g == "Vendi":
+        nb = ((x or {}).get("tecnico") or {}).get("storico_breve")
+        if nb and (nb < 60 or g not in ("Vendi", "Alleggerisci", "Evita", "Non adatto")):
+            # quotato da poco: sotto 60 sedute anche la volatilità è una stima incerta, quindi non si vende;
+            # fino a 130 sedute si vende solo se il giudizio è negativo (per esempio troppo rischioso per il profilo)
+            act = "Tenere senza aumentare"
+            why = f"quotato da {nb} sedute: analisi parziale, si tiene senza aumentare" + (" fino a 60 sedute" if nb < 60 else " fino a 130 sedute")
+        elif g == "Vendi":
             act = "Vendere"
         elif t in frozen_ts:
             act = "Tenere senza aumentare"

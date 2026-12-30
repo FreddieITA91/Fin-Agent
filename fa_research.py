@@ -149,7 +149,7 @@ def chart(client, ticker, rng="5y"):
                 out["p"].append(round(c, 6))
                 v = q.get("volume", [None] * len(ts))[i]
                 out["v"].append(int(v) if _finite(v) else 0)
-            if len(out["d"]) < 60:
+            if len(out["d"]) < 20:  # i titoli quotati da poco (IPO) hanno un'analisi parziale da 20 sedute
                 raise ValueError("storico insufficiente")
             # Se il mercato è aperto l'ultima barra è provvisoria: la scartiamo.
             per = meta.get("currentTradingPeriod", {}).get("regular", {})
